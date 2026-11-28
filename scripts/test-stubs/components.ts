@@ -38,6 +38,7 @@ export function Text(props: TextProps): React.ReactElement {
 export interface ViewProps {
   children?: React.ReactNode;
   style?: unknown;
+  accessibilityElementsHidden?: boolean;
 }
 
 export function View(props: ViewProps): React.ReactElement {

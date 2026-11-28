@@ -18,7 +18,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { Text } from '@/components';
+import { Icon, Text } from '@/components';
 import { formatCurrency } from '@/lib/format';
 import { colors, radii, spacing, typography } from '@/theme';
 
@@ -31,6 +31,12 @@ export interface StoreBar {
   storeName: string;
   /** Sum of receipt totals for this store. */
   total: number;
+  /**
+   * Signed one-decimal % vs. the previous month, already derived by the
+   * pure `withStoreDeltas` helper. `null`/`undefined` hides the chip (the
+   * store did not exist last month or there is no comparison base).
+   */
+  deltaPct?: number | null;
 }
 
 export interface StoreBarsProps {
@@ -44,6 +50,106 @@ export interface StoreBarsProps {
   currency?: string;
   /** Minimum pixel height of the empty state. */
   emptyHeight?: number;
+  /** Localized previous-month name used by the chip and its a11y copy. */
+  previousMonthName: string;
+}
+
+type DeltaDirection = 'up' | 'down' | 'same';
+
+interface StoreDeltaPresentation {
+  direction: DeltaDirection;
+  /** Direction copy for screen readers, using the shipped insight strings. */
+  a11ySuffix: string;
+  chipBackground: string;
+  chipForeground: string;
+  iconName?: 'arrow.up.right' | 'arrow.down.right';
+  sign: string;
+  magnitude: string;
+  comparisonLabel: string;
+}
+
+/** Narrow the i18next generic signature to the one this helper needs. */
+type Translate = (key: string, options: Record<string, string>) => string;
+
+/**
+ * Pure presentation for one store's month-over-month chip. Keeping the
+ * normalization, direction copy, and colors here leaves the row map focused
+ * on layout and guarantees color and a11y copy cannot drift apart.
+ */
+function getStoreDeltaPresentation(
+  deltaPct: number | null | undefined,
+  previousMonthName: string,
+  t: Translate,
+): StoreDeltaPresentation | null {
+  const delta =
+    typeof deltaPct === 'number' && Number.isFinite(deltaPct) ? deltaPct : null;
+  if (delta === null) return null;
+
+  const direction: DeltaDirection =
+    delta > 0 ? 'up' : delta < 0 ? 'down' : 'same';
+  const magnitude = Math.abs(delta).toFixed(1);
+  return {
+    direction,
+    a11ySuffix: t(
+      direction === 'up'
+        ? 'insightMore'
+        : direction === 'down'
+          ? 'insightLess'
+          : 'insightSame',
+      { pct: magnitude, month: previousMonthName },
+    ),
+    chipBackground:
+      direction === 'up'
+        ? colors.dangerContainer
+        : direction === 'down'
+          ? colors.primaryContainer
+          : colors.chipBg,
+    chipForeground:
+      direction === 'up'
+        ? colors.danger
+        : direction === 'down'
+          ? colors.primaryDark
+          : colors.textSecondary,
+    iconName:
+      direction === 'up'
+        ? 'arrow.up.right'
+        : direction === 'down'
+          ? 'arrow.down.right'
+          : undefined,
+    sign: direction === 'up' ? '+' : direction === 'down' ? '-' : '',
+    magnitude,
+    comparisonLabel: t('analytics:overviewBadge', { month: previousMonthName }),
+  };
+}
+
+function StoreDeltaChip({
+  presentation,
+}: {
+  presentation: StoreDeltaPresentation;
+}) {
+  return (
+    <View style={styles.deltaRow}>
+      <View
+        style={[
+          styles.deltaChip,
+          { backgroundColor: presentation.chipBackground },
+        ]}
+      >
+        {presentation.iconName ? (
+          <Icon
+            name={presentation.iconName}
+            size={12}
+            color={presentation.chipForeground}
+          />
+        ) : null}
+        <Text style={[styles.deltaChipText, { color: presentation.chipForeground }]}>
+          {presentation.sign}
+          {presentation.magnitude}%{' '}
+          {presentation.comparisonLabel}
+        </Text>
+      </View>
+    </View>
+  );
 }
 
 export function StoreBars({
@@ -51,11 +157,13 @@ export function StoreBars({
   onRowPress,
   currency = 'UYU',
   emptyHeight = 120,
+  previousMonthName,
 }: StoreBarsProps) {
   // PR 3 (`app-i18n`): the empty-state copy and the per-row a11y label
   // (which interpolates the localized amount) read from the `analytics`
   // namespace + the shared `formatCurrency` helper.
   const { t } = useTranslation(['analytics']);
+  const translate = t as unknown as Translate;
   if (data.length === 0) {
     return (
       <View style={[styles.empty, { minHeight: emptyHeight }]}>
@@ -73,15 +181,23 @@ export function StoreBars({
         // Keep a sliver of fill even for tiny totals so the row never
         // looks empty.
         const fillPct = `${Math.max(ratio, 0.03) * 100}%` as `${number}%`;
+        const delta = getStoreDeltaPresentation(
+          store.deltaPct,
+          previousMonthName,
+          translate,
+        );
+        const baseLabel = t('analytics:storeBarRowA11y', {
+          storeName: store.storeName,
+          amount: formatCurrency(store.total, currency),
+        });
         return (
           <Pressable
             key={store.storeId}
             onPress={() => onRowPress?.(store)}
             accessibilityRole="button"
-            accessibilityLabel={t('analytics:storeBarRowA11y', {
-              storeName: store.storeName,
-              amount: formatCurrency(store.total, currency),
-            })}
+            accessibilityLabel={
+              delta ? `${baseLabel} ${delta.a11ySuffix}` : baseLabel
+            }
             style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
           >
             <View style={styles.rowHeader}>
@@ -92,6 +208,7 @@ export function StoreBars({
                 {formatCurrency(store.total, currency)}
               </Text>
             </View>
+            {delta ? <StoreDeltaChip presentation={delta} /> : null}
             <View style={styles.track}>
               <View
                 style={[styles.fill, { width: fillPct }]}
@@ -132,6 +249,23 @@ const styles = StyleSheet.create({
   storeTotal: {
     ...typography.bodyLg,
     color: colors.textPrimary,
+    fontWeight: '700',
+  },
+  deltaRow: {
+    flexDirection: 'row',
+  },
+  deltaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radii.full,
+    maxWidth: '100%',
+    flexShrink: 1,
+  },
+  deltaChipText: {
+    ...typography.labelSm,
     fontWeight: '700',
   },
   track: {

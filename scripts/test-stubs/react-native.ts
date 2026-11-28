@@ -61,6 +61,7 @@ export const StyleSheet = {
 export function View(props: {
   children?: React.ReactNode;
   style?: unknown;
+  accessibilityElementsHidden?: boolean;
 }): React.ReactElement {
   return React.createElement('View', { style: props.style }, props.children);
 }
@@ -88,7 +89,9 @@ export function Pressable(props: {
   hitSlop?: number | Record<string, number>;
   accessibilityRole?: string;
   accessibilityLabel?: string;
-  style?: unknown;
+  style?:
+    | StyleProp<ViewStyle>
+    | ((state: { pressed: boolean }) => ReadonlyArray<unknown>);
 }): React.ReactElement {
   return React.createElement(
     'Pressable',

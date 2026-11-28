@@ -31,6 +31,10 @@ const TRANSLATIONS: Record<string, string> = {
   'analytics:heroMostExpensiveDay':
     'Tu día más caro fue el {{weekday}} {{day}} ({{amount}} · {{multiple}}x tu promedio)',
   'analytics:heroEmpty': 'Sin gastos este mes',
+  // analytics — store rows (executed StoreBars render pin). Byte-identical to
+  // the es-419 catalog, which the harness also reads from disk for assertions.
+  'analytics:storeBarsEmpty': 'Sin compras en este mes',
+  'analytics:storeBarRowA11y': '{{storeName}}, {{amount}}',
   // analytics — InsightBanner copy. Unprefixed keys because the component
   // calls `useTranslation('analytics')` then `t('insightMore' | ... )`.
   // Byte-identical to the es-419 base catalog; the charts render pin compares

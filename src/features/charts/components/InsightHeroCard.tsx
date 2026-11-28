@@ -195,7 +195,11 @@ export function InsightHeroCard({
             <View
               style={[
                 styles.chip,
-                { backgroundColor: isUp ? '#fbe3e3' : colors.primaryContainer },
+                {
+                  backgroundColor: isUp
+                    ? colors.dangerContainer
+                    : colors.primaryContainer,
+                },
               ]}
             >
               <Icon

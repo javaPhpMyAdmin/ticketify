@@ -112,6 +112,102 @@ export function aggregateStoresByMonth(
 }
 
 /**
+ * Minimal bar shape shared by the cache and receipt-list sources. The
+ * month-over-month derivation only needs the display name and the current
+ * total; `storeId` is carried through untouched so drill-down still works.
+ */
+export interface StoreDeltaBarInput {
+  storeId: string;
+  storeName: string;
+  total: number;
+}
+
+export interface StoreDeltaBar extends StoreDeltaBarInput {
+  /** Signed one-decimal % vs. the previous month; null = no comparison. */
+  deltaPct: number | null;
+}
+
+/** Shape of `store_totals` jsonb on either monthly cache source. */
+export type PreviousStoreTotals = Readonly<
+  Record<string, { total?: number | null; count?: number } | null | undefined>
+>;
+
+/**
+ * Canonical lookup key for a store name: `trim` + lowercase on BOTH sides.
+ * Blank/null names collapse to the same empty key, so a jsonb key of `'   '`
+ * matches a current bar with no name instead of silently hiding the delta.
+ */
+function canonicalStoreKey(name: string | null | undefined): string {
+  return (name ?? '').trim().toLowerCase();
+}
+
+/**
+ * Attach a month-over-month percentage to every store bar, derived from the
+ * previous month's `store_totals` jsonb. Pure and dependency-free: no React,
+ * no I/O, no currency conversion — the same function serves personal cache
+ * rows and household RPC rows (both expose the identical jsonb shape).
+ *
+ * A delta exists ONLY when the previous store exists, its total is finite and
+ * positive, and the current total is finite. Zero previous spend and a missing
+ * previous store are deliberately different from a real 0% change: returning
+ * null hides the chip rather than fabricating a number (and never emits
+ * `+∞%` / `NaN%`). Duplicate canonical keys are summed on BOTH sides: current
+ * bars with the same canonical key share one aggregate delta, and exact-case
+ * jsonb keys like `'Coto'` and `'coto'` keep their summed previous baseline.
+ * Bars are never merged, reordered or renamed; a non-finite current bar still
+ * gets `null` and does not contribute to its key's current sum. The input bars
+ * are never mutated.
+ */
+export function withStoreDeltas(
+  current: readonly StoreDeltaBarInput[],
+  previousStoreTotals: PreviousStoreTotals | null | undefined,
+): StoreDeltaBar[] {
+  const previousByKey = new Map<string, number>();
+  if (previousStoreTotals) {
+    for (const [name, entry] of Object.entries(previousStoreTotals)) {
+      const total = entry?.total;
+      if (typeof total !== 'number' || !Number.isFinite(total)) continue;
+      const key = canonicalStoreKey(name);
+      previousByKey.set(key, (previousByKey.get(key) ?? 0) + total);
+    }
+  }
+
+  const currentByKey = new Map<string, number>();
+  for (const bar of current) {
+    if (!Number.isFinite(bar.total)) continue;
+    const key = canonicalStoreKey(bar.storeName);
+    currentByKey.set(key, (currentByKey.get(key) ?? 0) + bar.total);
+  }
+
+  return current.map((bar) => {
+    const key = canonicalStoreKey(bar.storeName);
+    const previous = previousByKey.get(key);
+    const currentTotal = currentByKey.get(key);
+    let deltaPct: number | null = null;
+    if (
+      previous !== undefined &&
+      previous > 0 &&
+      Number.isFinite(bar.total) &&
+      currentTotal !== undefined
+    ) {
+      const value = ((currentTotal - previous) / previous) * 100;
+      if (Number.isFinite(value)) {
+        const rounded = Math.round(value * 10) / 10;
+        // Check AFTER rounding: a finite quotient near Number.MAX_VALUE can
+        // overflow in `value * 10`, producing Infinity here. The contract
+        // promises null for any non-finite final delta.
+        deltaPct = Number.isFinite(rounded)
+          ? Object.is(rounded, -0)
+            ? 0
+            : rounded
+          : null;
+      }
+    }
+    return { ...bar, deltaPct };
+  });
+}
+
+/**
  * Re-export of the free analytics category aggregator. The donut chart
  * consumes its output shape (`HomeCategory`); routing it through this
  * barrel keeps the chart feature's import surface stable and prevents

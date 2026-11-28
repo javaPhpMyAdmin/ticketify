@@ -226,6 +226,7 @@ async function run() {
     bindViewerRows,
     aggregateSpendTrend,
     aggregateStoresByMonth,
+    withStoreDeltas,
     aggregateMonthlyDelta,
     aggregateCategoriesByMonth,
     aggregateWeeklySpend,
@@ -285,6 +286,12 @@ async function run() {
     ).href
   );
   const { InsightHeroCard } = heroMod;
+  const storeBarsMod = await import(
+    pathToFileURL(
+      join(outDir, 'src/features/charts/components/StoreBars.js'),
+    ).href
+  );
+  const { StoreBars } = storeBarsMod;
   const insightBannerMod = await import(
     pathToFileURL(
       join(outDir, 'src/features/analytics/components/InsightBanner.js'),
@@ -294,7 +301,7 @@ async function run() {
   const themeMod = await import(
     pathToFileURL(join(outDir, 'src/theme/index.js')).href
   );
-  const { colors } = themeMod;
+  const { colors, light, dark } = themeMod;
 
   console.log('\n[tests] aggregateSpendTrend\n');
 
@@ -481,6 +488,160 @@ async function run() {
     );
     assert.equal(out.length, 1);
     assert.equal(out[0].storeName, 'Sin tienda');
+  });
+
+  console.log('\n[tests] withStoreDeltas (per-store month-over-month %)\n');
+
+  await test('a store that spent more than last month gets a positive delta', () => {
+    const bars = [
+      { storeId: 'coto', storeName: 'Coto', total: 120 },
+      { storeId: 'carrefour', storeName: 'Carrefour', total: 50 },
+    ];
+    const previous = { Coto: { total: 100, count: 2 } };
+    const out = withStoreDeltas(bars, previous);
+    assert.equal(out.length, 2);
+    assert.equal(out[0].deltaPct, 20);
+    assert.equal(out[0].storeName, 'Coto', 'the display name is preserved');
+    assert.equal(out[1].deltaPct, null, 'a store absent last month has NO delta');
+  });
+
+  await test('a store that spent less than last month gets a negative delta', () => {
+    const out = withStoreDeltas(
+      [{ storeId: 'coto', storeName: 'Coto', total: 80 }],
+      { Coto: { total: 100, count: 1 } },
+    );
+    assert.equal(out[0].deltaPct, -20);
+  });
+
+  await test('equal spend is 0 (neutral), never -0', () => {
+    const out = withStoreDeltas(
+      [{ storeId: 'coto', storeName: 'Coto', total: 100 }],
+      { Coto: { total: 100, count: 1 } },
+    );
+    assert.equal(out[0].deltaPct, 0);
+    assert.ok(!Object.is(out[0].deltaPct, -0));
+  });
+
+  await test('zero, non-finite and missing previous totals hide the delta', () => {
+    const bars = [
+      { storeId: 'zero', storeName: 'Zero', total: 50 },
+      { storeId: 'nan', storeName: 'NaN', total: 50 },
+      { storeId: 'inf', storeName: 'Inf', total: 50 },
+      { storeId: 'bad-current', storeName: 'BadCurrent', total: Number.NaN },
+    ];
+    const out = withStoreDeltas(bars, {
+      Zero: { total: 0, count: 1 },
+      NaN: { total: Number.NaN, count: 1 },
+      Inf: { total: Number.POSITIVE_INFINITY, count: 1 },
+      BadCurrent: { total: 100, count: 1 },
+    });
+    assert.deepEqual(
+      out.map((bar) => bar.deltaPct),
+      [null, null, null, null],
+      'no +∞%, NaN% or fabricated 0% (current is NaN on the fourth bar)',
+    );
+  });
+
+  await test('normalization: trim + lowercase on both sides, display name preserved', () => {
+    const bars = [
+      { storeId: 'a', storeName: '  Mercado X  ', total: 90 },
+      { storeId: 'b', storeName: 'OTRA TIENDA', total: 40 },
+    ];
+    const out = withStoreDeltas(bars, {
+      'mercado x': { total: 100, count: 1 },
+      ' otra tienda ': { total: 20, count: 1 },
+    });
+    assert.equal(out[0].deltaPct, -10);
+    assert.equal(out[1].deltaPct, 100);
+    assert.equal(out[0].storeName, '  Mercado X  ', 'display name is untouched');
+    assert.equal(out[0].storeId, 'a', 'drill-down id is untouched');
+  });
+
+  await test('blank/null/whitespace names share one "no store" key and its aggregate delta', () => {
+    const out = withStoreDeltas(
+      [
+        { storeId: 'blank', storeName: '', total: 60 },
+        { storeId: 'spaces', storeName: '   ', total: 60 },
+      ],
+      { '   ': { total: 50, count: 1 } },
+    );
+    assert.deepEqual(
+      out.map((bar) => bar.deltaPct),
+      [140, 140],
+      'both no-store bars use (60 + 60 - 50) / 50 = +140%, not per-bar +20%',
+    );
+    assert.equal(out.length, 2, 'both bars stay in the ranking');
+  });
+
+  await test('duplicate current keys → one aggregate delta on every matching bar (names and row count untouched)', () => {
+    const bars = [
+      { storeId: 'a', storeName: 'Coto', total: 60 },
+      { storeId: 'b', storeName: 'coto', total: 40 },
+    ];
+    const out = withStoreDeltas(bars, { Coto: { total: 200, count: 4 } });
+    assert.equal(out.length, 2, 'both bars stay in the ranking');
+    assert.deepEqual(out.map((bar) => bar.storeName), ['Coto', 'coto']);
+    assert.deepEqual(out.map((bar) => bar.storeId), ['a', 'b']);
+    assert.deepEqual(
+      out.map((bar) => bar.deltaPct),
+      [-50, -50],
+      '(60 + 40 - 200) / 200 = -50% on both bars',
+    );
+  });
+
+  await test('duplicate previous keys keep their summed baseline', () => {
+    const out = withStoreDeltas(
+      [{ storeId: 'a', storeName: 'Coto', total: 80 }],
+      { Coto: { total: 100, count: 2 }, coto: { total: 100, count: 2 } },
+    );
+    assert.equal(out.length, 1);
+    assert.equal(out[0].deltaPct, -60, '(80 - 200) / 200 = -60%');
+  });
+
+  await test('duplicate current AND previous keys → aggregate both sides, not per-bar percentages', () => {
+    const bars = [
+      { storeId: 'a', storeName: 'Coto', total: 60 },
+      { storeId: 'b', storeName: ' coto ', total: 40 },
+    ];
+    const previous = {
+      Coto: { total: 100, count: 2 },
+      coto: { total: 100, count: 2 },
+    };
+    const out = withStoreDeltas(bars, previous);
+    assert.equal(out.length, 2);
+    assert.deepEqual(out.map((bar) => bar.deltaPct), [-50, -50]);
+    assert.equal(out[1].storeName, ' coto ', 'display name is untouched');
+  });
+
+  await test('rounds to 1 decimal and does not mutate the input bars', () => {
+    const bars = [{ storeId: 'a', storeName: 'A', total: 101 }];
+    const previous = { A: { total: 300, count: 1 } };
+    const out = withStoreDeltas(bars, previous);
+    assert.equal(out[0].deltaPct, -66.3);
+    assert.deepEqual(bars, [{ storeId: 'a', storeName: 'A', total: 101 }]);
+    assert.notEqual(out[0], bars[0], 'a fresh bar object is returned');
+  });
+
+  await test('a finite delta that overflows while rounding → null (never Infinity%)', () => {
+    // (100 - 1e-304) / 1e-304 * 100 ≈ 1e308 (FINITE), but Math.round(v * 10)
+    // overflows to Infinity. The contract promises null for any non-finite
+    // FINAL delta, so the finiteness check must follow rounding.
+    const out = withStoreDeltas(
+      [{ storeId: 'huge', storeName: 'Huge', total: 100 }],
+      { Huge: { total: 1e-304, count: 1 } },
+    );
+    assert.equal(out[0].deltaPct, null, 'non-finite after rounding hides the chip');
+  });
+
+  await test('a very large but finite rounded delta is kept (guard only rejects non-finite)', () => {
+    // Same path, one order of magnitude lower: 1e307 stays finite after
+    // rounding, so it must NOT be collapsed into the null case.
+    const out = withStoreDeltas(
+      [{ storeId: 'big', storeName: 'Big', total: 100 }],
+      { Big: { total: 1e-303, count: 1 } },
+    );
+    assert.equal(out[0].deltaPct, 1e307);
+    assert.ok(Number.isFinite(out[0].deltaPct), 'finite rounding survives');
   });
 
   console.log('\n[tests] aggregateMonthlyDelta\n');
@@ -2610,6 +2771,238 @@ async function run() {
     await act(async () => {
       nullRenderer.unmount();
     });
+  });
+
+  console.log('\n[tests] shared light-red chip token\n');
+
+  await test('theme exposes dangerContainer with the exact shipped light-red value', () => {
+    assert.equal(colors.dangerContainer, '#fbe3e3');
+    assert.equal(light.dangerContainer, '#fbe3e3', 'light theme keeps the exact token');
+    assert.equal(dark.dangerContainer, '#fbe3e3', 'dark theme keeps the same token');
+  });
+
+  await test('StoreBars extracts delta presentation into a helper and a chip component', () => {
+    const source = readFileSync(
+      join(root, 'src', 'features', 'charts', 'components', 'StoreBars.tsx'),
+      'utf8',
+    );
+    assert.match(source, /function getStoreDeltaPresentation\(/);
+    assert.match(source, /function StoreDeltaChip\(/);
+    assert.match(
+      source,
+      /getStoreDeltaPresentation\(\s*store\.deltaPct,\s*previousMonthName,\s*translate,?\s*\)/,
+      'the row map must delegate all delta derivation to the helper',
+    );
+    assert.match(source, /<StoreDeltaChip presentation=\{delta\} \/>/);
+    assert.doesNotMatch(source, /const direction =/, 'no direction ternary in the row map');
+    assert.doesNotMatch(source, /const chipBg =/, 'colors belong to the helper');
+    assert.doesNotMatch(source, /const directionLabel =/, 'a11y copy belongs to the helper');
+  });
+
+  await test('StoreBars requires a previous-month name and never defaults it to empty', () => {
+    const storeBarsSource = readFileSync(
+      join(root, 'src', 'features', 'charts', 'components', 'StoreBars.tsx'),
+      'utf8',
+    );
+    assert.match(
+      storeBarsSource,
+      /previousMonthName: string;/,
+      'the prop must be required, not optional/nullable',
+    );
+    assert.doesNotMatch(
+      storeBarsSource,
+      /previousMonthName\?:\s*string/,
+      'no optional previous-month prop',
+    );
+    assert.doesNotMatch(
+      storeBarsSource,
+      /previousMonthName \?\? ''/,
+      'no empty-month fallback that could render "vs " or "...en ."',
+    );
+  });
+
+  await test('the sole StoreBars caller supplies a guaranteed non-empty month name', () => {
+    const chartsSource = readFileSync(
+      join(root, 'src', 'app', 'pro', 'charts.tsx'),
+      'utf8',
+    );
+    assert.match(
+      chartsSource,
+      /const previousMonthName =[\s\S]{0,280}\|\|\s*previousMonthKey\(monthKey\)/,
+      'a malformed month key must never reach the chip as an empty name',
+    );
+    assert.match(chartsSource, /<StoreBars[\s\S]{0,320}previousMonthName=\{previousMonthName\}/);
+  });
+
+  await test('all up-trend chips read the token, never a hardcoded light-red literal', () => {
+    const chipSources = [
+      'src/features/charts/components/StoreBars.tsx',
+      'src/features/charts/components/InsightHeroCard.tsx',
+      'src/features/analytics/components/MonthlyOverviewCard.tsx',
+      'src/features/home/components/RunRateCard.tsx',
+      'src/features/household/components/HouseholdCard.tsx',
+    ];
+    for (const relative of chipSources) {
+      const source = readFileSync(join(root, relative), 'utf8');
+      assert.doesNotMatch(
+        source,
+        /#fbe3e3/,
+        `${relative} must use colors.dangerContainer`,
+      );
+    }
+  });
+
+  console.log('\n[tests] StoreBars store delta chips (executed render)\n');
+
+  // Mount the REAL shared card with a per-store delta, the same way the
+  // Trends screen will. Copy is asserted against the es-419 catalog on disk,
+  // so a stub/catalog drift cannot hide a wrong label behind a passing test.
+  const storeCatalog = resolveAnalyticsThroughChain('es-419');
+  const storeDeltaRows = [
+    { storeId: 'up', storeName: 'Coto', total: 120, deltaPct: 20 },
+    { storeId: 'down', storeName: 'Carrefour', total: 80, deltaPct: -20 },
+    { storeId: 'same', storeName: 'Dia', total: 100, deltaPct: 0 },
+    { storeId: 'none', storeName: 'Sin delta', total: 50, deltaPct: null },
+    { storeId: 'nan', storeName: 'Infinite', total: 25, deltaPct: Number.NaN },
+  ];
+  let storeRenderer;
+  await act(async () => {
+    storeRenderer = TestRenderer.create(
+      React.createElement(StoreBars, {
+        data: storeDeltaRows,
+        currency: 'UYU',
+        previousMonthName: 'Julio',
+      }),
+    );
+  });
+  const storeRows = storeRenderer.root.findAllByType('Pressable');
+  const storeTexts = storeRenderer.root.findAllByType('Text');
+  const storeChipText = (label) =>
+    storeTexts.find((node) => hostText(node) === label);
+  const expectedStoreA11y = (row, key, pct) => {
+    const base = storeCatalog.storeBarRowA11y
+      .replace('{{storeName}}', row.storeName)
+      .replace('{{amount}}', formatCurrency(row.total, 'UYU'));
+    if (!key) return base;
+    const direction = storeCatalog[key]
+      .replace('{{pct}}', pct)
+      .replace('{{month}}', 'Julio');
+    return `${base} ${direction}`;
+  };
+
+  await test('an increased store renders a light-red chip with a direction-aware a11y label', () => {
+    assert.equal(storeRows.length, storeDeltaRows.length, 'one pressable per store');
+    const chip = storeChipText('+20.0% vs Julio');
+    assert.ok(chip, 'the delta chip must render for a matched store');
+    // host Text → stub Text component → host chip View.
+    assert.equal(styleOf(chip.parent.parent).backgroundColor, colors.dangerContainer);
+    assert.equal(
+      storeRows[0].props.accessibilityLabel,
+      expectedStoreA11y(storeDeltaRows[0], 'insightMore', '20.0'),
+      'a11y must say "más", not rely on the chip color alone',
+    );
+  });
+
+  await test('a decreased store renders a light-green chip and negative a11y copy', () => {
+    const chip = storeChipText('-20.0% vs Julio');
+    assert.ok(chip, 'a matched store always gets a chip');
+    assert.equal(styleOf(chip.parent.parent).backgroundColor, colors.primaryContainer);
+    assert.equal(
+      storeRows[1].props.accessibilityLabel,
+      expectedStoreA11y(storeDeltaRows[1], 'insightLess', '20.0'),
+    );
+  });
+
+  await test('an unchanged store is neutral and says "lo mismo" to screen readers', () => {
+    const chip = storeChipText('0.0% vs Julio');
+    assert.ok(chip, '0% is a real comparison, not a hidden delta');
+    assert.equal(styleOf(chip.parent.parent).backgroundColor, colors.chipBg);
+    assert.equal(
+      storeRows[2].props.accessibilityLabel,
+      expectedStoreA11y(storeDeltaRows[2], 'insightSame', '0.0'),
+    );
+  });
+
+  await test('a store with no previous total renders no chip and the original a11y label', () => {
+    const rowTexts = storeRows[3].findAllByType('Text').map(hostText);
+    assert.ok(
+      !rowTexts.some((copy) => copy.includes('vs Julio')),
+      'no fabricated delta for a store absent last month',
+    );
+    assert.equal(
+      storeRows[3].props.accessibilityLabel,
+      expectedStoreA11y(storeDeltaRows[3], null),
+    );
+  });
+
+  await test('a non-finite delta prop never fabricates a chip', () => {
+    const rowTexts = storeRows[4].findAllByType('Text').map(hostText);
+    assert.ok(
+      !rowTexts.some((copy) => copy.includes('vs Julio')),
+      'NaN/Infinity must be treated like a missing comparison month',
+    );
+    assert.equal(
+      storeRows[4].props.accessibilityLabel,
+      expectedStoreA11y(storeDeltaRows[4], null),
+    );
+  });
+
+  await act(async () => {
+    storeRenderer.unmount();
+  });
+
+  console.log('\n[tests] Trends store-delta source wiring (both scopes)\n');
+
+  const wiredChartsSource = readFileSync(
+    join(root, 'src', 'app', 'pro', 'charts.tsx'),
+    'utf8',
+  );
+
+  await test('personal scope reuses the fetched 6-month cache window; no extra query', () => {
+    assert.match(
+      wiredChartsSource,
+      /bindViewerRows\(trendQuery\.data \?\? \[\], currency\)/,
+      'the previous month must come from the 6-month cache rows already read',
+    );
+    assert.match(wiredChartsSource, /row\.year_month === previousMonth/);
+    assert.match(
+      wiredChartsSource,
+      /if \(!activeCacheRow\) return null/,
+      'the receipt-list cache-miss fallback only has the current month: hide deltas',
+    );
+    assert.equal(
+      (wiredChartsSource.match(/useMonthlyCacheData\(/g) ?? []).length,
+      1,
+      'no second cache query may be added for the previous month',
+    );
+  });
+
+  await test('household scope binds the previous viewer-unit RPC row', () => {
+    assert.match(
+      wiredChartsSource,
+      /chartCacheRowForMonth\(householdTrend\.rows, previousMonth, currency\)/,
+      'household must use the same 0048 window, viewer unit only',
+    );
+    assert.match(wiredChartsSource, /withStoreDeltas\(bars, previousStoreTotals\)/);
+  });
+
+  await test('both scopes feed the shared card and fall back to no delta cleanly', () => {
+    assert.match(
+      wiredChartsSource,
+      /<StoreBars[\s\S]{0,320}previousMonthName=\{previousMonthName\}/,
+    );
+    const bars = [{ storeId: 'Mercado X', storeName: 'Mercado X', total: 120 }];
+    // Exact-case jsonb keys differ between scopes; canonicalization makes
+    // the same store comparable in both.
+    assert.equal(
+      withStoreDeltas(bars, { 'Mercado X': { total: 100 } })[0].deltaPct,
+      20,
+    );
+    assert.equal(
+      withStoreDeltas(bars, { 'MERCADO x': { total: 100 } })[0].deltaPct,
+      20,
+    );
+    assert.deepEqual(withStoreDeltas(bars, null).map((bar) => bar.deltaPct), [null]);
   });
 
   console.log('\n[tests] categoryDetailHref\n');

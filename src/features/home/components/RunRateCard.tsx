@@ -90,7 +90,7 @@ export function RunRateCard({ result, currency, monthKey }: RunRateCardProps) {
           <View
             style={[
               styles.badge,
-              { backgroundColor: up ? '#fbe3e3' : colors.primaryContainer },
+              { backgroundColor: up ? colors.dangerContainer : colors.primaryContainer },
             ]}
           >
             <Icon

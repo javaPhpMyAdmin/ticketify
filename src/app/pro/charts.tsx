@@ -61,6 +61,7 @@ import {
   aggregateWeeklySpend,
   aggregateYearlySpend,
   availableYearsFromCache,
+  withStoreDeltas,
   annualTrendFromCacheRows,
   yearlyPointsFromCacheRows,
   resolveChartFamilyState,
@@ -461,6 +462,35 @@ function ChartsBody() {
     [isHouseholdView, householdTrend.cacheRows, trendQuery.data, viewerList, monthKeys6, currency],
   );
 
+  // Previous month's `store_totals` for the by-store ranking, from the SAME
+  // source as the current bars: personal reuses the 6-month cache rows
+  // already fetched for the trend card, household binds the viewer-unit row
+  // from the 0048 RPC trend window. A cache-miss fallback (receipt list only
+  // holds the selected month) has no comparison base — hide deltas instead
+  // of adding a query or fabricating a zero.
+  const previousStoreTotals = useMemo(() => {
+    if (!activeCacheRow) return null;
+    const previousMonth = previousMonthKey(monthKey);
+    if (isHouseholdView) {
+      return (
+        chartCacheRowForMonth(householdTrend.rows, previousMonth, currency)
+          ?.store_totals ?? null
+      );
+    }
+    return (
+      bindViewerRows(trendQuery.data ?? [], currency).find(
+        (row) => row.year_month === previousMonth,
+      )?.store_totals ?? null
+    );
+  }, [
+    activeCacheRow,
+    isHouseholdView,
+    householdTrend.rows,
+    trendQuery.data,
+    monthKey,
+    currency,
+  ]);
+
   // 3-year spend from the materialized cache (personal mode). The store
   // list only holds optimistic scan-flow rows and is empty in practice,
   // so the "Por año" hero chart and the annual card's year navigator read
@@ -503,38 +533,42 @@ function ChartsBody() {
   }, [activeCacheRow, activeViewerList, monthKey]);
 
   // Per-store totals from cache (`store_totals` jsonb) or list aggregation.
+  // The month-over-month percentage is attached by ONE pure helper after the
+  // bars are built, so personal and household share the same semantics.
   const stores = useMemo(() => {
+    let bars: StoreBar[];
     if (activeCacheRow) {
       const entries = Object.entries(activeCacheRow.store_totals);
-      if (entries.length === 0) return [];
-      return entries
+      bars = entries
         .map(([name, { total }]) => ({
           storeId: name,
           storeName: name,
           total,
         }))
         .sort((a, b) => b.total - a.total);
-    }
-    const totalsByStore = new Map<string, { storeName: string; total: number }>();
-    for (const receipt of activeViewerList) {
-      if (getMonthKey(receipt.purchase_date) !== monthKey) continue;
-      const rawName = receipt.store_name ?? '';
-      const displayName = rawName.trim() || 'Sin tienda';
-      const key = displayName.toLowerCase();
-      const entry = totalsByStore.get(key) ?? { storeName: displayName, total: 0 };
-      entry.total += receipt.total ?? 0;
-      if (entry.storeName !== displayName && entry.storeName.toLowerCase() !== key) {
-        entry.storeName = displayName;
+    } else {
+      const totalsByStore = new Map<string, { storeName: string; total: number }>();
+      for (const receipt of activeViewerList) {
+        if (getMonthKey(receipt.purchase_date) !== monthKey) continue;
+        const rawName = receipt.store_name ?? '';
+        const displayName = rawName.trim() || 'Sin tienda';
+        const key = displayName.toLowerCase();
+        const entry = totalsByStore.get(key) ?? { storeName: displayName, total: 0 };
+        entry.total += receipt.total ?? 0;
+        if (entry.storeName !== displayName && entry.storeName.toLowerCase() !== key) {
+          entry.storeName = displayName;
+        }
+        totalsByStore.set(key, entry);
       }
-      totalsByStore.set(key, entry);
+      bars = [...totalsByStore.entries()]
+        .map(([storeId, { storeName, total }]) => ({ storeId, storeName, total }))
+        .sort((a, b) => {
+          if (b.total !== a.total) return b.total - a.total;
+          return a.storeName.localeCompare(b.storeName);
+        });
     }
-    return [...totalsByStore.entries()]
-      .map(([storeId, { storeName, total }]) => ({ storeId, storeName, total }))
-      .sort((a, b) => {
-        if (b.total !== a.total) return b.total - a.total;
-        return a.storeName.localeCompare(b.storeName);
-      });
-  }, [activeCacheRow, activeViewerList, monthKey]);
+    return withStoreDeltas(bars, previousStoreTotals);
+  }, [activeCacheRow, activeViewerList, monthKey, previousStoreTotals]);
 
   // Daily average from list aggregation or cache fallback: the month's
   // services-excluded total divided by the number of DISTINCT days actually
@@ -812,10 +846,12 @@ function ChartsBody() {
     setMonthKey,
   );
 
-  const previousMonthName = monthKeyToMonthName(
-    locale,
-    previousMonthKey(monthKey),
-  );
+  // The shared delta chips require a real comparison-month NAME: a malformed
+  // month key would otherwise render "vs " / "...en .". Fall back to the raw
+  // key so the chip always has something meaningful to interpolate.
+  const previousMonthName =
+    monthKeyToMonthName(locale, previousMonthKey(monthKey)) ||
+    previousMonthKey(monthKey);
 
   // Hero headline decision shared with the analytics overview card: in
   // household mode the hero total stays the per-unit household RPC total
@@ -1217,6 +1253,9 @@ function ChartsBody() {
           <Card padding={spacing.lg}>
             <StoreBars
               data={stores}
+              // The chip and its screen-reader copy reuse the same comparison
+              // month as the hero badge; a missing previous row yields no chip.
+              previousMonthName={previousMonthName}
               // Receipts with no store name aggregate to the `sin tienda`
               // fallback, whose drill-down screen can't reproduce the bar's
               // total (empty store_name normalizes to '' on that screen).

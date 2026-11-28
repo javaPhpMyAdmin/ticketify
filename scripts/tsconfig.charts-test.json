@@ -30,6 +30,7 @@
     "../src/features/charts/resolvedSources.ts",
     "../src/features/charts/components/CapsuleBarChart.tsx",
     "../src/features/charts/components/InsightHeroCard.tsx",
+    "../src/features/charts/components/StoreBars.tsx",
     "../src/features/analytics/components/InsightBanner.tsx",
     "../src/theme/index.ts",
     "../src/features/home/hooks/useHomeFeed.ts",

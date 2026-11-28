@@ -43,6 +43,8 @@ export interface Colors {
   /** Rose accent (#F43F5E) — highlighted capsule bars and secondary accents. */
   secondary: string;
   danger: string;
+  /** Light-red chip background for "spent more" trend badges. */
+  dangerContainer: string;
   onDanger: string;
   border: string;
   divider: string;
@@ -74,6 +76,7 @@ export const light: Colors = {
   onPrimary: palette.textOnPrimary,
   secondary: palette.rose500,
   danger: palette.coral,
+  dangerContainer: '#fbe3e3',
   onDanger: palette.white,
   border: palette.border,
   divider: palette.divider,
@@ -105,6 +108,7 @@ export const dark: Colors = {
   onPrimary: '#0F1115',
   secondary: palette.rose500,
   danger: palette.coral,
+  dangerContainer: '#fbe3e3',
   onDanger: palette.white,
   border: '#2A2F38',
   divider: '#FFFFFF1A',

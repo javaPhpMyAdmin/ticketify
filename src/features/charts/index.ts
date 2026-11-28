@@ -12,6 +12,7 @@ export {
   bindViewerRows,
   aggregateSpendTrend,
   aggregateStoresByMonth,
+  withStoreDeltas,
   aggregateCategoriesByMonth,
   aggregateMonthlyDelta,
   aggregateWeeklySpend,
@@ -31,6 +32,9 @@ export {
 export type {
   SpendTrendPoint,
   StoreSpend,
+  StoreDeltaBar,
+  StoreDeltaBarInput,
+  PreviousStoreTotals,
   HomeCategory,
   MonthlyDelta,
   WeeklySpendPoint,
