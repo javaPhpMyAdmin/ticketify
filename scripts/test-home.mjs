@@ -1158,18 +1158,18 @@ async function run() {
     );
     assert.match(
       gate,
-      /if \(state\.exhausted\)[\s\S]*?useDialogStore\.getState\(\)\.show\([\s\S]*?'Alcanzaste el límite gratuito'/,
-      'the exhausted branch must show the quota dialog',
+      /if \(state\.exhausted\)[\s\S]*?buildQuotaDialogCopy\([\s\S]*?state\.effectiveLimit,?\s*\)[\s\S]*?useDialogStore\.getState\(\)\.show\(/,
+      'the exhausted branch must show the localized quota dialog',
     );
     assert.match(
       gate,
-      /'Alcanzaste el límite gratuito'[\s\S]*?return false;/,
+      /title: copy\.title[\s\S]*?return false;/,
       'the exhausted branch must return false before either route pushes',
     );
     assert.match(
       gate,
-      /formatQuotaRenewalLabel\(\)/,
-      'the dialog must state the quota renewal date (1st of next month)',
+      /message: copy\.message/,
+      'the dialog message must come from the localized catalog copy',
     );
     assert.match(
       gate,
@@ -1239,6 +1239,23 @@ async function run() {
       gate,
       /if \(used !== null\)[\s\S]*?computeQuotaState\(/,
       'unknown scan-usage state must still never block',
+    );
+  });
+
+  await test('scan gate memoizes the typed translate adapter on t', () => {
+    const gate = readFileSync(
+      join(root, 'src/features/home/hooks/useScanQuotaGate.ts'),
+      'utf8',
+    );
+    assert.match(
+      gate,
+      /const translate = useCallback<QuotaDialogTranslator>\(\s*\(key, options\) =>[\s\S]*?t\(key, \{ defaultValue: key, \.\.\.options \}\),\s*\[t\],?\s*\)/,
+      'the typed t() adapter must keep a stable identity until t changes',
+    );
+    assert.match(
+      gate,
+      /buildQuotaDialogCopy\(translate, state\.effectiveLimit\)/,
+      'the memoized adapter must still be the one passed to the copy builder',
     );
   });
 

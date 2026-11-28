@@ -112,5 +112,10 @@
   "privacyPolicy": "Privacy Policy",
   "termsConditions": "Terms & Conditions",
   "proPlan": "Free plan",
-  "defaultDisplayName": "You"
+  "defaultDisplayName": "You",
+  "quotaDialogTitle": "Free scan limit reached",
+  "quotaDialogBody": "Your free plan includes {{scans}} scans per month. It renews {{date}}.",
+  "quotaDialogSecondaryAction": "Not now",
+  "quotaRenewalDate": "the 1st of {{month}} {{year}}",
+  "signOutError": "Could not sign out. Try again."
 }

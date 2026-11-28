@@ -771,20 +771,42 @@ export function formatYearMonth(
 }
 
 /**
- * Quota-renewal label for the free monthly scan bucket (bug #185 pre-scan
- * gate). The bucket is keyed by `year_month` via `utcYearMonth` — a UTC
- * key — so renewal is always the 1st of the NEXT month in UTC, never local
- * (a local-aware formatter would drift the month at the timezone edge).
+ * The free scan bucket renews at 00:00 UTC on the 1st of the NEXT month.
+ * Single source of that date for both the month index and the label's year,
+ * so the two cannot disagree at a month or year boundary. `now` is
+ * injectable for deterministic tests.
+ */
+function nextQuotaRenewalUtcDate(now: Date = new Date()): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+}
+
+/**
+ * UTC month index for the free monthly scan bucket's next renewal. The
+ * bucket is keyed by `year_month` via `utcYearMonth`; renewal is therefore
+ * always the 1st of the NEXT month in UTC, never local (a local-aware
+ * formatter would drift the month at the timezone edge).
  *
- * Spanish by design: the app's scan-quota copy is hardcoded es-419
- * (`ScanQuotaCard`, the FAB gate dialog), so no locale argument is taken.
+ * The caller resolves `date:monthFull.<index>` from the active catalog.
  * `now` is injectable for deterministic tests.
  */
-export function formatQuotaRenewalLabel(now: Date = new Date()): string {
-  const next = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
-  );
-  return `1 de ${MONTHS_FULL_ES[next.getUTCMonth()]} de ${next.getUTCFullYear()}`;
+export function quotaRenewalMonthIndex(now: Date = new Date()): number {
+  return nextQuotaRenewalUtcDate(now).getUTCMonth();
+}
+
+/**
+ * Interpolates a catalog-owned renewal-date template. The month name comes
+ * from the active locale's `date:monthFull.<n>` key; only the UTC year of
+ * the shared next-renewal date stays in this pure helper.
+ */
+export function formatQuotaRenewalLabel(
+  template: string,
+  monthName: string,
+  now: Date = new Date(),
+): string {
+  const year = nextQuotaRenewalUtcDate(now).getUTCFullYear();
+  return template
+    .replace(/\{\{month\}\}/g, monthName)
+    .replace(/\{\{year\}\}/g, String(year));
 }
 
 /**

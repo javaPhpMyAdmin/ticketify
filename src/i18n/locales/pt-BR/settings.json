@@ -112,5 +112,10 @@
   "privacyPolicy": "Política de privacidade",
   "termsConditions": "Termos e condições",
   "proPlan": "Plano gratuito",
-  "defaultDisplayName": "Você"
+  "defaultDisplayName": "Você",
+  "quotaDialogTitle": "Você atingiu o limite gratuito",
+  "quotaDialogBody": "Seu plano gratuito inclui {{scans}} escaneamentos por mês. Renova em {{date}}.",
+  "quotaDialogSecondaryAction": "Agora não",
+  "quotaRenewalDate": "1º de {{month}} de {{year}}",
+  "signOutError": "Não foi possível encerrar a sessão. Tente novamente."
 }

@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ProfileHeader, Spinner, Text, View } from '@/components';
 import { useSessionStore, useSessionUser } from '@/features/auth';
 import { useProEntitlement } from '@/features/pro';
+import { revenueCatErrorNamespacedKey } from '@/features/pro/revenuecat-errors';
 import {
   AccountSettingsList,
   UsageLimitsCard,
@@ -198,7 +199,7 @@ export default function ProfileScreen() {
     try {
       await signOut();
     } catch {
-      setSignOutError('No se pudo cerrar la sesión. Inténtalo de nuevo.');
+      setSignOutError(t('settings:signOutError'));
     } finally {
       setSigningOut(false);
     }
@@ -215,8 +216,10 @@ export default function ProfileScreen() {
     setManageSubscriptionError(null);
     try {
       const result = await showManageSubscriptions();
-      if (!result.ok && result.error) {
-        setManageSubscriptionError(result.error);
+      if (!result.ok && result.errorCode) {
+        setManageSubscriptionError(
+          t(revenueCatErrorNamespacedKey(result.errorCode)),
+        );
       }
     } finally {
       setManagingSubscription(false);

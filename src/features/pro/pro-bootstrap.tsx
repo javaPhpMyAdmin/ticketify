@@ -148,7 +148,7 @@ async function resolveProSession(
       if (!identityOk) {
         console.warn(
           '[pro-bootstrap] RevenueCat logIn failed, continuing:',
-          identity.message,
+          identity.errorCode,
         );
       }
     }

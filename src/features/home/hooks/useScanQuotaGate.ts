@@ -1,17 +1,21 @@
 import { router } from 'expo-router';
 import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useSessionStore, useSessionUser } from '@/features/auth';
 import {
   getFastPathVerdict,
   reconcileEntitlementFromDB,
 } from '@/features/pro/entitlement-reconcile';
-import { formatQuotaRenewalLabel } from '@/lib/format';
 import { queryClient } from '@/lib/query-client';
 import { queryKeys, utcYearMonth } from '@/lib/query-keys';
 import { withTimeout } from '@/lib/with-timeout';
 import { useDialogStore } from '@/stores/use-dialog-store';
 
+import {
+  buildQuotaDialogCopy,
+  type QuotaDialogTranslator,
+} from '../quota-dialog-copy';
 import { computeQuotaState } from '../quota';
 import { useScanQuota } from './useScanQuota';
 
@@ -48,6 +52,15 @@ const SCAN_USAGE_REFETCH_TIMEOUT_MS = 2_500;
 export function useScanQuotaGate(): () => Promise<boolean> {
   const { usage, isPro } = useScanQuota();
   const { userId } = useSessionUser();
+  const { t } = useTranslation(['settings', 'date']);
+
+  // Typed adapter: i18next requires an explicit defaultValue for arbitrary
+  // string keys, while the copy builder only needs this narrow t() surface.
+  // Memoized so a stable `t` does not churn the gate callback identity.
+  const translate = useCallback<QuotaDialogTranslator>(
+    (key, options) => t(key, { defaultValue: key, ...options }),
+    [t],
+  );
 
   return useCallback(async () => {
     const isCurrent = () =>
@@ -92,16 +105,17 @@ export function useScanQuotaGate(): () => Promise<boolean> {
     if (used !== null) {
       const state = computeQuotaState(used, limit, reconciledIsPro);
       if (state.exhausted) {
+        const copy = buildQuotaDialogCopy(translate, state.effectiveLimit);
         useDialogStore.getState().show({
-          title: 'Alcanzaste el límite gratuito',
-          message: `Tu plan gratuito incluye ${state.effectiveLimit} escaneos por mes. Se renueva ${formatQuotaRenewalLabel()}.`,
-          primaryLabel: 'Mejorar a Pro',
+          title: copy.title,
+          message: copy.message,
+          primaryLabel: copy.primaryLabel,
           onPrimary: () => router.push('/pro'),
-          secondaryLabel: 'Ahora no',
+          secondaryLabel: copy.secondaryLabel,
         });
         return false;
       }
     }
     return true;
-  }, [usage, isPro, userId]);
+  }, [usage, isPro, userId, translate]);
 }

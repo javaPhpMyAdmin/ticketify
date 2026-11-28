@@ -33,7 +33,14 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
+import Module from 'node:module';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -43,6 +50,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '..');
 const tscBin = require.resolve('typescript/bin/tsc');
 const harnessConfig = join(__dirname, 'tsconfig.format-test.json');
+const i18next = require(require.resolve('i18next'));
 
 const tmpRoot = join(root, 'node_modules', '.tmp');
 mkdirSync(tmpRoot, { recursive: true });
@@ -73,14 +81,60 @@ function compile() {
   );
 }
 
+/** `quota-dialog-copy.ts` imports `@/lib/format` — remap to compiled output. */
+function installRequireHook() {
+  const originalResolve = Module._resolveFilename;
+  Module._resolveFilename = function rewrittenResolve(request, ...rest) {
+    if (request.startsWith('@/')) {
+      request = join(outDir, 'src', `${request.slice(2)}.js`);
+    }
+    return originalResolve.call(this, request, ...rest);
+  };
+}
+
+const FULL_LOCALES = ['en', 'es-419', 'pt-BR'];
+
+function loadCatalogs() {
+  const resources = {};
+  for (const lng of FULL_LOCALES) {
+    resources[lng] = {};
+    const dir = join(root, 'src', 'i18n', 'locales', lng);
+    for (const file of readdirSync(dir)) {
+      if (!file.endsWith('.json')) continue;
+      resources[lng][file.replace(/\.json$/, '')] = JSON.parse(
+        readFileSync(join(dir, file), 'utf8'),
+      );
+    }
+  }
+  return resources;
+}
+
+async function translatorFor(lng) {
+  const instance = i18next.createInstance();
+  await instance.init({
+    lng,
+    resources: loadCatalogs(),
+    fallbackLng: { en: ['en'], 'es-419': ['en'], 'pt-BR': ['en'] },
+    interpolation: { escapeValue: false },
+    initImmediate: false,
+  });
+  return (key, options) => instance.t(key, options);
+}
+
 async function run() {
   console.log('\n[tests] compiling format module…');
   compile();
+  installRequireHook();
   // Pin the zone so the date-only local-parse assertions are deterministic
   // on any machine (Node honors mid-process TZ changes on POSIX).
   process.env.TZ = 'America/Montevideo';
   console.log('[tests] loading compiled module…');
   const fmt = await import(pathToFileURL(join(outDir, 'src', 'lib', 'format.js')).href);
+  const quota = await import(
+    pathToFileURL(
+      join(outDir, 'src', 'features', 'home', 'quota-dialog-copy.js'),
+    ).href
+  );
 
   await test('formatShortDate → day-first "12 Ago." (capitalized month + period)', () => {
     const iso = new Date(2026, 7, 12, 14, 30).toISOString();
@@ -233,24 +287,59 @@ async function run() {
     );
   });
 
-  await test('formatQuotaRenewalLabel mid-year → "1 de julio de 2026"', () => {
+  await test('formatQuotaRenewalLabel mid-year → "the 1st of July 2026"', () => {
     assert.equal(
-      fmt.formatQuotaRenewalLabel(new Date('2026-06-15T12:00:00Z')),
-      '1 de julio de 2026',
+      fmt.formatQuotaRenewalLabel(
+        'the 1st of {{month}} {{year}}',
+        'July',
+        new Date('2026-06-15T12:00:00Z'),
+      ),
+      'the 1st of July 2026',
     );
   });
 
-  await test('formatQuotaRenewalLabel January → "1 de febrero de 2026"', () => {
+  await test('formatQuotaRenewalLabel January → "the 1st of February 2026"', () => {
     assert.equal(
-      fmt.formatQuotaRenewalLabel(new Date('2026-01-01T00:00:00Z')),
-      '1 de febrero de 2026',
+      fmt.formatQuotaRenewalLabel(
+        'the 1st of {{month}} {{year}}',
+        'February',
+        new Date('2026-01-01T00:00:00Z'),
+      ),
+      'the 1st of February 2026',
     );
   });
 
-  await test('formatQuotaRenewalLabel December rolls to "1 de enero de 2027"', () => {
+  await test('formatQuotaRenewalLabel December rolls to "the 1st of January 2027"', () => {
     assert.equal(
-      fmt.formatQuotaRenewalLabel(new Date('2026-12-31T23:00:00Z')),
-      '1 de enero de 2027',
+      fmt.formatQuotaRenewalLabel(
+        'the 1st of {{month}} {{year}}',
+        'January',
+        new Date('2026-12-31T23:00:00Z'),
+      ),
+      'the 1st of January 2027',
+    );
+  });
+
+  await test('quota renewal date arithmetic is single-sourced in format.ts', () => {
+    const source = readFileSync(join(root, 'src', 'lib', 'format.ts'), 'utf8');
+    const arithmetic =
+      source.match(
+        /Date\.UTC\(\s*now\.getUTCFullYear\(\),\s*now\.getUTCMonth\(\) \+ 1,\s*1\s*\)/g,
+      ) ?? [];
+    assert.equal(
+      arithmetic.length,
+      1,
+      'the first-of-next-month UTC expression must appear exactly once',
+    );
+  });
+
+  await test('both renewal helpers derive month and year from the shared date', () => {
+    const source = readFileSync(join(root, 'src', 'lib', 'format.ts'), 'utf8');
+    assert.match(source, /function nextQuotaRenewalUtcDate\(/);
+    assert.equal(
+      (source.match(/nextQuotaRenewalUtcDate\(now\)/g) ?? []).length,
+      2,
+      'month index and year must both come from the shared renewal date',
     );
   });
 
@@ -332,6 +421,104 @@ async function run() {
 
   await test('formatMonthYear returns input on malformed iso', () => {
     assert.equal(fmt.formatMonthYear('es-AR', 'not-a-date'), 'not-a-date');
+  });
+
+  console.log('\n[tests] localized scan-quota dialog\n');
+
+  const QUOTA_COPY = {
+    en: {
+      title: 'Free scan limit reached',
+      body: 'Your free plan includes 5 scans per month. It renews the 1st of December 2026.',
+      primaryLabel: 'Upgrade to Pro',
+      secondaryLabel: 'Not now',
+      renewal: 'the 1st of December 2026',
+      rolloverRenewal: 'the 1st of January 2027',
+    },
+    'es-419': {
+      title: 'Alcanzaste el límite gratuito',
+      body: 'Tu plan gratuito incluye 5 escaneos por mes. Se renueva el 1 de Diciembre de 2026.',
+      primaryLabel: 'Mejorar a Pro',
+      secondaryLabel: 'Ahora no',
+      renewal: 'el 1 de Diciembre de 2026',
+      rolloverRenewal: 'el 1 de Enero de 2027',
+    },
+    'pt-BR': {
+      title: 'Você atingiu o limite gratuito',
+      body: 'Seu plano gratuito inclui 5 escaneamentos por mês. Renova em 1º de Dezembro de 2026.',
+      primaryLabel: 'Fazer upgrade para o Pro',
+      secondaryLabel: 'Agora não',
+      renewal: '1º de Dezembro de 2026',
+      rolloverRenewal: '1º de Janeiro de 2027',
+    },
+  };
+
+  await test('catalogs ship quota dialog keys in en / es-419 / pt-BR', () => {
+    for (const lng of FULL_LOCALES) {
+      const settings = loadCatalogs()[lng].settings;
+      for (const key of [
+        'quotaDialogTitle',
+        'quotaDialogBody',
+        'quotaDialogSecondaryAction',
+        'quotaRenewalDate',
+        'usageCtaLabel',
+      ]) {
+        assert.equal(typeof settings[key], 'string', `${lng}.settings.${key}`);
+      }
+    }
+  });
+
+  for (const lng of FULL_LOCALES) {
+    await test(`${lng} quota dialog title/body/buttons come from catalogs`, async () => {
+      const t = await translatorFor(lng);
+      assert.deepEqual(
+        quota.buildQuotaDialogCopy(t, 5, new Date('2026-11-15T12:00:00Z')),
+        {
+          title: QUOTA_COPY[lng].title,
+          message: QUOTA_COPY[lng].body,
+          primaryLabel: QUOTA_COPY[lng].primaryLabel,
+          secondaryLabel: QUOTA_COPY[lng].secondaryLabel,
+        },
+      );
+    });
+  }
+
+  for (const lng of FULL_LOCALES) {
+    await test(`${lng} renewal month follows locale, including December rollover`, async () => {
+      const t = await translatorFor(lng);
+      assert.equal(
+        quota.getQuotaRenewalDate(t, new Date('2026-11-15T12:00:00Z')),
+        QUOTA_COPY[lng].renewal,
+      );
+      assert.equal(
+        quota.getQuotaRenewalDate(t, new Date('2026-12-31T23:00:00Z')),
+        QUOTA_COPY[lng].rolloverRenewal,
+      );
+    });
+  }
+
+  await test('renewal math uses UTC, not device local time', async () => {
+    const t = await translatorFor('en');
+    // 2026-11-30T23:30:00-03:00 is 2026-12-01T02:30:00Z → renews January 2027.
+    assert.equal(
+      quota.getQuotaRenewalDate(t, new Date('2026-11-30T23:30:00-03:00')),
+      'the 1st of January 2027',
+    );
+  });
+
+  await test('quota gate delegates to localized copy builder', () => {
+    const gate = readFileSync(
+      join(root, 'src', 'features', 'home', 'hooks', 'useScanQuotaGate.ts'),
+      'utf8',
+    );
+    assert.match(gate, /useTranslation\(\['settings',\s*'date'\]\)/);
+    assert.doesNotMatch(gate, /as unknown as QuotaDialogTranslator/);
+    assert.match(gate, /const translate = useCallback<QuotaDialogTranslator>\(/);
+    assert.match(gate, /buildQuotaDialogCopy\(translate,/);
+    assert.doesNotMatch(
+      gate,
+      /Alcanzaste el límite gratuito|Mejorar a Pro|Ahora no|formatQuotaRenewalLabel\(\)/,
+    );
+    assert.match(gate, /\}, \[usage, isPro, userId, translate\]\)/);
   });
 
   if (failed > 0) {

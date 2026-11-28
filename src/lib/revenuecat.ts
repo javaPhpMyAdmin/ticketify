@@ -177,10 +177,28 @@ export async function invalidateCustomerInfoCache(): Promise<void> {
   }
 }
 
+/**
+ * Locale-neutral failure codes. The wrapper never translates: the UI maps
+ * these to `pro` catalog keys via `revenueCatErrorKey()` and calls `t()`.
+ */
+export type RevenueCatErrorCode =
+  | 'NOT_AVAILABLE'
+  | 'PLAN_NOT_AVAILABLE'
+  | 'CANCELLED'
+  | 'NETWORK'
+  | 'PAYMENT_DECLINED'
+  | 'PURCHASE_FAILED'
+  | 'RESTORE_FAILED'
+  | 'IDENTITY_INVALID'
+  | 'NOT_CONFIGURED'
+  | 'LINK_FAILED'
+  | 'UNLINK_FAILED'
+  | 'MANAGE_SUBSCRIPTIONS_FAILED';
+
 /** Result of an identity-bridging call (`logIn` / `logOut`). */
 export interface RevenueCatIdentityResult {
   ok: boolean;
-  message?: string;
+  errorCode?: RevenueCatErrorCode;
 }
 
 /**
@@ -209,13 +227,13 @@ export async function logInRevenueCat(
   appUserId: string,
 ): Promise<RevenueCatIdentityResult> {
   if (!Purchases) {
-    return { ok: false, message: 'Compras no disponibles en este entorno.' };
+    return { ok: false, errorCode: 'NOT_AVAILABLE' };
   }
   if (!appUserId.trim()) {
-    return { ok: false, message: 'Identidad de compra inválida.' };
+    return { ok: false, errorCode: 'IDENTITY_INVALID' };
   }
   if (!configured) {
-    return { ok: false, message: 'RevenueCat no está configurado.' };
+    return { ok: false, errorCode: 'NOT_CONFIGURED' };
   }
   try {
     const result = await withTimeout(
@@ -225,12 +243,12 @@ export async function logInRevenueCat(
     );
     if (result === IDENTITY_TIMEOUT_SENTINEL) {
       console.warn(`[revenuecat] logIn exceeded ${REVENUECAT_CALL_TIMEOUT_MS}ms`);
-      return { ok: false, message: 'No se pudo vincular la cuenta de compras.' };
+      return { ok: false, errorCode: 'LINK_FAILED' };
     }
     return { ok: true };
   } catch (err) {
     console.warn('[revenuecat] logIn failed:', err);
-    return { ok: false, message: 'No se pudo vincular la cuenta de compras.' };
+    return { ok: false, errorCode: 'LINK_FAILED' };
   }
 }
 
@@ -280,10 +298,10 @@ export async function isAnonymousRevenueCat(): Promise<boolean> {
  */
 export async function logOutRevenueCat(): Promise<RevenueCatIdentityResult> {
   if (!Purchases) {
-    return { ok: false, message: 'Compras no disponibles en este entorno.' };
+    return { ok: false, errorCode: 'NOT_AVAILABLE' };
   }
   if (!configured) {
-    return { ok: false, message: 'RevenueCat no está configurado.' };
+    return { ok: false, errorCode: 'NOT_CONFIGURED' };
   }
   if (await isAnonymousRevenueCat()) {
     // Nothing to clear — the RC SDK is already on an anonymous user.
@@ -299,12 +317,12 @@ export async function logOutRevenueCat(): Promise<RevenueCatIdentityResult> {
     );
     if (result === IDENTITY_TIMEOUT_SENTINEL) {
       console.warn(`[revenuecat] logOut exceeded ${REVENUECAT_CALL_TIMEOUT_MS}ms`);
-      return { ok: false, message: 'No se pudo cerrar la cuenta de compras.' };
+      return { ok: false, errorCode: 'UNLINK_FAILED' };
     }
     return { ok: true };
   } catch (err) {
     console.warn('[revenuecat] logOut failed:', err);
-    return { ok: false, message: 'No se pudo cerrar la cuenta de compras.' };
+    return { ok: false, errorCode: 'UNLINK_FAILED' };
   }
 }
 
@@ -352,23 +370,23 @@ export function attachCustomerInfoListener(
 export interface PurchaseResult {
   ok: boolean;
   isPro: boolean;
-  error?: string;
+  errorCode?: RevenueCatErrorCode;
 }
 
 /**
  * Looks up a package by `identifier` in the current offering and
- * purchases it. Resolves with the post-purchase entitlement state plus
- * a user-safe error message on failure. The wrapper re-fetches offerings
- * on each call rather than caching them so a paywall screen that mounts
- * after the offerings changed (entitlement revoked, new product added)
- * still gets fresh data.
+ * purchases it. Resolves with the post-purchase entitlement state; on
+ * failure the result carries a stable `errorCode` for the UI to translate.
+ * The wrapper re-fetches offerings on each call rather than caching them
+ * so a paywall screen that mounts after the offerings changed
+ * (entitlement revoked, new product added) still gets fresh data.
  */
 export async function purchasePackage(identifier: string): Promise<PurchaseResult> {
   if (!Purchases) {
     return {
       ok: false,
       isPro: false,
-      error: 'Compras no disponibles en este entorno.',
+      errorCode: 'NOT_AVAILABLE',
     };
   }
   try {
@@ -378,13 +396,13 @@ export async function purchasePackage(identifier: string): Promise<PurchaseResul
       (p: { identifier: string }) => p.identifier === identifier,
     );
     if (!pkg) {
-      return { ok: false, isPro: false, error: 'Plan no disponible.' };
+      return { ok: false, isPro: false, errorCode: 'PLAN_NOT_AVAILABLE' };
     }
     const { customerInfo } = await Purchases.purchasePackage(pkg);
     const isPro = customerInfo?.entitlements?.all?.[PRO_ENTITLEMENT]?.isActive === true;
     return { ok: true, isPro };
   } catch (err) {
-    return { ok: false, isPro: false, error: extractPurchaseError(err) };
+    return { ok: false, isPro: false, errorCode: classifyRevenueCatError(err) };
   }
 }
 
@@ -399,22 +417,22 @@ export async function restorePurchases(): Promise<PurchaseResult> {
     return {
       ok: false,
       isPro: false,
-      error: 'Compras no disponibles en este entorno.',
+      errorCode: 'NOT_AVAILABLE',
     };
   }
   try {
     const customerInfo = await Purchases.restorePurchases();
     const isPro = customerInfo?.entitlements?.all?.[PRO_ENTITLEMENT]?.isActive === true;
     return { ok: true, isPro };
-  } catch (err) {
-    return { ok: false, isPro: false, error: extractPurchaseError(err) };
+  } catch {
+    return { ok: false, isPro: false, errorCode: RESTORE_ERROR_CODE };
   }
 }
 
 /** Result of opening the platform-native subscription management screen. */
 export interface ManageSubscriptionsResult {
   ok: boolean;
-  error?: string;
+  errorCode?: RevenueCatErrorCode;
 }
 
 /**
@@ -431,20 +449,17 @@ export interface ManageSubscriptionsResult {
  */
 export async function showManageSubscriptions(): Promise<ManageSubscriptionsResult> {
   if (!Purchases) {
-    return { ok: false, error: 'Compras no disponibles en este entorno.' };
+    return { ok: false, errorCode: 'NOT_AVAILABLE' };
   }
   if (!configured) {
-    return { ok: false, error: 'RevenueCat no está configurado.' };
+    return { ok: false, errorCode: 'NOT_CONFIGURED' };
   }
   try {
     await Purchases.showManageSubscriptions();
     return { ok: true };
   } catch (err) {
     console.warn('[revenuecat] showManageSubscriptions failed:', err);
-    return {
-      ok: false,
-      error: 'No se pudo abrir la administración de suscripción.',
-    };
+    return { ok: false, errorCode: 'MANAGE_SUBSCRIPTIONS_FAILED' };
   }
 }
 
@@ -749,23 +764,27 @@ function periodUnitToDays(unit: string | undefined): number {
 }
 
 /**
- * Maps an SDK error to a user-safe Spanish message. The RevenueCat SDK
- * surfaces cancellation, network failure, and payment-declined through
- * a single error class — the message text is the only signal — so we
- * match common markers. Anything we cannot classify maps to a generic
- * retry message; raw SDK text never reaches the paywall.
+ * Restore never charges the user, so purchase-specific signals (cancelled,
+ * payment declined) must not leak into restore messaging. Every SDK failure
+ * on this path maps to the same restore-specific code — a constant, since
+ * there is no input that can change the outcome.
  */
-function extractPurchaseError(err: unknown): string {
+export const RESTORE_ERROR_CODE: RevenueCatErrorCode = 'RESTORE_FAILED';
+
+/**
+ * Maps an SDK error to a stable, locale-neutral code. RevenueCat surfaces
+ * cancellation, network failure, and payment-declined through a single
+ * error class — the message text is the only signal — so we match common
+ * markers. Anything unclassified becomes `PURCHASE_FAILED`; raw SDK text
+ * never reaches a screen.
+ */
+export function classifyRevenueCatError(err: unknown): RevenueCatErrorCode {
   const raw = err instanceof Error ? err.message : String(err);
   const lower = raw.toLowerCase();
-  if (lower.includes('cancel')) {
-    return 'Compra cancelada.';
-  }
-  if (lower.includes('network') || lower.includes('offline')) {
-    return 'Sin conexión. Reintentá la compra.';
-  }
+  if (lower.includes('cancel')) return 'CANCELLED';
+  if (lower.includes('network') || lower.includes('offline')) return 'NETWORK';
   if (lower.includes('declin') || lower.includes('payment')) {
-    return 'No pudimos procesar el pago. Probá con otro método.';
+    return 'PAYMENT_DECLINED';
   }
-  return 'No se pudo completar la compra. Inténtalo de nuevo.';
+  return 'PURCHASE_FAILED';
 }

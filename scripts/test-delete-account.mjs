@@ -711,8 +711,10 @@ async function run() {
 
   await test('a failed result stores its error in local state', () => {
     assert.ok(
-      deleteAccountScreen.includes('setManageSubscriptionError(result.error)'),
-      'a non-ok result.error must be stored into local state',
+      deleteAccountScreen.includes(
+        't(revenueCatErrorNamespacedKey(result.errorCode))',
+      ),
+      'a non-ok result.errorCode must be mapped with t() into local state',
     );
     assert.ok(
       deleteAccountScreen.includes('manageSubscriptionError'),

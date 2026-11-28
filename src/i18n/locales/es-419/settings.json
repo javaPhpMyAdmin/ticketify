@@ -112,5 +112,10 @@
   "deleteAccountErrorRetry": "Reintentar",
   "legalSectionTitle": "LEGAL",
   "privacyPolicy": "Política de privacidad",
-  "termsConditions": "Términos y condiciones"
+  "termsConditions": "Términos y condiciones",
+  "quotaDialogTitle": "Alcanzaste el límite gratuito",
+  "quotaDialogBody": "Tu plan gratuito incluye {{scans}} escaneos por mes. Se renueva {{date}}.",
+  "quotaDialogSecondaryAction": "Ahora no",
+  "quotaRenewalDate": "el 1 de {{month}} de {{year}}",
+  "signOutError": "No se pudo cerrar la sesión. Inténtalo de nuevo."
 }

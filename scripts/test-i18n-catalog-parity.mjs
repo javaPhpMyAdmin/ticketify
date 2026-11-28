@@ -5,13 +5,13 @@
  * Pins the shape of the Spanish locale family that
  * `i18n-spanish-regionalization` introduced:
  *
- *   en / pt-BR          full catalogs (931 leaves, 18 namespaces)
+ *   en / pt-BR          full catalogs (943 leaves, 18 namespaces)
  *   es-419              the Spanish BASE — full catalog, source of truth
  *   es-AR               sparse Rioplatense override (voseo)
  *   es-ES               sparse Peninsular override (perfect compounds + lexicon)
  *
- * 49 tests, composed as:
- *   R-1  full completeness (18 files / 931 leaves across en / es-419 / pt-BR)
+ * 51 tests, composed as:
+ *   R-1  full completeness (18 files / 943 leaves across en / es-419 / pt-BR)
  *   R-1  identical key sets across en / es-419 / pt-BR
  *   R-4  es-ES and es-AR key sets are subsets of es-419 (no invented keys)
  *   T3-1 sparse shape + PENINSULAR_EMPTY_NAMESPACES (7 namespaces pinned BY NAME)
@@ -229,12 +229,12 @@ async function run() {
   console.log('\n[i18n-parity] five-locale catalog hierarchy\n');
 
   // ── R-1: full completeness ────────────────────────────────────────────
-  await test('R-1 full completeness: en / es-419 / pt-BR each ship 18 files / 931 leaves', () => {
+  await test('R-1 full completeness: en / es-419 / pt-BR each ship 18 files / 943 leaves', () => {
     for (const locale of FULL_LOCALES) {
       const files = localeFiles(locale);
       assert.equal(files.length, 18, `${locale} must ship 18 namespace files`);
       const leaves = fullLeafMap(locale);
-      assert.equal(leaves.size, 931, `${locale} must ship exactly 931 leaves`);
+      assert.equal(leaves.size, 943, `${locale} must ship exactly 943 leaves`);
     }
   });
 
@@ -243,6 +243,27 @@ async function run() {
     const baseKeys = [...base.keys()].sort();
     assert.deepEqual([...en.keys()].sort(), baseKeys, 'en key set must equal es-419');
     assert.deepEqual([...pt.keys()].sort(), baseKeys, 'pt-BR key set must equal es-419');
+  });
+
+  await test('settings.signOutError ships localized copy in all full locales', () => {
+    const expected = {
+      en: 'Could not sign out. Try again.',
+      'es-419': 'No se pudo cerrar la sesión. Inténtalo de nuevo.',
+      'pt-BR': 'Não foi possível encerrar a sessão. Tente novamente.',
+    };
+    for (const locale of FULL_LOCALES) {
+      assert.equal(
+        leafMap(locale, 'settings').get('signOutError'),
+        expected[locale],
+        `${locale}.settings.signOutError must carry locale copy`,
+      );
+    }
+  });
+
+  await test('profile sign-out failure resolves settings:signOutError, not a Spanish literal', () => {
+    const source = readFileSync(join(root, 'src', 'app', '(tabs)', 'profile.tsx'), 'utf8');
+    assert.match(source, /setSignOutError\(t\('settings:signOutError'\)\)/);
+    assert.doesNotMatch(source, /No se pudo cerrar la sesión/);
   });
 
   // ── R-4: sparse overrides define no invented key ──────────────────────

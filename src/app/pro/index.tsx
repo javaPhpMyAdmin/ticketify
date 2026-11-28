@@ -72,6 +72,7 @@ import {
 import { useSessionUser } from '@/features/auth';
 import { useProEntitlement } from '@/features/pro';
 import { recordListenerGrant } from '@/features/pro/entitlement-reconcile';
+import { revenueCatErrorKey } from '@/features/pro/revenuecat-errors';
 import {
   getCtaCopy,
   isPlanBusy,
@@ -161,7 +162,11 @@ export default function PaywallScreen() {
     setErrorMessage(null);
     const result = await purchasePackage(identifier);
     if (!result.ok) {
-      setErrorMessage(result.error ?? t('errorPurchaseFailed'));
+      setErrorMessage(
+        result.errorCode
+          ? t(revenueCatErrorKey(result.errorCode))
+          : t('errorPurchaseFailed'),
+      );
       setState('error');
       return;
     }
@@ -209,7 +214,11 @@ export default function PaywallScreen() {
     const result = await restorePurchases();
     setRestoring(false);
     if (!result.ok) {
-      setErrorMessage(result.error ?? t('errorRestoreFailed'));
+      setErrorMessage(
+        result.errorCode
+          ? t(revenueCatErrorKey(result.errorCode))
+          : t('errorRestoreFailed'),
+      );
       setState('error');
       return;
     }

@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Card, Icon, Pressable, Spinner, Text, View, TypedConfirmation } from '@/components';
 import { useSessionStore } from '@/features/auth';
 import { useProEntitlement } from '@/features/pro';
+import { revenueCatErrorNamespacedKey } from '@/features/pro/revenuecat-errors';
 import { showManageSubscriptions } from '@/lib/revenuecat';
 import { useDialogStore } from '@/stores/use-dialog-store';
 import { useToastStore } from '@/stores/use-toast-store';
@@ -137,8 +138,10 @@ export default function DeleteAccountScreen() {
   const handleManageSubscription = async () => {
     setManageSubscriptionError(null);
     const result = await showManageSubscriptions();
-    if (!result.ok && result.error) {
-      setManageSubscriptionError(result.error);
+    if (!result.ok && result.errorCode) {
+      setManageSubscriptionError(
+        t(revenueCatErrorNamespacedKey(result.errorCode)),
+      );
     }
   };
 

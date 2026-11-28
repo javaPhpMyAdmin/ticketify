@@ -49,6 +49,7 @@ import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -62,6 +63,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '..');
 const tscBin = require.resolve('typescript/bin/tsc');
 const harnessConfig = join(__dirname, 'tsconfig.revenuecat-offerings-test.json');
+const i18next = require(require.resolve('i18next'));
 
 const tmpRoot = join(root, 'node_modules', '.tmp');
 mkdirSync(tmpRoot, { recursive: true });
@@ -83,6 +85,14 @@ async function test(name, fn) {
     console.error(`  FAIL  ${name}`);
     console.error(String((err && err.stack) || err));
   }
+}
+
+/** The JSDoc block immediately preceding a declaration — no earlier blocks. */
+function jsDocBefore(source, declaration) {
+  const at = source.indexOf(declaration);
+  assert.notEqual(at, -1, `missing declaration: ${declaration}`);
+  const prefix = source.slice(0, at);
+  return prefix.slice(prefix.lastIndexOf('/**'));
 }
 
 async function compile() {
@@ -119,6 +129,10 @@ writeFileSync(
     'let logOutSpyFixture = 0;',
     'let isAnonymousImpl = () => isAnonymousFixture;',
     'let logOutImpl = () => { logOutSpyFixture += 1; };',
+    'const defaultPurchaseImpl = () => ({ customerInfo: { entitlements: { all: { pro: { isActive: true } } } } });',
+    'let purchaseImpl = defaultPurchaseImpl;',
+    'const defaultRestoreImpl = () => ({ entitlements: { all: { pro: { isActive: true } } } });',
+    'let restoreImpl = defaultRestoreImpl;',
     'class MockPurchases {',
     '  static configure() { return true; }',
     '  static async getCustomerInfo() { return null; }',
@@ -126,8 +140,8 @@ writeFileSync(
     '  static async logIn() { return { created: false }; }',
     '  static async logOut() { return logOutImpl(); }',
     '  static async isAnonymous() { return isAnonymousImpl(); }',
-    '  static async purchasePackage() { return { customerInfo: { entitlements: { all: { pro: { isActive: true } } } } }; }',
-    '  static async restorePurchases() { return { entitlements: { all: { pro: { isActive: true } } } }; }',
+    '  static async purchasePackage() { return purchaseImpl(); }',
+    '  static async restorePurchases() { return restoreImpl(); }',
     '  static async showManageSubscriptions() {}',
     '  static addCustomerInfoUpdateListener() { return { unsubscribe() {} }; }',
     '}',
@@ -138,7 +152,11 @@ writeFileSync(
     'MockPurchases.__setLogOutImpl = (fn) => { logOutImpl = fn; };',
     'MockPurchases.__getLogOutCallCount = () => logOutSpyFixture;',
     'MockPurchases.__resetLogOutSpy = () => { logOutSpyFixture = 0; };',
-    'MockPurchases.__reset = () => { offeringsFixture = null; isAnonymousFixture = false; logOutSpyFixture = 0; isAnonymousImpl = () => isAnonymousFixture; logOutImpl = () => { logOutSpyFixture += 1; }; };',
+    'MockPurchases.__setPurchaseImpl = (fn) => { purchaseImpl = fn; };',
+    'MockPurchases.__resetPurchaseImpl = () => { purchaseImpl = defaultPurchaseImpl; };',
+    'MockPurchases.__setRestoreImpl = (fn) => { restoreImpl = fn; };',
+    'MockPurchases.__resetRestoreImpl = () => { restoreImpl = defaultRestoreImpl; };',
+    'MockPurchases.__reset = () => { offeringsFixture = null; isAnonymousFixture = false; logOutSpyFixture = 0; isAnonymousImpl = () => isAnonymousFixture; logOutImpl = () => { logOutSpyFixture += 1; }; purchaseImpl = defaultPurchaseImpl; restoreImpl = defaultRestoreImpl; };',
     'module.exports = MockPurchases;',
     'module.exports.default = MockPurchases;',
     '',
@@ -162,6 +180,45 @@ function installRequireHook() {
     return originalResolve.call(this, request, ...rest);
   };
 }
+
+const ERROR_LOCALES = ['en', 'es-419', 'pt-BR'];
+
+async function proTranslatorFor(lng, namespaces = 'pro') {
+  const instance = i18next.createInstance();
+  await instance.init({
+    lng,
+    resources: {
+      [lng]: {
+        pro: JSON.parse(
+          readFileSync(
+            join(root, 'src', 'i18n', 'locales', lng, 'pro.json'),
+            'utf8',
+          ),
+        ),
+      },
+    },
+    fallbackLng: { en: ['en'], 'es-419': ['en'], 'pt-BR': ['en'] },
+    interpolation: { escapeValue: false },
+    initImmediate: false,
+  });
+  return instance.getFixedT(lng, namespaces);
+}
+
+const ENGLISH_ERROR_MESSAGES = {
+  NOT_AVAILABLE: 'Purchases are not available in this environment.',
+  PLAN_NOT_AVAILABLE: 'That plan is not available right now.',
+  CANCELLED: 'Purchase cancelled.',
+  NETWORK: 'No connection. Please retry the purchase.',
+  PAYMENT_DECLINED: "We couldn't process your payment. Try another method.",
+  PURCHASE_FAILED: 'The purchase could not be completed.',
+  RESTORE_FAILED: "We couldn't restore your purchase.",
+  IDENTITY_INVALID: 'Invalid purchase identity. Sign in again.',
+  NOT_CONFIGURED: 'Purchases are not configured on this device.',
+  LINK_FAILED: "We couldn't link your purchase account. Try again.",
+  UNLINK_FAILED: "We couldn't unlink your purchase account. Try again.",
+  MANAGE_SUBSCRIPTIONS_FAILED:
+    "We couldn't open subscription management. Try again.",
+};
 
 async function run() {
   console.log('\n[tests] compiling revenuecat module…');
@@ -189,8 +246,15 @@ async function run() {
     toUsdLabel,
     isAnonymousRevenueCat,
     logOutRevenueCat,
+    purchasePackage,
+    restorePurchases,
     configure,
   } = revenuecatModule;
+  const errorMapping = await import(
+    pathToFileURL(
+      join(outDir, 'src', 'features', 'pro', 'revenuecat-errors.js'),
+    ).href + nonce
+  );
   // The mock module is also loaded via `liveRequire` so the integration
   // tests can mutate the mutable fixtures. (The revenuecat module reads
   // the same mock via the require hook; mutating `__setOfferings`
@@ -1068,6 +1132,226 @@ async function run() {
       result.annual?.introPhase,
       { priceAfterTrial: '$49.99', trialDays: 30, cycles: 1 },
     );
+  });
+
+  // ---------------------------------------------------------------------
+  // RevenueCat error localization: stable codes from the pure wrapper,
+  // translated at the UI boundary via `revenueCatErrorKey()` + t().
+  // ---------------------------------------------------------------------
+  console.log('\n[tests] RevenueCat error-code localization\n');
+
+  await test('every error code maps to a real pro catalog key in all full locales', () => {
+    for (const code of Object.keys(ENGLISH_ERROR_MESSAGES)) {
+      const key = errorMapping.revenueCatErrorKey(code);
+      assert.match(key, /^error[A-Z]/, `code ${code} → key ${key}`);
+      for (const lng of ERROR_LOCALES) {
+        const catalog = JSON.parse(
+          readFileSync(
+            join(root, 'src', 'i18n', 'locales', lng, 'pro.json'),
+            'utf8',
+          ),
+        );
+        assert.equal(typeof catalog[key], 'string', `${lng}.pro.${key}`);
+      }
+    }
+  });
+
+  for (const [code, message] of Object.entries(ENGLISH_ERROR_MESSAGES)) {
+    await test(`${code} resolves to English copy when locale is en`, async () => {
+      const t = await proTranslatorFor('en');
+      assert.equal(t(errorMapping.revenueCatErrorKey(code)), message);
+    });
+  }
+
+  await test('PLAN_NOT_AVAILABLE ships distinct localized copy in all full locales', async () => {
+    const expected = {
+      en: 'That plan is not available right now.',
+      'es-419': 'Ese plan no está disponible en este momento.',
+      'pt-BR': 'Esse plano não está disponível no momento.',
+    };
+    for (const lng of ERROR_LOCALES) {
+      const t = await proTranslatorFor(lng);
+      const key = errorMapping.revenueCatErrorKey('PLAN_NOT_AVAILABLE');
+      assert.equal(key, 'errorPlanNotAvailable', `${lng} key`);
+      assert.equal(t(key), expected[lng], `${lng} copy`);
+    }
+    assert.notEqual(
+      expected['en'],
+      ENGLISH_ERROR_MESSAGES.NOT_AVAILABLE,
+      'a missing plan must not reuse the environment-unavailable copy',
+    );
+  });
+
+  await test('RevenueCatErrorTranslationKey derives from the single ERROR_KEYS map', () => {
+    const source = readFileSync(
+      join(root, 'src', 'features', 'pro', 'revenuecat-errors.ts'),
+      'utf8',
+    );
+    assert.match(
+      source,
+      /export type RevenueCatErrorTranslationKey =\s*\(typeof ERROR_KEYS\)\[RevenueCatErrorCode\]/,
+      'the translation-key type must be derived from ERROR_KEYS, not restated',
+    );
+    assert.doesNotMatch(source, /\|\s*'error[A-Z]/);
+  });
+
+  await test('every stable code maps to a distinct catalog key', () => {
+    const codes = Object.keys(ENGLISH_ERROR_MESSAGES);
+    const keys = codes.map((code) => errorMapping.revenueCatErrorKey(code));
+    assert.equal(keys.length, codes.length);
+    assert.equal(
+      new Set(keys).size,
+      codes.length,
+      'no two stable codes may share a catalog key',
+    );
+  });
+
+  await test('namespaced key resolves through a multi-namespace t', async () => {
+    const t = await proTranslatorFor('en', ['settings', 'pro']);
+    const key = errorMapping.revenueCatErrorNamespacedKey('PLAN_NOT_AVAILABLE');
+    assert.equal(key, 'pro:errorPlanNotAvailable');
+    assert.equal(t(key), ENGLISH_ERROR_MESSAGES.PLAN_NOT_AVAILABLE);
+  });
+
+  await test('namespaced key stays aligned with the pro-scoped key for every code', () => {
+    for (const code of Object.keys(ENGLISH_ERROR_MESSAGES)) {
+      assert.equal(
+        errorMapping.revenueCatErrorNamespacedKey(code),
+        `pro:${errorMapping.revenueCatErrorKey(code)}`,
+      );
+    }
+  });
+
+  await test('classifyRevenueCatError maps SDK signals to stable purchase codes', () => {
+    const classify = revenuecatModule.classifyRevenueCatError;
+    assert.equal(classify(new Error('User cancelled the purchase')), 'CANCELLED');
+    assert.equal(classify(new Error('network offline')), 'NETWORK');
+    assert.equal(classify(new Error('Payment declined by bank')), 'PAYMENT_DECLINED');
+    assert.equal(classify(new Error('unexpected native failure')), 'PURCHASE_FAILED');
+  });
+
+  await test('restore failure is a constant, not an input-classifying function', () => {
+    assert.equal(revenuecatModule.RESTORE_ERROR_CODE, 'RESTORE_FAILED');
+    assert.equal(revenuecatModule.classifyRestoreError, undefined);
+  });
+
+  for (const [signal, err] of [
+    ['cancel', new Error('User cancelled the purchase')],
+    ['network', new Error('network offline')],
+    ['unknown', new Error('unexpected native failure')],
+  ]) {
+    await test(`restorePurchases maps ${signal} rejection to RESTORE_FAILED`, async () => {
+      MockPurchases.__setRestoreImpl(() => {
+        throw err;
+      });
+      try {
+        const result = await restorePurchases();
+        assert.deepEqual(result, {
+          ok: false,
+          isPro: false,
+          errorCode: 'RESTORE_FAILED',
+        });
+      } finally {
+        MockPurchases.__resetRestoreImpl();
+      }
+    });
+  }
+
+  await test('purchasePackage still classifies SDK signals after the restore mapping', async () => {
+    MockPurchases.__setOfferings({
+      current: { availablePackages: [{ identifier: 'pro_monthly' }] },
+    });
+    MockPurchases.__setPurchaseImpl(() => {
+      throw new Error('network offline');
+    });
+    try {
+      const result = await purchasePackage('pro_monthly');
+      assert.equal(result.ok, false);
+      assert.equal(result.errorCode, 'NETWORK');
+    } finally {
+      MockPurchases.__resetPurchaseImpl();
+      MockPurchases.__setOfferings(null);
+    }
+  });
+
+  await test('purchasePackage reports PLAN_NOT_AVAILABLE when the identifier is absent from the offering', async () => {
+    MockPurchases.__setOfferings({
+      current: { availablePackages: [{ identifier: 'another_plan' }] },
+    });
+    try {
+      const result = await purchasePackage('pro_monthly');
+      assert.equal(result.ok, false);
+      assert.equal(result.isPro, false);
+      assert.equal(result.errorCode, 'PLAN_NOT_AVAILABLE');
+    } finally {
+      MockPurchases.__setOfferings(null);
+    }
+  });
+
+  await test('purchasePackage JSDoc documents the errorCode result', () => {
+    const source = readFileSync(
+      join(root, 'src', 'lib', 'revenuecat.ts'),
+      'utf8',
+    );
+    const doc = jsDocBefore(source, 'export async function purchasePackage(');
+    assert.match(doc, /\/\*\*[\s\S]*\*\//);
+    assert.match(doc, /errorCode/);
+  });
+
+  await test('purchasePackage JSDoc no longer promises an embedded error message', () => {
+    const source = readFileSync(
+      join(root, 'src', 'lib', 'revenuecat.ts'),
+      'utf8',
+    );
+    const doc = jsDocBefore(source, 'export async function purchasePackage(');
+    assert.match(doc, /\/\*\*[\s\S]*\*\//);
+    assert.doesNotMatch(doc, /user-safe error message/);
+  });
+
+  await test('library source contains no Spanish error literals', () => {
+    const source = readFileSync(
+      join(root, 'src', 'lib', 'revenuecat.ts'),
+      'utf8',
+    );
+    assert.doesNotMatch(
+      source,
+      /Compras no disponibles|Identidad de compra inválida|RevenueCat no está configurado|No se pudo vincular|No se pudo cerrar|Plan no disponible|Compra cancelada|Sin conexión|No pudimos procesar el pago|No se pudo completar la compra|administración de suscripción/,
+    );
+  });
+
+  await test('each screen maps the error code with its own translator', () => {
+    const scoped = readFileSync(
+      join(root, 'src', 'app', 'pro', 'index.tsx'),
+      'utf8',
+    );
+    assert.match(
+      scoped,
+      /t\(revenueCatErrorKey\(result\.errorCode\)\)/,
+      'the pro-scoped paywall keeps the bare key with its pro t',
+    );
+    assert.match(scoped, /useTranslation\('pro'\)/);
+
+    for (const file of [
+      join(root, 'src', 'app', '(tabs)', 'profile.tsx'),
+      join(root, 'src', 'app', 'settings', 'delete-account.tsx'),
+    ]) {
+      const source = readFileSync(file, 'utf8');
+      assert.match(
+        source,
+        /t\(revenueCatErrorNamespacedKey\(result\.errorCode\)\)/,
+        `${file} must map the stable code with its multi-namespace t()`,
+      );
+      assert.doesNotMatch(
+        source,
+        /\btPro\b/,
+        `${file} must not declare a second pro-scoped translator`,
+      );
+      assert.doesNotMatch(
+        source,
+        /useTranslation\('pro'\)/,
+        `${file} must not open a second pro namespace`,
+      );
+    }
   });
 
   // Reset the mock so any later code in the same process starts clean.

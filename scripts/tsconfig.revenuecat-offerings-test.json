@@ -17,6 +17,7 @@
   "include": [
     "../src/lib/revenuecat.ts",
     "../src/lib/with-timeout.ts",
+    "../src/features/pro/revenuecat-errors.ts",
     "../scripts/test-stubs/globals.d.ts"
   ]
 }
