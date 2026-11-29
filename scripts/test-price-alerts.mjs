@@ -60,6 +60,7 @@ let failed = 0;
 async function test(name, fn) {
   const started = Date.now();
   try {
+    globalThis.__ticketifyResetStubAnalyticsLeaves?.();
     await fn();
     passed += 1;
     console.log(`  ok    ${name} (${Date.now() - started}ms)`);

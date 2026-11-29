@@ -128,6 +128,7 @@ let failed = 0;
 async function test(name, fn) {
   const started = Date.now();
   try {
+    globalThis.__ticketifyResetStubAnalyticsLeaves?.();
     await fn();
     passed += 1;
     console.log(`  ok    ${name} (${Date.now() - started}ms)`);
@@ -209,6 +210,15 @@ function flattenStyle(style) {
   return out;
 }
 
+/** Resolver call args in charts.tsx, shared by the personal/household pins. */
+function storeComparisonStatusArgs(source) {
+  const call = source.match(
+    /const storeComparisonStatus = resolveStoreComparisonStatus\(\{([\s\S]*?)\}\);/,
+  );
+  assert.ok(call, 'charts.tsx must derive the status from the pure resolver');
+  return call[1];
+}
+
 async function run() {
   console.log('\n[tests] compiling charts aggregator + dependency graph…');
   await compile();
@@ -261,6 +271,7 @@ async function run() {
   const {
     annualTrendFromCacheRows,
     resolveChartFamilyState,
+    resolveStoreComparisonStatus,
     yearlyPointsFromCacheRows,
   } = resolvedSourcesMod;
   const { aggregateCategoriesByMonth: directAggregate, monthKeyToMonthName } =
@@ -292,6 +303,7 @@ async function run() {
     ).href
   );
   const { StoreBars } = storeBarsMod;
+  const i18nStub = require(join(outDir, 'scripts/test-stubs/react-i18next.js'));
   const insightBannerMod = await import(
     pathToFileURL(
       join(outDir, 'src/features/analytics/components/InsightBanner.js'),
@@ -2076,6 +2088,86 @@ async function run() {
     );
   });
 
+  console.log('\n[tests] store comparison status (pure source resolver)\n');
+
+  await test('pending with no previous totals → loading', () => {
+    assert.equal(
+      resolveStoreComparisonStatus({
+        pending: true,
+        failed: false,
+        hasPreviousTotals: false,
+      }),
+      'loading',
+    );
+  });
+
+  await test('failed with no previous totals → unavailable', () => {
+    assert.equal(
+      resolveStoreComparisonStatus({
+        pending: false,
+        failed: true,
+        hasPreviousTotals: false,
+      }),
+      'unavailable',
+    );
+  });
+
+  await test('existing previous totals win over pending (background refetch preserves data)', () => {
+    assert.equal(
+      resolveStoreComparisonStatus({
+        pending: true,
+        failed: false,
+        hasPreviousTotals: true,
+      }),
+      'ready',
+    );
+  });
+
+  await test('existing previous totals win over a background refetch failure', () => {
+    assert.equal(
+      resolveStoreComparisonStatus({
+        pending: false,
+        failed: true,
+        hasPreviousTotals: true,
+      }),
+      'ready',
+    );
+  });
+
+  await test('settled source with no comparison base → unavailable (no silent chips)', () => {
+    assert.equal(
+      resolveStoreComparisonStatus({
+        pending: false,
+        failed: false,
+        hasPreviousTotals: false,
+      }),
+      'unavailable',
+    );
+  });
+
+  await test('comparison status copy scopes stability to background refetch', () => {
+    const resolverSource = readFileSync(
+      join(root, 'src', 'features', 'charts', 'resolvedSources.ts'),
+      'utf8',
+    );
+    const chartsSource = readFileSync(
+      join(root, 'src', 'app', 'pro', 'charts.tsx'),
+      'utf8',
+    );
+    assert.match(
+      resolverSource,
+      /first visit to a new month may still show the loading state/i,
+      'the resolver must not claim first-visit stability',
+    );
+    assert.match(resolverSource, /background refetch/i);
+    assert.doesNotMatch(
+      chartsSource,
+      /switching months never flickers/i,
+      'the screen must not claim cross-month stability',
+    );
+    assert.match(chartsSource, /background refetch/i);
+  });
+
   console.log('\n[tests] household chart series adapter\n');
 
   const householdRpcRows = [
@@ -2951,12 +3043,182 @@ async function run() {
     storeRenderer.unmount();
   });
 
+  console.log('\n[tests] StoreBars comparison status (executed render, 3 locales)\n');
+
+  // Mount the REAL card with locale leaves resolved from the catalogs on disk:
+  // a wrong key, a hardcoded Spanish/English string, or a spinner-only
+  // treatment fails here. The delta fixture deliberately HAS a percentage —
+  // a non-ready status must replace it, never leave a stale chip on screen.
+  const statusRows = [
+    { storeId: 'coto', storeName: 'Coto', total: 120, deltaPct: 20 },
+  ];
+
+  for (const locale of ['en', 'es-419', 'pt-BR']) {
+    for (const status of ['loading', 'unavailable']) {
+      await test(`${locale} / ${status}: localized status label is rendered and screen-reader accessible`, async () => {
+        const catalog = resolveAnalyticsThroughChain(locale);
+        const key =
+          status === 'loading' ? 'comparisonLoading' : 'comparisonUnavailable';
+        const copy = catalog[key];
+        i18nStub.setStubAnalyticsLeaves({ [`analytics:${key}`]: copy });
+        let renderer;
+        await act(async () => {
+          renderer = TestRenderer.create(
+            React.createElement(StoreBars, {
+              data: statusRows,
+              currency: 'UYU',
+              previousMonthName: 'Julio',
+              comparisonStatus: status,
+            }),
+          );
+        });
+        const texts = renderer.root.findAllByType('Text');
+        const label = texts.find((node) => hostText(node) === copy);
+        assert.ok(label, `expected "${copy}" in the ${locale} ${status} render tree`);
+        assert.equal(label.props.accessible, true, 'status must be exposed to screen readers');
+        assert.equal(label.props.accessibilityLabel, copy);
+        assert.equal(label.props.accessibilityRole, 'text');
+        assert.ok(
+          !texts.some((node) => hostText(node).includes('vs Julio')),
+          'no delta chip may survive a non-ready comparison status',
+        );
+        await act(async () => {
+          renderer.unmount();
+        });
+      });
+    }
+  }
+
+  await test('empty store list renders only the empty message, never a comparison status', async () => {
+    const catalog = resolveAnalyticsThroughChain('en');
+    const statusCopy = catalog.comparisonLoading;
+    i18nStub.setStubAnalyticsLeaves({
+      'analytics:comparisonLoading': statusCopy,
+      'analytics:storeBarsEmpty': catalog.storeBarsEmpty,
+    });
+    let renderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(StoreBars, {
+          data: [],
+          currency: 'UYU',
+          previousMonthName: 'Julio',
+          comparisonStatus: 'loading',
+        }),
+      );
+    });
+    const texts = renderer.root.findAllByType('Text').map(hostText);
+    assert.ok(
+      texts.includes(catalog.storeBarsEmpty),
+      'the empty state must still explain that there is no spend',
+    );
+    assert.ok(!texts.includes(statusCopy), 'no comparison status above the empty state');
+    await act(async () => {
+      renderer.unmount();
+    });
+  });
+
+  await test('ready or absent status keeps the chip layout and shows no status label', async () => {
+    const catalog = resolveAnalyticsThroughChain('es-419');
+    const statusCopy = [catalog.comparisonLoading, catalog.comparisonUnavailable];
+    i18nStub.setStubAnalyticsLeaves({
+      'analytics:comparisonLoading': statusCopy[0],
+      'analytics:comparisonUnavailable': statusCopy[1],
+    });
+    for (const props of [{ comparisonStatus: 'ready' }, {}]) {
+      let renderer;
+      await act(async () => {
+        renderer = TestRenderer.create(
+          React.createElement(StoreBars, {
+            data: statusRows,
+            currency: 'UYU',
+            previousMonthName: 'Julio',
+            ...props,
+          }),
+        );
+      });
+      const texts = renderer.root.findAllByType('Text');
+      assert.ok(
+        texts.some((node) => hostText(node) === '+20.0% vs Julio'),
+        'existing chip copy must stay byte-identical when status is ready',
+      );
+      assert.ok(
+        !texts.some((node) => statusCopy.includes(hostText(node))),
+        'no status label when the comparison is ready',
+      );
+      await act(async () => {
+        renderer.unmount();
+      });
+    }
+  });
+
+  await test('i18n stub auto-registers a per-test catalog reset', () => {
+    assert.equal(
+      typeof globalThis.__ticketifyResetStubAnalyticsLeaves,
+      'function',
+      'the stub module must register its reset with the shared harness runner',
+    );
+    i18nStub.setStubAnalyticsLeaves({
+      'analytics:comparisonLoading': 'STALE LOADING',
+      'analytics:comparisonUnavailable': 'STALE UNAVAILABLE',
+    });
+    const t = i18nStub.useTranslation('analytics').t;
+    assert.equal(t('analytics:comparisonLoading'), 'STALE LOADING');
+    globalThis.__ticketifyResetStubAnalyticsLeaves();
+    assert.equal(
+      t('analytics:comparisonLoading'),
+      'analytics:comparisonLoading',
+    );
+    assert.equal(
+      t('analytics:comparisonUnavailable'),
+      'analytics:comparisonUnavailable',
+    );
+    const harnessSource = readFileSync(
+      join(__dirname, 'test-charts.mjs'),
+      'utf8',
+    );
+    assert.match(
+      harnessSource,
+      /__ticketifyResetStubAnalyticsLeaves\?\.\(\);\s*\n\s*await fn\(\)/,
+      'the harness must run the registered reset before every test',
+    );
+  });
+
   console.log('\n[tests] Trends store-delta source wiring (both scopes)\n');
 
   const wiredChartsSource = readFileSync(
     join(root, 'src', 'app', 'pro', 'charts.tsx'),
     'utf8',
   );
+  const readPreviousTotalsMemo = () => {
+    const memo = wiredChartsSource.match(
+      /const previousStoreTotals = useMemo\(\(\) => \{([\s\S]*?)\n  \}, \[([\s\S]*?)\]\);/,
+    );
+    assert.ok(memo, 'charts.tsx must derive previous totals in a memo');
+    return { body: memo[1], deps: memo[2] };
+  };
+
+  await test('both scopes read the comparison args through one shared matcher', () => {
+    const harnessSource = readFileSync(
+      join(__dirname, 'test-charts.mjs'),
+      'utf8',
+    );
+    assert.equal(
+      (harnessSource.match(/storeComparisonStatusArgs\(wiredChartsSource\)/g) ?? [])
+        .length,
+      2,
+      'personal and household scope tests must call the same matcher helper',
+    );
+    assert.equal(
+      (
+        harnessSource.match(
+          /source\.match\(\s*\/const storeComparisonStatus = resolveStoreComparisonStatus/g,
+        ) ?? []
+      ).length,
+      1,
+      'the resolver call regex must live in one helper, not be duplicated per scope',
+    );
+  });
 
   await test('personal scope reuses the fetched 6-month cache window; no extra query', () => {
     assert.match(
@@ -2965,10 +3227,10 @@ async function run() {
       'the previous month must come from the 6-month cache rows already read',
     );
     assert.match(wiredChartsSource, /row\.year_month === previousMonth/);
-    assert.match(
+    assert.doesNotMatch(
       wiredChartsSource,
       /if \(!activeCacheRow\) return null/,
-      'the receipt-list cache-miss fallback only has the current month: hide deltas',
+      'a receipt-list fallback month must still resolve a previous-month base',
     );
     assert.equal(
       (wiredChartsSource.match(/useMonthlyCacheData\(/g) ?? []).length,
@@ -2984,6 +3246,30 @@ async function run() {
       'household must use the same 0048 window, viewer unit only',
     );
     assert.match(wiredChartsSource, /withStoreDeltas\(bars, previousStoreTotals\)/);
+  });
+
+  await test('personal previous-month base does not depend on the selected month cache row', () => {
+    const { body, deps } = readPreviousTotalsMemo();
+    assert.doesNotMatch(
+      body,
+      /activeCacheRow/,
+      'a receipt-list fallback month must still find the previous month in the 6-month window',
+    );
+    assert.doesNotMatch(deps, /activeCacheRow/);
+    assert.match(body, /const previousMonth = previousMonthKey\(monthKey\)/);
+    assert.match(body, /bindViewerRows\(trendQuery\.data \?\? \[\], currency\)/);
+    assert.match(body, /row\.year_month === previousMonth/);
+  });
+
+  await test('household previous-month base does not depend on the selected month cache row', () => {
+    const { body, deps } = readPreviousTotalsMemo();
+    assert.doesNotMatch(body, /activeCacheRow/);
+    assert.doesNotMatch(deps, /activeCacheRow/);
+    assert.match(
+      body,
+      /chartCacheRowForMonth\(householdTrend\.rows, previousMonth, currency\)/,
+      'the RPC window must supply the previous viewer-unit row even on a cache-miss month',
+    );
   });
 
   await test('both scopes feed the shared card and fall back to no delta cleanly', () => {
@@ -3003,6 +3289,50 @@ async function run() {
       20,
     );
     assert.deepEqual(withStoreDeltas(bars, null).map((bar) => bar.deltaPct), [null]);
+  });
+
+  await test('personal scope wires trendQuery pending/error into the StoreBars status', () => {
+    const call = storeComparisonStatusArgs(wiredChartsSource);
+    assert.match(
+      call,
+      /pending: isHouseholdView \? !householdTrend\.hasData : trendQuery\.isPending/,
+      'personal pending must come from the 6-month cache query',
+    );
+    assert.match(
+      call,
+      /failed: isHouseholdView \? !!householdTrend\.error : trendQuery\.isError/,
+      'personal failure must come from the same cache query',
+    );
+    assert.match(call, /hasPreviousTotals: previousStoreTotals !== null/);
+    assert.doesNotMatch(
+      call,
+      /isFetching/,
+      'background refetches with data already on screen must stay ready',
+    );
+    assert.match(
+      wiredChartsSource,
+      /<StoreBars[\s\S]{0,360}comparisonStatus=\{storeComparisonStatus\}/,
+      'the resolved status must reach the shared card',
+    );
+  });
+
+  await test('household scope uses the RPC pending/error flags without duplicating retry UI', () => {
+    const call = storeComparisonStatusArgs(wiredChartsSource);
+    assert.match(
+      call,
+      /pending: isHouseholdView \? !householdTrend\.hasData : trendQuery\.isPending/,
+      'household pending comes from the unresolved 0048 RPC',
+    );
+    assert.match(
+      call,
+      /failed: isHouseholdView \? !!householdTrend\.error : trendQuery\.isError/,
+      'household failure comes from the same RPC',
+    );
+    const storeBarsSource = readFileSync(
+      join(root, 'src', 'features', 'charts', 'components', 'StoreBars.tsx'),
+      'utf8',
+    );
+    assert.doesNotMatch(storeBarsSource, /onRetry|EmptyState/, 'the status is a label, not a second retry surface');
   });
 
   console.log('\n[tests] categoryDetailHref\n');

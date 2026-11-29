@@ -56,11 +56,13 @@ export type { ChartCacheRow, HouseholdChangeInput } from './householdSeries';
 export {
   annualTrendFromCacheRows,
   resolveChartFamilyState,
+  resolveStoreComparisonStatus,
   yearlyPointsFromCacheRows,
 } from './resolvedSources';
 export type {
   ChartFamilyState,
   ResolvedCacheRow,
+  StoreComparisonStatus,
 } from './resolvedSources';
 export { useHouseholdChartSeries } from './hooks/useHouseholdChartSeries';
 

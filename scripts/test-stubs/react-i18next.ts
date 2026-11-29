@@ -61,8 +61,31 @@ const TRANSLATIONS: Record<string, string> = {
   'common:retry': 'Reintentar',
 };
 
+/**
+ * Per-render catalog leaves injected by the charts harness. Lets a test mount
+ * the REAL component against resolved en / es-419 / pt-BR copy without
+ * booting i18next; empty by default, so every existing es-419 pin keeps the
+ * byte-identical TRANSLATIONS table above.
+ */
+let stubAnalyticsLeaves: Record<string, string> = {};
+
+export function setStubAnalyticsLeaves(leaves: Record<string, string>) {
+  stubAnalyticsLeaves = leaves;
+}
+
+export function clearStubAnalyticsLeaves() {
+  stubAnalyticsLeaves = {};
+}
+
+// The harness runners call this hook before every test, so a locale-injected
+// leaf can never leak into the next test's byte-identical es-419 pin.
+const harnessGlobal = globalThis as typeof globalThis & {
+  __ticketifyResetStubAnalyticsLeaves?: () => void;
+};
+harnessGlobal.__ticketifyResetStubAnalyticsLeaves = clearStubAnalyticsLeaves;
+
 const t: TFunction = (key, options) => {
-  const raw = TRANSLATIONS[key];
+  const raw = stubAnalyticsLeaves[key] ?? TRANSLATIONS[key];
   if (raw) {
     if (!options) return raw;
     // Interpolate every supplied option, not a hardcoded allowlist: the hero

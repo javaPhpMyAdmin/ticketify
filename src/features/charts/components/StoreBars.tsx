@@ -23,6 +23,7 @@ import { formatCurrency } from '@/lib/format';
 import { colors, radii, spacing, typography } from '@/theme';
 
 import { CHART_PALETTE } from '../constants';
+import type { StoreComparisonStatus } from '../resolvedSources';
 
 export interface StoreBar {
   /** Stable identifier (lowercased store name fallback). */
@@ -52,6 +53,12 @@ export interface StoreBarsProps {
   emptyHeight?: number;
   /** Localized previous-month name used by the chip and its a11y copy. */
   previousMonthName: string;
+  /**
+   * Comparison source state. `ready` (the default, and the only state that
+   * shows delta chips) keeps the existing layout; `loading` and `unavailable`
+   * add an explicit localized status label instead of silently hiding chips.
+   */
+  comparisonStatus?: StoreComparisonStatus;
 }
 
 type DeltaDirection = 'up' | 'down' | 'same';
@@ -152,12 +159,44 @@ function StoreDeltaChip({
   );
 }
 
+/**
+ * An explicit status instead of silently missing chips. Text — not a bare
+ * spinner — tells the user whether the comparison is still loading or truly
+ * unavailable; the very same copy is the accessibility label so screen
+ * readers announce it too.
+ */
+function StoreComparisonStatusLabel({
+  status,
+  translate,
+}: {
+  status: Exclude<StoreComparisonStatus, 'ready'>;
+  translate: Translate;
+}) {
+  const copy = translate(
+    status === 'loading'
+      ? 'analytics:comparisonLoading'
+      : 'analytics:comparisonUnavailable',
+    {},
+  );
+  return (
+    <Text
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={copy}
+      style={styles.comparisonStatus}
+    >
+      {copy}
+    </Text>
+  );
+}
+
 export function StoreBars({
   data,
   onRowPress,
   currency = 'UYU',
   emptyHeight = 120,
   previousMonthName,
+  comparisonStatus = 'ready',
 }: StoreBarsProps) {
   // PR 3 (`app-i18n`): the empty-state copy and the per-row a11y label
   // (which interpolates the localized amount) read from the `analytics`
@@ -172,20 +211,33 @@ export function StoreBars({
     );
   }
 
+  // A comparison status only makes sense above actual store rows; the empty
+  // state already explains why there is nothing to compare.
+  const statusLabel =
+    comparisonStatus === 'ready' ? null : (
+      <StoreComparisonStatusLabel
+        status={comparisonStatus}
+        translate={translate}
+      />
+    );
   const maxTotal = data.reduce((max, store) => Math.max(max, store.total), 0);
 
   return (
     <View style={styles.container}>
+      {statusLabel}
       {data.map((store) => {
         const ratio = maxTotal > 0 ? store.total / maxTotal : 0;
         // Keep a sliver of fill even for tiny totals so the row never
         // looks empty.
         const fillPct = `${Math.max(ratio, 0.03) * 100}%` as `${number}%`;
-        const delta = getStoreDeltaPresentation(
-          store.deltaPct,
-          previousMonthName,
-          translate,
-        );
+        const delta =
+          comparisonStatus === 'ready'
+            ? getStoreDeltaPresentation(
+                store.deltaPct,
+                previousMonthName,
+                translate,
+              )
+            : null;
         const baseLabel = t('analytics:storeBarRowA11y', {
           storeName: store.storeName,
           amount: formatCurrency(store.total, currency),
@@ -250,6 +302,11 @@ const styles = StyleSheet.create({
     ...typography.bodyLg,
     color: colors.textPrimary,
     fontWeight: '700',
+  },
+  comparisonStatus: {
+    ...typography.labelSm,
+    color: colors.textSecondary,
+    marginBottom: spacing.xs,
   },
   deltaRow: {
     flexDirection: 'row',

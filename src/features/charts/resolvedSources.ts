@@ -101,3 +101,35 @@ export function resolveChartFamilyState({
   if (!hasData) return 'pending';
   return hasViewerData ? 'ready' : 'no-data';
 }
+
+/** Explicit state for the by-store month-over-month comparison. */
+export type StoreComparisonStatus = 'ready' | 'loading' | 'unavailable';
+
+export interface StoreComparisonStatusArgs {
+  /** Previous-month source has not resolved yet (no data on screen). */
+  pending: boolean;
+  /** Previous-month source failed. */
+  failed: boolean;
+  /** A previous-month row with `store_totals` is already available. */
+  hasPreviousTotals: boolean;
+}
+
+/**
+ * A resolved comparison wins during a background refetch (pending or failed):
+ * preserving the on-screen deltas is more honest than replacing real
+ * percentages with a skeleton. That claim is scoped to refetched data already
+ * on screen — a first visit to a new month may still show the loading state
+ * until that month's source resolves. Only a missing comparison base gets an
+ * explicit status label — pending says loading, a failed or genuinely absent
+ * base says unavailable, so chips never disappear silently.
+ */
+export function resolveStoreComparisonStatus({
+  pending,
+  failed,
+  hasPreviousTotals,
+}: StoreComparisonStatusArgs): StoreComparisonStatus {
+  if (hasPreviousTotals) return 'ready';
+  if (failed) return 'unavailable';
+  if (pending) return 'loading';
+  return 'unavailable';
+}

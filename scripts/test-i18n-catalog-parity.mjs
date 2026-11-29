@@ -5,13 +5,13 @@
  * Pins the shape of the Spanish locale family that
  * `i18n-spanish-regionalization` introduced:
  *
- *   en / pt-BR          full catalogs (943 leaves, 18 namespaces)
+ *   en / pt-BR          full catalogs (945 leaves, 18 namespaces)
  *   es-419              the Spanish BASE — full catalog, source of truth
  *   es-AR               sparse Rioplatense override (voseo)
  *   es-ES               sparse Peninsular override (perfect compounds + lexicon)
  *
  * 51 tests, composed as:
- *   R-1  full completeness (18 files / 943 leaves across en / es-419 / pt-BR)
+ *   R-1  full completeness (18 files / 945 leaves across en / es-419 / pt-BR)
  *   R-1  identical key sets across en / es-419 / pt-BR
  *   R-4  es-ES and es-AR key sets are subsets of es-419 (no invented keys)
  *   T3-1 sparse shape + PENINSULAR_EMPTY_NAMESPACES (7 namespaces pinned BY NAME)
@@ -229,12 +229,12 @@ async function run() {
   console.log('\n[i18n-parity] five-locale catalog hierarchy\n');
 
   // ── R-1: full completeness ────────────────────────────────────────────
-  await test('R-1 full completeness: en / es-419 / pt-BR each ship 18 files / 943 leaves', () => {
+  await test('R-1 full completeness: en / es-419 / pt-BR each ship 18 files / 945 leaves', () => {
     for (const locale of FULL_LOCALES) {
       const files = localeFiles(locale);
       assert.equal(files.length, 18, `${locale} must ship 18 namespace files`);
       const leaves = fullLeafMap(locale);
-      assert.equal(leaves.size, 943, `${locale} must ship exactly 943 leaves`);
+      assert.equal(leaves.size, 945, `${locale} must ship exactly 945 leaves`);
     }
   });
 
@@ -243,6 +243,33 @@ async function run() {
     const baseKeys = [...base.keys()].sort();
     assert.deepEqual([...en.keys()].sort(), baseKeys, 'en key set must equal es-419');
     assert.deepEqual([...pt.keys()].sort(), baseKeys, 'pt-BR key set must equal es-419');
+  });
+
+  await test('store comparison status ships localized copy in all full locales', () => {
+    const expected = {
+      en: {
+        comparisonLoading: 'Loading comparison…',
+        comparisonUnavailable: 'Comparison unavailable',
+      },
+      'es-419': {
+        comparisonLoading: 'Cargando comparación…',
+        comparisonUnavailable: 'Comparación no disponible',
+      },
+      'pt-BR': {
+        comparisonLoading: 'Carregando comparação…',
+        comparisonUnavailable: 'Comparação indisponível',
+      },
+    };
+    for (const locale of FULL_LOCALES) {
+      const analytics = leafMap(locale, 'analytics');
+      for (const [key, copy] of Object.entries(expected[locale])) {
+        assert.equal(
+          analytics.get(key),
+          copy,
+          `${locale}.analytics.${key} must carry locale copy`,
+        );
+      }
+    }
   });
 
   await test('settings.signOutError ships localized copy in all full locales', () => {

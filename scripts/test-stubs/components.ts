@@ -20,6 +20,11 @@ export interface TextProps {
   adjustsFontSizeToFit?: boolean;
   minimumFontScale?: number;
   style?: unknown;
+  // Real `Text` forwards RN accessibility props; render pins that verify
+  // screen-reader exposure need the host node to carry them.
+  accessible?: boolean;
+  accessibilityRole?: string;
+  accessibilityLabel?: string;
 }
 
 export function Text(props: TextProps): React.ReactElement {
@@ -30,6 +35,13 @@ export function Text(props: TextProps): React.ReactElement {
       adjustsFontSizeToFit: props.adjustsFontSizeToFit,
       minimumFontScale: props.minimumFontScale,
       style: props.style,
+      ...(props.accessible === undefined ? {} : { accessible: props.accessible }),
+      ...(props.accessibilityRole === undefined
+        ? {}
+        : { accessibilityRole: props.accessibilityRole }),
+      ...(props.accessibilityLabel === undefined
+        ? {}
+        : { accessibilityLabel: props.accessibilityLabel }),
     },
     props.children,
   );

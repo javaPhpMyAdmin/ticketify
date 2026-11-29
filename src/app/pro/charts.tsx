@@ -65,6 +65,7 @@ import {
   annualTrendFromCacheRows,
   yearlyPointsFromCacheRows,
   resolveChartFamilyState,
+  resolveStoreComparisonStatus,
   type ChartFamilyState,
   categoryDetailHref,
   getMondayOfWeek,
@@ -465,11 +466,11 @@ function ChartsBody() {
   // Previous month's `store_totals` for the by-store ranking, from the SAME
   // source as the current bars: personal reuses the 6-month cache rows
   // already fetched for the trend card, household binds the viewer-unit row
-  // from the 0048 RPC trend window. A cache-miss fallback (receipt list only
-  // holds the selected month) has no comparison base — hide deltas instead
-  // of adding a query or fabricating a zero.
+  // from the 0048 RPC trend window. The comparison base is looked up
+  // independently of the selected month's cache row, so a receipt-list
+  // fallback month can still resolve `ready` when the previous month is in
+  // that window. No new query and no fabricated zero.
   const previousStoreTotals = useMemo(() => {
-    if (!activeCacheRow) return null;
     const previousMonth = previousMonthKey(monthKey);
     if (isHouseholdView) {
       return (
@@ -483,13 +484,28 @@ function ChartsBody() {
       )?.store_totals ?? null
     );
   }, [
-    activeCacheRow,
     isHouseholdView,
     householdTrend.rows,
     trendQuery.data,
     monthKey,
     currency,
   ]);
+
+  // Explicit status for the by-store comparison. A previous row already on
+  // screen wins during a background refetch of that same month, so real deltas
+  // are not replaced by a skeleton. This does not promise cross-month
+  // stability: a first visit to a new month can still show loading. Otherwise
+  // the SOURCE that owns the previous month says whether we are still loading
+  // (no data yet) or the comparison is unavailable (failed, or genuinely no
+  // comparison base).
+  // Personal reads the 6-month cache query; household reads the same 0048 RPC
+  // window as the rest of the trend family. No new query, no retry UI here —
+  // ChartFamilyNotice owns retry.
+  const storeComparisonStatus = resolveStoreComparisonStatus({
+    pending: isHouseholdView ? !householdTrend.hasData : trendQuery.isPending,
+    failed: isHouseholdView ? !!householdTrend.error : trendQuery.isError,
+    hasPreviousTotals: previousStoreTotals !== null,
+  });
 
   // 3-year spend from the materialized cache (personal mode). The store
   // list only holds optimistic scan-flow rows and is empty in practice,
@@ -1253,6 +1269,7 @@ function ChartsBody() {
           <Card padding={spacing.lg}>
             <StoreBars
               data={stores}
+              comparisonStatus={storeComparisonStatus}
               // The chip and its screen-reader copy reuse the same comparison
               // month as the hero badge; a missing previous row yields no chip.
               previousMonthName={previousMonthName}

@@ -49,6 +49,8 @@
   "topItemsEmpty": "No items this month.",
   "storeBarsEmpty": "No purchases this month",
   "storeBarRowA11y": "{{storeName}}, {{amount}}",
+  "comparisonLoading": "Loading comparison…",
+  "comparisonUnavailable": "Comparison unavailable",
   "heroKicker": "Spent this month",
   "heroEmpty": "No spending this month",
   "dayDetailTotalKicker": "Day total",
