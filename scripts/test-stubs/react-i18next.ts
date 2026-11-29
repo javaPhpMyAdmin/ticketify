@@ -68,13 +68,20 @@ const TRANSLATIONS: Record<string, string> = {
  * byte-identical TRANSLATIONS table above.
  */
 let stubAnalyticsLeaves: Record<string, string> = {};
+let stubLanguage = 'es-AR';
 
 export function setStubAnalyticsLeaves(leaves: Record<string, string>) {
   stubAnalyticsLeaves = leaves;
 }
 
+/** Active `i18n.language` seen by components under test (default es-AR). */
+export function setStubLanguage(locale: string) {
+  stubLanguage = locale;
+}
+
 export function clearStubAnalyticsLeaves() {
   stubAnalyticsLeaves = {};
+  stubLanguage = 'es-AR';
 }
 
 // The harness runners call this hook before every test, so a locale-injected
@@ -101,7 +108,7 @@ const t: TFunction = (key, options) => {
 
 export function useTranslation(namespaces: string[] | string) {
   void namespaces;
-  return { t, i18n: { language: 'es-AR' } };
+  return { t, i18n: { language: stubLanguage } };
 }
 
 export function useScreenTitle(key: string): string {

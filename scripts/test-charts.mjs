@@ -2882,7 +2882,7 @@ async function run() {
     assert.match(source, /function StoreDeltaChip\(/);
     assert.match(
       source,
-      /getStoreDeltaPresentation\(\s*store\.deltaPct,\s*previousMonthName,\s*translate,?\s*\)/,
+      /getStoreDeltaPresentation\(\s*store\.deltaPct,\s*previousMonthName,\s*translate,\s*locale,?\s*\)/,
       'the row map must delegate all delta derivation to the helper',
     );
     assert.match(source, /<StoreDeltaChip presentation=\{delta\} \/>/);
@@ -2950,6 +2950,11 @@ async function run() {
   // Trends screen will. Copy is asserted against the es-419 catalog on disk,
   // so a stub/catalog drift cannot hide a wrong label behind a passing test.
   const storeCatalog = resolveAnalyticsThroughChain('es-419');
+  const chipSentence = (catalog, key, pct, month) =>
+    catalog[key]
+      .replace(/\{\{pct\}\}/g, pct)
+      .replace(/\{\{month\}\}/g, month);
+  i18nStub.setStubLanguage('es-419');
   const storeDeltaRows = [
     { storeId: 'up', storeName: 'Coto', total: 120, deltaPct: 20 },
     { storeId: 'down', storeName: 'Carrefour', total: 80, deltaPct: -20 },
@@ -2976,42 +2981,53 @@ async function run() {
       .replace('{{storeName}}', row.storeName)
       .replace('{{amount}}', formatCurrency(row.total, 'UYU'));
     if (!key) return base;
-    const direction = storeCatalog[key]
-      .replace('{{pct}}', pct)
-      .replace('{{month}}', 'Julio');
+    const direction = chipSentence(storeCatalog, key, pct, 'Julio');
     return `${base} ${direction}`;
   };
 
-  await test('an increased store renders a light-red chip with a direction-aware a11y label', () => {
+  await test('an increased store renders a light-red chip with the full sentence as the only a11y copy', () => {
     assert.equal(storeRows.length, storeDeltaRows.length, 'one pressable per store');
-    const chip = storeChipText('+20.0% vs Julio');
-    assert.ok(chip, 'the delta chip must render for a matched store');
+    const sentence = 'Gastaste un 20,0% más que en Julio.';
+    const chip = storeChipText(sentence);
+    assert.ok(chip, 'the visible chip must show the whole insight sentence');
     // host Text → stub Text component → host chip View.
     assert.equal(styleOf(chip.parent.parent).backgroundColor, colors.dangerContainer);
     assert.equal(
+      chip.props.accessible,
+      false,
+      'the chip Text must not create a second a11y node',
+    );
+    assert.equal(
+      chip.props.accessibilityLabel,
+      undefined,
+      'the chip must not duplicate the parent label',
+    );
+    assert.equal(
       storeRows[0].props.accessibilityLabel,
-      expectedStoreA11y(storeDeltaRows[0], 'insightMore', '20.0'),
-      'a11y must say "más", not rely on the chip color alone',
+      expectedStoreA11y(storeDeltaRows[0], 'insightMore', '20,0'),
+      'the parent label owns the same sentence, once',
     );
   });
 
-  await test('a decreased store renders a light-green chip and negative a11y copy', () => {
-    const chip = storeChipText('-20.0% vs Julio');
+  await test('a decreased store renders a light-green chip and the full "menos" sentence', () => {
+    const sentence = 'Gastaste un 20,0% menos que en Julio.';
+    const chip = storeChipText(sentence);
     assert.ok(chip, 'a matched store always gets a chip');
     assert.equal(styleOf(chip.parent.parent).backgroundColor, colors.primaryContainer);
     assert.equal(
       storeRows[1].props.accessibilityLabel,
-      expectedStoreA11y(storeDeltaRows[1], 'insightLess', '20.0'),
+      expectedStoreA11y(storeDeltaRows[1], 'insightLess', '20,0'),
     );
   });
 
-  await test('an unchanged store is neutral and says "lo mismo" to screen readers', () => {
-    const chip = storeChipText('0.0% vs Julio');
+  await test('an unchanged store is neutral and shows the full "lo mismo" sentence', () => {
+    const sentence = 'Gastaste lo mismo que en Julio.';
+    const chip = storeChipText(sentence);
     assert.ok(chip, '0% is a real comparison, not a hidden delta');
     assert.equal(styleOf(chip.parent.parent).backgroundColor, colors.chipBg);
     assert.equal(
       storeRows[2].props.accessibilityLabel,
-      expectedStoreA11y(storeDeltaRows[2], 'insightSame', '0.0'),
+      expectedStoreA11y(storeDeltaRows[2], 'insightSame', '0,0'),
     );
   });
 
@@ -3042,6 +3058,197 @@ async function run() {
   await act(async () => {
     storeRenderer.unmount();
   });
+
+  console.log('\n[tests] StoreBars chip sentence + decimal mark (executed render, 3 locales)\n');
+
+  // The exact sentences below are the product contract, not a mirror of the
+  // catalog: a wrong key, a leaked sign, or a hardcoded "." in es/pt fails.
+  // The locale is supplied through the i18n stub so the chip must format the
+  // decimal mark from the ACTIVE locale rather than from a language table.
+  const chipCopyCases = [
+    {
+      locale: 'en',
+      month: 'October',
+      pct: '88.2',
+      more: 'You spent 88.2% more than in October.',
+      less: 'You spent 88.2% less than in October.',
+      same: 'You spent the same as in October.',
+    },
+    {
+      locale: 'es-419',
+      month: 'Octubre',
+      pct: '88,2',
+      more: 'Gastaste un 88,2% más que en Octubre.',
+      less: 'Gastaste un 88,2% menos que en Octubre.',
+      same: 'Gastaste lo mismo que en Octubre.',
+    },
+    {
+      locale: 'pt-BR',
+      month: 'outubro',
+      pct: '88,2',
+      more: 'Você gastou 88,2% a mais do que em outubro.',
+      less: 'Você gastou 88,2% a menos do que em outubro.',
+      same: 'Você gastou o mesmo que em outubro.',
+    },
+  ];
+  const chipDirectionCases = [
+    { direction: 'more', key: 'insightMore', deltaPct: 88.2 },
+    { direction: 'less', key: 'insightLess', deltaPct: -88.2 },
+    { direction: 'same', key: 'insightSame', deltaPct: 0 },
+  ];
+
+  for (const scenario of chipCopyCases) {
+    for (const { direction, key, deltaPct } of chipDirectionCases) {
+      await test(`${scenario.locale} / ${direction}: visible chip is the full sentence with the active locale decimal mark`, async () => {
+        const catalog = resolveAnalyticsThroughChain(scenario.locale);
+        const sentence = scenario[direction];
+        assert.equal(
+          chipSentence(catalog, key, scenario.pct, scenario.month),
+          sentence,
+          'the shipped catalog must own the exact expected copy',
+        );
+        i18nStub.setStubAnalyticsLeaves(
+          Object.fromEntries(
+            ['insightMore', 'insightLess', 'insightSame', 'storeBarRowA11y'].map(
+              (leaf) => [leaf, catalog[leaf]],
+            ),
+          ),
+        );
+        i18nStub.setStubLanguage(scenario.locale);
+        let renderer;
+        await act(async () => {
+          renderer = TestRenderer.create(
+            React.createElement(StoreBars, {
+              data: [{ storeId: 'coto', storeName: 'Coto', total: 120, deltaPct }],
+              currency: 'UYU',
+              previousMonthName: scenario.month,
+            }),
+          );
+        });
+        const texts = renderer.root.findAllByType('Text');
+        const chip = texts.find((node) => hostText(node) === sentence);
+        assert.ok(chip, `expected the visible chip to read exactly "${sentence}"`);
+        assert.ok(
+          !texts.some((node) => /^[+-]/.test(hostText(node)) || hostText(node).includes('vs ')),
+          'no redundant +/- sign or "vs month" fragment may remain',
+        );
+        const row = renderer.root.findByType('Pressable');
+        const base = catalog.storeBarRowA11y
+          .replace('{{storeName}}', 'Coto')
+          .replace('{{amount}}', formatCurrency(120, 'UYU'));
+        assert.equal(
+          row.props.accessibilityLabel,
+          `${base} ${sentence}`,
+          'the parent Pressable reads the same full sentence',
+        );
+        const exposed = renderer.root
+          .findAll(
+            (node) =>
+              typeof node.type === 'string' &&
+              (node.props.accessible === true ||
+                typeof node.props.accessibilityLabel === 'string'),
+          )
+          .map((node) => node.props.accessibilityLabel ?? hostText(node));
+        assert.equal(
+          exposed.filter((copy) => copy.includes(sentence)).length,
+          1,
+          'the sentence must be announced exactly once',
+        );
+        await act(async () => {
+          renderer.unmount();
+        });
+      });
+    }
+  }
+
+  console.log('\n[tests] StoreBars chip decimal mark when Intl.NumberFormat is unavailable (executed render, 3 locales)\n');
+
+  // Hermes can lack a usable Intl.NumberFormat. The chip must still show the
+  // active language's decimal mark — no fallback to a hardcoded "." and no
+  // per-language table. Replacing the constructor makes the production catch
+  // branch the ONLY way the render below can succeed.
+  const withBrokenNumberFormat = async (render) => {
+    const original = Intl.NumberFormat;
+    Intl.NumberFormat = function BrokenNumberFormat() {
+      throw new Error('simulated Hermes ICU gap: Intl.NumberFormat unavailable');
+    };
+    try {
+      return await render();
+    } finally {
+      Intl.NumberFormat = original;
+    }
+  };
+
+  const fallbackCopyCases = [
+    {
+      locale: 'en',
+      month: 'October',
+      pct: '88.2',
+      more: 'You spent 88.2% more than in October.',
+    },
+    {
+      locale: 'es-419',
+      month: 'Octubre',
+      pct: '88,2',
+      more: 'Gastaste un 88,2% más que en Octubre.',
+    },
+    {
+      locale: 'pt-BR',
+      month: 'outubro',
+      pct: '88,2',
+      more: 'Você gastou 88,2% a mais do que em outubro.',
+    },
+  ];
+
+  for (const scenario of fallbackCopyCases) {
+    await test(`${scenario.locale}: fallback keeps the active language decimal mark when Intl.NumberFormat throws`, async () => {
+      const catalog = resolveAnalyticsThroughChain(scenario.locale);
+      const sentence = chipSentence(catalog, 'insightMore', scenario.pct, scenario.month);
+      assert.equal(sentence, scenario.more, 'the catalog must own the exact expected copy');
+      i18nStub.setStubAnalyticsLeaves(
+        Object.fromEntries(
+          ['insightMore', 'insightLess', 'insightSame', 'storeBarRowA11y'].map(
+            (leaf) => [leaf, catalog[leaf]],
+          ),
+        ),
+      );
+      i18nStub.setStubLanguage(scenario.locale);
+      let renderer;
+      await withBrokenNumberFormat(async () => {
+        await act(async () => {
+          renderer = TestRenderer.create(
+            React.createElement(StoreBars, {
+              data: [
+                { storeId: 'coto', storeName: 'Coto', total: 120, deltaPct: 88.2 },
+              ],
+              currency: 'UYU',
+              previousMonthName: scenario.month,
+            }),
+          );
+        });
+      });
+      try {
+        const texts = renderer.root.findAllByType('Text').map(hostText);
+        assert.ok(
+          texts.includes(sentence),
+          `the rendered chip must read exactly "${sentence}" with Intl.NumberFormat unavailable`,
+        );
+        const row = renderer.root.findByType('Pressable');
+        const base = catalog.storeBarRowA11y
+          .replace('{{storeName}}', 'Coto')
+          .replace('{{amount}}', formatCurrency(120, 'UYU'));
+        assert.equal(
+          row.props.accessibilityLabel,
+          `${base} ${sentence}`,
+          'the a11y label uses the same fallback decimal mark as the chip',
+        );
+      } finally {
+        await act(async () => {
+          renderer.unmount();
+        });
+      }
+    });
+  }
 
   console.log('\n[tests] StoreBars comparison status (executed render, 3 locales)\n');
 
@@ -3139,8 +3346,8 @@ async function run() {
       });
       const texts = renderer.root.findAllByType('Text');
       assert.ok(
-        texts.some((node) => hostText(node) === '+20.0% vs Julio'),
-        'existing chip copy must stay byte-identical when status is ready',
+        texts.some((node) => hostText(node) === 'Gastaste un 20,0% más que en Julio.'),
+        'the full insight sentence must stay byte-identical when status is ready',
       );
       assert.ok(
         !texts.some((node) => statusCopy.includes(hostText(node))),

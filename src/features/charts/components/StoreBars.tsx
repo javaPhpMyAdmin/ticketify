@@ -64,29 +64,58 @@ export interface StoreBarsProps {
 type DeltaDirection = 'up' | 'down' | 'same';
 
 interface StoreDeltaPresentation {
-  direction: DeltaDirection;
-  /** Direction copy for screen readers, using the shipped insight strings. */
-  a11ySuffix: string;
+  /**
+   * Full localized sentence. It is BOTH the visible chip copy and the suffix
+   * in the row's accessibility label — one readable sentence, not two.
+   */
+  sentence: string;
   chipBackground: string;
   chipForeground: string;
   iconName?: 'arrow.up.right' | 'arrow.down.right';
-  sign: string;
-  magnitude: string;
-  comparisonLabel: string;
 }
 
 /** Narrow the i18next generic signature to the one this helper needs. */
 type Translate = (key: string, options: Record<string, string>) => string;
 
 /**
+ * One-decimal magnitude with the decimal mark of the ACTIVE locale — no
+ * language table. CLDR resolves the `es-419` region tag to a dot, so the
+ * generic language subtag is what selects the locale convention here:
+ * `en` → `88.2`, `es` → `88,2`, `pt` → `88,2`.
+ */
+function formatDeltaMagnitude(locale: string, magnitude: number): string {
+  const language = locale.split('-')[0] || 'en';
+  const options: Intl.NumberFormatOptions = {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+    useGrouping: false,
+  };
+  try {
+    return new Intl.NumberFormat(language, options).format(magnitude);
+  } catch {
+    // Hermes/ICU can be unavailable on a constrained runtime; keep the chip
+    // readable rather than crashing the whole Trends screen. `toLocaleString`
+    // still resolves the active language's decimal mark WITHOUT constructing
+    // Intl.NumberFormat and without a per-language table; `toFixed` remains
+    // the last resort if even that locale data is unavailable.
+    try {
+      return magnitude.toLocaleString(language, options);
+    } catch {
+      return magnitude.toFixed(1);
+    }
+  }
+}
+
+/**
  * Pure presentation for one store's month-over-month chip. Keeping the
- * normalization, direction copy, and colors here leaves the row map focused
- * on layout and guarantees color and a11y copy cannot drift apart.
+ * normalization, sentence, and colors here leaves the row map focused on
+ * layout and guarantees color and copy cannot drift apart.
  */
 function getStoreDeltaPresentation(
   deltaPct: number | null | undefined,
   previousMonthName: string,
   t: Translate,
+  locale: string,
 ): StoreDeltaPresentation | null {
   const delta =
     typeof deltaPct === 'number' && Number.isFinite(deltaPct) ? deltaPct : null;
@@ -94,16 +123,17 @@ function getStoreDeltaPresentation(
 
   const direction: DeltaDirection =
     delta > 0 ? 'up' : delta < 0 ? 'down' : 'same';
-  const magnitude = Math.abs(delta).toFixed(1);
   return {
-    direction,
-    a11ySuffix: t(
+    sentence: t(
       direction === 'up'
         ? 'insightMore'
         : direction === 'down'
           ? 'insightLess'
           : 'insightSame',
-      { pct: magnitude, month: previousMonthName },
+      {
+        pct: formatDeltaMagnitude(locale, Math.abs(delta)),
+        month: previousMonthName,
+      },
     ),
     chipBackground:
       direction === 'up'
@@ -123,9 +153,6 @@ function getStoreDeltaPresentation(
         : direction === 'down'
           ? 'arrow.down.right'
           : undefined,
-    sign: direction === 'up' ? '+' : direction === 'down' ? '-' : '',
-    magnitude,
-    comparisonLabel: t('analytics:overviewBadge', { month: previousMonthName }),
   };
 }
 
@@ -149,10 +176,11 @@ function StoreDeltaChip({
             color={presentation.chipForeground}
           />
         ) : null}
-        <Text style={[styles.deltaChipText, { color: presentation.chipForeground }]}>
-          {presentation.sign}
-          {presentation.magnitude}%{' '}
-          {presentation.comparisonLabel}
+        <Text
+          accessible={false}
+          style={[styles.deltaChipText, { color: presentation.chipForeground }]}
+        >
+          {presentation.sentence}
         </Text>
       </View>
     </View>
@@ -201,8 +229,9 @@ export function StoreBars({
   // PR 3 (`app-i18n`): the empty-state copy and the per-row a11y label
   // (which interpolates the localized amount) read from the `analytics`
   // namespace + the shared `formatCurrency` helper.
-  const { t } = useTranslation(['analytics']);
+  const { t, i18n } = useTranslation(['analytics']);
   const translate = t as unknown as Translate;
+  const locale = i18n.language;
   if (data.length === 0) {
     return (
       <View style={[styles.empty, { minHeight: emptyHeight }]}>
@@ -236,6 +265,7 @@ export function StoreBars({
                 store.deltaPct,
                 previousMonthName,
                 translate,
+                locale,
               )
             : null;
         const baseLabel = t('analytics:storeBarRowA11y', {
@@ -248,7 +278,7 @@ export function StoreBars({
             onPress={() => onRowPress?.(store)}
             accessibilityRole="button"
             accessibilityLabel={
-              delta ? `${baseLabel} ${delta.a11ySuffix}` : baseLabel
+              delta ? `${baseLabel} ${delta.sentence}` : baseLabel
             }
             style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
           >
