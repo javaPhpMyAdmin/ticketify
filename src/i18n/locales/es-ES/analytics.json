@@ -1,7 +1,11 @@
 {
-  "insightMore": "Has gastado un {{pct}}% más que en {{month}}.",
-  "insightLess": "Has gastado un {{pct}}% menos que en {{month}}.",
   "insightSame": "Has gastado lo mismo que en {{month}}.",
+  "insightMoreWithAmount": "Has gastado {{amount}} más que en {{month}} (+{{pct}}%).",
+  "insightLessWithAmount": "Has gastado {{amount}} menos que en {{month}} (-{{pct}}%).",
   "budgetProgressA11y": "Has gastado {{spent}}.",
-  "heroMostExpensiveDay": "Tu día más caro ha sido el {{weekday}} {{day}} ({{amount}} · {{multiple}}x tu promedio)"
+  "heroMostExpensiveDay": "Tu día más caro ha sido el {{weekday}} {{day}} ({{amount}} · {{multiple}}x tu promedio)",
+  "runRateSourceFallback": "tu media",
+  "runRateFallbackMoreAmount": "Has gastado {{amount}} más que tu media (+{{pct}}%).",
+  "runRateFallbackLessAmount": "Has gastado {{amount}} menos que tu media (-{{pct}}%).",
+  "runRateFallbackSameAmount": "Has gastado lo mismo que tu media."
 }

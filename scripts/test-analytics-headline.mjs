@@ -419,7 +419,7 @@ async function run() {
     );
     assert.match(
       screen,
-      /changePct:\s*householdChangePct\s*\}\s*=\s*useHouseholdMonthTotal\(monthKey\)/,
+      /changePct:\s*householdChangePct\b[\s\S]{0,120}\}\s*=\s*useHouseholdMonthTotal\(monthKey\)/,
       'the hook changePct must be aliased for the headline',
     );
     const headlineCall = screen.match(
@@ -504,6 +504,31 @@ async function run() {
       /isLoading=\{viewMode === 'household' && monthTotalsLoading\}/,
       'the screen must pass the household loading flag to the headline card',
     );
+  });
+
+  await test('personal delta waits for BOTH months and the pending cache (source pin)', () => {
+    const screens = [
+      ['analytics', join(root, 'src/app/(tabs)/analytics.tsx')],
+      ['charts', join(root, 'src/app/pro/charts.tsx')],
+    ];
+    for (const [name, file] of screens) {
+      const screen = readFileSync(file, 'utf8');
+      assert.match(
+        screen,
+        /overview\.currentHasData[\s\S]{0,80}overview\.previousHasData/,
+        `${name}: both months must be resolved before showing the personal delta`,
+      );
+      assert.match(
+        screen,
+        /!\s*overview\.isLoading/,
+        `${name}: a pending cache must withhold the personal delta`,
+      );
+      assert.match(
+        screen,
+        /buildResolvedSpendDelta\(/,
+        `${name}: the personal branch must use the resolved-aware helper`,
+      );
+    }
   });
 
   console.log(`\n[tests] ${passed} passed, ${failed} failed`);

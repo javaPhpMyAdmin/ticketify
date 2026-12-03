@@ -5,22 +5,22 @@
  * Pins the shape of the Spanish locale family that
  * `i18n-spanish-regionalization` introduced:
  *
- *   en / pt-BR          full catalogs (945 leaves, 18 namespaces)
+ *   en / pt-BR          full catalogs (949 leaves, 18 namespaces)
  *   es-419              the Spanish BASE — full catalog, source of truth
  *   es-AR               sparse Rioplatense override (voseo)
  *   es-ES               sparse Peninsular override (perfect compounds + lexicon)
  *
  * 51 tests, composed as:
- *   R-1  full completeness (18 files / 945 leaves across en / es-419 / pt-BR)
+ *   R-1  full completeness (18 files / 949 leaves across en / es-419 / pt-BR)
  *   R-1  identical key sets across en / es-419 / pt-BR
  *   R-4  es-ES and es-AR key sets are subsets of es-419 (no invented keys)
  *   T3-1 sparse shape + PENINSULAR_EMPTY_NAMESPACES (7 namespaces pinned BY NAME)
- *   T3-2 42 value pins (PENINSULAR_LEAF_VALUE_SHA256) — one test per divergent leaf
- *   T3-3 the vosotros slot + ZERO voseo across all 122 es-ES leaves
+ *   T3-2 46 value pins (PENINSULAR_LEAF_VALUE_SHA256) — one test per divergent leaf
+ *   T3-3 the vosotros slot + ZERO voseo across all 126 es-ES leaves
  *   T3-4 es-AR anti-leak direction (voseo retained, Peninsular forms absent)
  *   T3-5 legal register pins + pasted-English-fragment scan
  *
- * The 42 es-ES value pins are SHA-256 over the exact UTF-8 value string. They
+ * The 45 es-ES value pins are SHA-256 over the exact UTF-8 value string. They
  * are deliberately content-addressed: a translator editing one leaf must
  * re-hash that leaf, which is the whole point — the override is a surgical
  * list of divergences, not a second translation.
@@ -63,11 +63,11 @@ const PENINSULAR_EMPTY_NAMESPACES = {
 
 /**
  * The 9 Peninsular override namespaces and their divergent-leaf counts.
- * 42 = 30 present-perfect compounds + 6 Peninsular lexicon + 6 second/first
+ * 46 = 33 present-perfect compounds + 7 Peninsular lexicon + 6 second/first
  * person compounds (`hemos podido` / `has ocultado` / `te has unido`).
  */
 const PENINSULAR_NAMESPACES = {
-  analytics: 5,
+  analytics: 9,
   auth: 6,
   errors: 4,
   household: 5,
@@ -80,14 +80,21 @@ const PENINSULAR_NAMESPACES = {
 
 /**
  * SHA-256 of every divergent es-ES leaf value, keyed by
- * `{namespace}.{dotted.path}`. 42 entries — the T-8.1 divergence set.
+ * `{namespace}.{dotted.path}`. 46 entries — the T-8.1 divergence set.
  */
 const PENINSULAR_LEAF_VALUE_SHA256 = {
-  'analytics.insightMore': '2c25ec5f33517953f92fcae26b83fe0824c42013446607e08c0891ce95492a99',
-  'analytics.insightLess': '76f7d39965ae016d7f7137fe415cbc8300580b9fff70b022401e71268eed1a06',
+  'analytics.insightMoreWithAmount': '8a878f97e7e98ef392e687a34da7bd6d831a19dd94e5a3daa5e0d16dfa0190cf',
+  'analytics.insightLessWithAmount': '77601a1af97367ef3ad722db99f8286b1f17aa10dc54483c5b90a932e7b8cb89',
   'analytics.insightSame': '9cc08088a53f838816bc224a0a2e274bae6295b3affe01bd5249a6871a7490eb',
+  'analytics.runRateSourceFallback': '7202ba66c3b1b43457dc28a400d841045c0e4c1b201020261b31031ce30b73db',
   'analytics.budgetProgressA11y': 'e59b549cc7965df601229b42c7bf886d97f56acdc4a9af8cb795f3a343d236da',
   'analytics.heroMostExpensiveDay': '7e25be3479a5bd088fd9adcf37ac6650b4e03828bcaa9d716d7749aa3dc7cb74',
+  'analytics.runRateFallbackMoreAmount':
+    'afc6a1164a376a6371df1e2412fde92e1f1f6763c0075eb03bbee937bef67d35',
+  'analytics.runRateFallbackLessAmount':
+    '0147bfa480a3c7ec13bbc6f6c0dff1d5021ac48754fbb5eb248cb3df72acb44d',
+  'analytics.runRateFallbackSameAmount':
+    '9a6c8a694615b02d27eff74ffbb30ffee26ef1aec622a409c85452add3ff028b',
   'auth.verifyResetHelp': '925b75d022bed74da27ad4cfa95760976f553c5b333ac5b243b2f7291f7db37d',
   'auth.couldNotStartSession': 'd17724e5ad34c60eaee9f3e0a75d9473ed8fec4efeb362e5b9f157da95904798',
   'auth.couldNotCreateAccount': 'eb0101f074ba75bbe4a640434c60fec6aadbcda38b90eda0e3778f9a2cb4cae7',
@@ -229,12 +236,12 @@ async function run() {
   console.log('\n[i18n-parity] five-locale catalog hierarchy\n');
 
   // ── R-1: full completeness ────────────────────────────────────────────
-  await test('R-1 full completeness: en / es-419 / pt-BR each ship 18 files / 945 leaves', () => {
+  await test('R-1 full completeness: en / es-419 / pt-BR each ship 18 files / 949 leaves', () => {
     for (const locale of FULL_LOCALES) {
       const files = localeFiles(locale);
       assert.equal(files.length, 18, `${locale} must ship 18 namespace files`);
       const leaves = fullLeafMap(locale);
-      assert.equal(leaves.size, 945, `${locale} must ship exactly 945 leaves`);
+      assert.equal(leaves.size, 949, `${locale} must ship exactly 949 leaves`);
     }
   });
 
@@ -303,6 +310,72 @@ async function run() {
     }
   });
 
+  // ── Sparse-override interpolation contract ────────────────────────────
+  // A regional override is a SURGICAL restatement of a base leaf: it may
+  // change wording/register, but it must never drop an interpolation
+  // variable the base sentence carries. Dropping one silently erases that
+  // datum on screen (e.g. the accessible run-rate label losing the absolute
+  // `{{deltaAmount}}`). These two tests pin the contract for es-AR and es-ES.
+  const interpolationTokens = (value) =>
+    new Set([...value.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((m) => m[1]));
+
+  await test('sparse overrides keep every interpolation variable of the es-419 base', () => {
+    const base = fullLeafMap('es-419');
+    for (const locale of ['es-AR', 'es-ES']) {
+      for (const [key, value] of fullLeafMap(locale)) {
+        if (typeof value !== 'string') continue;
+        const baseValue = base.get(key);
+        if (typeof baseValue !== 'string') continue;
+        const baseTokens = interpolationTokens(baseValue);
+        const overrideTokens = interpolationTokens(value);
+        for (const token of baseTokens) {
+          assert.ok(
+            overrideTokens.has(token),
+            `${locale} override ${key} drops {{${token}}} from the es-419 base`,
+          );
+        }
+      }
+    }
+  });
+
+  await test('es-AR accessible run-rate label keeps the absolute {{deltaAmount}} parenthetical', () => {
+    const value = leafMap('es-AR', 'analytics').get('runRateA11y');
+    assert.ok(value, 'es-AR must override runRateA11y (voseo)');
+    assert.ok(
+      interpolationTokens(value).has('deltaAmount'),
+      'es-AR runRateA11y must interpolate {{deltaAmount}}: screen readers would lose the amount otherwise',
+    );
+  });
+
+  await test('es-ES overrides the amount-bearing banner keys, matching its Peninsular tone', () => {
+    const esES = leafMap('es-ES', 'analytics');
+    const base = leafMap('es-419', 'analytics');
+    for (const key of ['insightMoreWithAmount', 'insightLessWithAmount']) {
+      assert.ok(esES.has(key), `es-ES must override ${key} or the banner mixes Peninsular + neutral tone`);
+      const value = esES.get(key);
+      assert.notEqual(value, base.get(key), `${key} must carry a Peninsular variant, not the neutral base`);
+      assert.ok(interpolationTokens(value).has('amount'), `${key} must keep {{amount}}`);
+      assert.ok(interpolationTokens(value).has('month'), `${key} must keep {{month}}`);
+      assert.ok(interpolationTokens(value).has('pct'), `${key} must keep {{pct}}`);
+    }
+  });
+
+  await test('legacy percentage-only comparison keys are gone from every catalog', () => {
+    for (const locale of ALL_LOCALES) {
+      const leaves = fullLeafMap(locale);
+      assert.equal(
+        leaves.has('analytics.insightMore'),
+        false,
+        `${locale} still ships the unused percentage-only analytics.insightMore`,
+      );
+      assert.equal(
+        leaves.has('analytics.insightLess'),
+        false,
+        `${locale} still ships the unused percentage-only analytics.insightLess`,
+      );
+    }
+  });
+
   // ── T3-1: sparse shape + empty namespaces pinned BY NAME ──────────────
   await test('sparse shape: es-ES diverges in exactly the 9 Peninsular namespaces', () => {
     const emptyNames = Object.keys(PENINSULAR_EMPTY_NAMESPACES).sort();
@@ -319,7 +392,7 @@ async function run() {
       divergent += nsDivergent;
       assert.ok(!EMPTY_FILES.has(ns), `${ns} must not be in the empty list`);
     }
-    assert.equal(divergent, 42, 'es-ES must carry exactly 42 divergent leaves');
+    assert.equal(divergent, 46, 'es-ES must carry exactly 46 divergent leaves');
 
     for (const ns of EMPTY_FILES) {
       const node = readJson('es-ES', ns);
@@ -329,9 +402,9 @@ async function run() {
     assert.equal(leafMap('es-ES', 'settingsLanguage').size, 7, 'settingsLanguage must keep 7 leaves');
   });
 
-  // ── T3-2: 42 value pins, one test each ────────────────────────────────
+  // ── T3-2: 46 value pins, one test each ────────────────────────────────
   const pinnedKeys = Object.keys(PENINSULAR_LEAF_VALUE_SHA256);
-  assert.equal(pinnedKeys.length, 42, 'there must be exactly 42 value pins');
+  assert.equal(pinnedKeys.length, 46, 'there must be exactly 46 value pins');
   for (const key of pinnedKeys) {
     await test(`pin ${key}`, () => {
       const dot = key.indexOf('.');
@@ -352,7 +425,7 @@ async function run() {
       'detector.ts must declare PLURAL_SECOND_PERSON es-ES = " (vosotros)"',
     );
     const esLeaves = fullLeafMap('es-ES');
-    assert.equal(esLeaves.size, 122, 'es-ES must ship exactly 122 leaves');
+    assert.equal(esLeaves.size, 126, 'es-ES must ship exactly 126 leaves');
     const voseo = [];
     for (const [key, value] of esLeaves) {
       if (typeof value === 'string' && VOSEO_REGEX.test(value)) voseo.push(`${key} = ${value}`);

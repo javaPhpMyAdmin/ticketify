@@ -13,6 +13,14 @@ import { useTranslation } from 'react-i18next';
 
 import { Card, Icon, Pressable, Text, View } from '@/components';
 import { useSessionUser } from '@/features/auth';
+import { useLocaleStore } from '@/i18n/stores/useLocaleStore';
+import {
+  deriveSpendDeltaDirection,
+  formatSpendDeltaSentence,
+  hasCompleteSpendComparison,
+  type SpendDeltaDirection,
+  type SpendDeltaTranslate,
+} from '@/lib/spend-delta';
 import { formatCurrency, formatCurrencyAmount } from '@/lib/format';
 import { useHouseholdStore } from '@/stores/use-household-store';
 import { useSettingsStore } from '@/stores/use-settings-store';
@@ -33,6 +41,14 @@ interface HouseholdCardProps {
    * it is never a cross-currency sum (one row per unit).
    */
   changePct?: number | null;
+  /**
+   * Absolute (non-negative) money change vs. the previous month, in the same
+   * viewer currency/scope as `changePct`. The badge renders the amount beside
+   * the percentage; a missing amount hides the badge.
+   */
+  deltaAmount?: number | null;
+  /** Localized comparison-month name used by the badge sentence. */
+  previousMonthName?: string | null;
   /** True while the household total query is loading. */
   isLoading: boolean;
 }
@@ -143,9 +159,20 @@ function AvatarCircle({
 export function HouseholdCard({
   householdTotals,
   changePct,
+  deltaAmount,
+  previousMonthName,
   isLoading,
 }: HouseholdCardProps) {
   const { t } = useTranslation(['household', 'analytics']);
+  // The spend-delta helper speaks plain `string` keys; i18next's `TFunction`
+  // is key-generic, so a single narrowing cast at this boundary is required
+  // (we also prepend the analytics namespace the helper's keys live in).
+  const translate = ((key: string, options: Record<string, string>) =>
+    (t as (k: string, o: Record<string, string>) => string)(
+      `analytics:${key}`,
+      options,
+    )) as SpendDeltaTranslate;
+  const locale = useLocaleStore((s) => s.activeLocale);
   const household = useHouseholdStore((s) => s.household);
   const members = useHouseholdStore((s) => s.members);
   const currency = useSettingsStore((s) => s.currency);
@@ -161,10 +188,32 @@ export function HouseholdCard({
     : t('household:householdMemberCount', { count: memberCount });
   // Same badge semantics as RunRateCard: spending ABOVE the previous month is
   // a warning tint, spending below is the brand container; the delta always
-  // renders signed. The badge is present only when there is a figure to
-  // compare (changePct non-null).
-  const up = changePct != null && changePct > 0;
-  const deltaPrefix = changePct != null && changePct > 0 ? '+' : '';
+  // renders signed. A badge states BOTH figures against a named month, so the
+  // shared gate hides it whenever any of the three is missing — never a
+  // percentage-only fallback.
+  const hasChange = hasCompleteSpendComparison(
+    changePct,
+    deltaAmount,
+    previousMonthName,
+  );
+  const dir: SpendDeltaDirection = hasChange
+    ? deriveSpendDeltaDirection(changePct as number, deltaAmount as number)
+    : 'same';
+  const up = dir === 'up';
+  const down = dir === 'down';
+  const badgeSentence = hasChange
+    ? formatSpendDeltaSentence(
+        {
+          direction: dir,
+          deltaPct: changePct as number,
+          deltaAmount: deltaAmount as number,
+          currency,
+        },
+        { kind: 'month', monthName: previousMonthName as string },
+        translate,
+        locale,
+      )
+    : '';
   // Viewer unit = headline figure; other units = secondary note. Never a
   // cross-currency sum (money-integrity spec).
   const { viewerTotal, foreignTotals } = splitHouseholdTotals(
@@ -176,7 +225,14 @@ export function HouseholdCard({
     <Pressable
       onPress={() => router.push('/settings/household')}
       accessibilityRole="button"
-      accessibilityLabel={t('household:householdCardA11y', { name: household.name })}
+      // The visible badge states amount + percentage; fold the same sentence
+      // into the card summary so VoiceOver announces it once, not just the
+      // household name.
+      accessibilityLabel={
+        hasChange
+          ? `${t('household:householdCardA11y', { name: household.name })} ${badgeSentence}`
+          : t('household:householdCardA11y', { name: household.name })
+      }
       style={({ pressed }) => pressed && styles.pressed}
     >
       <Card style={styles.card}>
@@ -189,30 +245,40 @@ export function HouseholdCard({
           pointerEvents="none"
           style={[StyleSheet.absoluteFillObject, styles.tint]}
         />
-        {changePct != null ? (
+        {hasChange ? (
           <View style={styles.badgeRow}>
             <View
               style={[
                 styles.badge,
-                { backgroundColor: up ? colors.dangerContainer : colors.primaryContainer },
+                {
+                  backgroundColor: up
+                    ? colors.dangerContainer
+                    : down
+                      ? colors.primaryContainer
+                      : colors.chipBg,
+                },
               ]}
             >
-              <Icon
-                name={up ? 'arrow.up.right' : 'arrow.down.right'}
-                size={14}
-                color={up ? 'red' : colors.primaryDark}
-              />
+              {up || down ? (
+                <Icon
+                  name={up ? 'arrow.up.right' : 'arrow.down.right'}
+                  size={14}
+                  color={up ? 'red' : colors.primaryDark}
+                />
+              ) : null}
               <Text
                 style={[
                   styles.badgeText,
-                  { color: up ? 'red' : colors.primaryDark },
+                  {
+                    color: up
+                      ? 'red'
+                      : down
+                        ? colors.primaryDark
+                        : colors.textSecondary,
+                  },
                 ]}
               >
-                {deltaPrefix}
-                {changePct}%{' '}
-                {t('analytics:runRateBadge', {
-                  source: t('analytics:runRateSourceMom'),
-                })}
+                {badgeSentence}
               </Text>
             </View>
           </View>
@@ -409,6 +475,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.full,
     maxWidth: '100%',
     flexShrink: 1,
+    minWidth: 0,
   },
   badgeText: {
     fontWeight: '900',

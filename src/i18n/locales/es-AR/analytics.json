@@ -1,5 +1,6 @@
 {
-  "runRateA11y": "Ritmo de gasto de {{monthLabel}}: {{mtd}} este mes, {{deltaPrefix}}{{deltaPct}}% vs {{source}}; al ritmo actual cerrás en ~{{projection}}",
+  "runRateA11y": "Ritmo de gasto de {{monthLabel}}: {{mtd}} este mes, {{deltaPrefix}}{{deltaPct}}% ({{deltaAmount}}) vs {{source}}; al ritmo actual cerrás en ~{{projection}}",
+  "runRateA11yNoDelta": "Ritmo de gasto de {{monthLabel}}: {{mtd}} este mes vs {{source}}; al ritmo actual cerrás en ~{{projection}}",
   "dayDetailEmptyBody": "Escaneá un ticket con gastos este día para ver el detalle acá.",
   "runRateProjection": "Al ritmo actual cerrás en ~{{projection}}"
 }

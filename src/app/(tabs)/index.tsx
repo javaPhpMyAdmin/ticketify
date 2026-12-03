@@ -29,6 +29,8 @@ import {
   currentMonthKey,
   mapPurchaseRowsToHomeFeed,
   monthKeyToLabel,
+  monthKeyToMonthName,
+  previousMonthKey,
   RunRateCard,
   useAvailableMonthKeys,
   useHouseholdMonthTotal,
@@ -43,6 +45,7 @@ import {
   useHousehold,
 } from '@/features/household';
 import { useLocaleStore } from '@/i18n/stores/useLocaleStore';
+import { buildSpendDelta } from '@/lib/spend-delta';
 import { useSettingsStore } from '@/stores/use-settings-store';
 import { colors, radii, spacing, typography } from '@/theme';
 import { useSessionStore, useSessionUser } from '../../features/auth';
@@ -86,8 +89,16 @@ export default function HomeScreen() {
     householdTotal,
     householdTotals,
     changePct: householdChangePct,
+    previousTotal: householdPreviousTotal,
     isLoading: feedLoading,
   } = useHouseholdMonthTotal(monthKey);
+  // Absolute month-over-month change for the household card, derived from the
+  // SAME viewer-currency totals that produced `householdChangePct`.
+  const householdDelta = buildSpendDelta(
+    householdTotal,
+    householdPreviousTotal,
+    currency,
+  );
   // Full-month receipts for whichever month is selected. Powers the
   // receipts list, category strip and snacks total for ANY month, and never
   // writes the receipts store (REQ-10). isLoading is surfaced so the month
@@ -342,6 +353,11 @@ export default function HomeScreen() {
                 <HouseholdCard
                   householdTotals={householdTotals}
                   changePct={householdChangePct}
+                  deltaAmount={householdDelta?.deltaAmount ?? null}
+                  previousMonthName={
+                    monthKeyToMonthName(locale, previousMonthKey(monthKey)) ||
+                    previousMonthKey(monthKey)
+                  }
                   isLoading={feedLoading}
                 />
               )

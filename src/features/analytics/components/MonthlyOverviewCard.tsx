@@ -2,7 +2,15 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 
 import { Card, Icon, Text, View, type IconName } from '@/components';
+import { useLocaleStore } from '@/i18n/stores/useLocaleStore';
 import { formatCurrency } from '@/lib/format';
+import {
+  deriveSpendDeltaDirection,
+  formatSpendDeltaSentence,
+  hasCompleteSpendComparison,
+  type SpendDeltaDirection,
+  type SpendDeltaTranslate,
+} from '@/lib/spend-delta';
 import { colors, radii, spacing } from '@/theme';
 import type { CurrencyTotal } from '@/types';
 
@@ -17,6 +25,12 @@ export interface MonthlyOverviewCardProps {
   totals: CurrencyTotal[] | null;
   /** Signed change-% badge value; null omits the badge. */
   changePct: number | null;
+  /**
+   * Absolute (non-negative) money change vs. the previous month, in the same
+   * viewer currency/scope as `changePct`. Required beside the percentage; a
+   * missing amount omits the badge just like a missing percentage.
+   */
+  deltaAmount?: number | null;
   /** Name of the comparison month, e.g. "Julio" — shown in the badge. */
   previousMonthName: string;
   /** Viewer currency fallback for groups without a unit (legacy rows). */
@@ -39,15 +53,39 @@ export interface MonthlyOverviewCardProps {
 export function MonthlyOverviewCard({
   totals,
   changePct,
+  deltaAmount,
   previousMonthName,
   currency: viewerCurrency,
   isLoading = false,
 }: MonthlyOverviewCardProps) {
   const { t } = useTranslation('analytics');
-  const hasChange = changePct !== null;
-  const up = hasChange && changePct >= 0;
+  const translate = t as SpendDeltaTranslate;
+  const locale = useLocaleStore((s) => s.activeLocale);
+  const hasChange = hasCompleteSpendComparison(
+    changePct,
+    deltaAmount,
+    previousMonthName,
+  );
+  const dir: SpendDeltaDirection = hasChange
+    ? deriveSpendDeltaDirection(changePct as number, deltaAmount as number)
+    : 'same';
+  const up = dir === 'up';
+  const down = dir === 'down';
   const trendIcon: IconName = up ? 'arrow.up.right' : 'arrow.down.right';
   const groups = totals ?? [];
+  const badgeSentence = hasChange
+    ? formatSpendDeltaSentence(
+        {
+          direction: dir,
+          deltaPct: changePct as number,
+          deltaAmount: deltaAmount as number,
+          currency: viewerCurrency,
+        },
+        { kind: 'month', monthName: previousMonthName },
+        translate,
+        locale,
+      )
+    : '';
 
   return (
     <Card>
@@ -56,22 +94,35 @@ export function MonthlyOverviewCard({
           <View
             style={[
               styles.badge,
-              { backgroundColor: up ? colors.dangerContainer : colors.primaryContainer },
+              {
+                backgroundColor: up
+                  ? colors.dangerContainer
+                  : down
+                    ? colors.primaryContainer
+                    : colors.chipBg,
+              },
             ]}
           >
-            <Icon
-              name={trendIcon}
-              size={14}
-              color={up ? 'red' : colors.primaryDark}
-            />
+            {up || down ? (
+              <Icon
+                name={trendIcon}
+                size={14}
+                color={up ? 'red' : colors.primaryDark}
+              />
+            ) : null}
             <Text
               style={[
                 styles.badgeText,
-                { color: up ? 'red' : colors.primaryDark },
+                {
+                  color: up
+                    ? 'red'
+                    : down
+                      ? colors.primaryDark
+                      : colors.textSecondary,
+                },
               ]}
             >
-              {up ? '+' : ''}
-              {changePct}% {t('overviewBadge', { month: previousMonthName })}
+              {badgeSentence}
             </Text>
           </View>
         </View>
@@ -145,11 +196,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     borderRadius: radii.full,
+    // The sentence now carries an amount too, so a long localized month name
+    // must wrap inside the badge instead of widening it past the card.
+    maxWidth: '100%',
+    flexShrink: 1,
+    minWidth: 0,
   },
   badgeText: {
     fontWeight: '900',
     fontSize: 14,
     fontStyle: 'normal',
     color: 'red',
+    flexShrink: 1,
   },
 });

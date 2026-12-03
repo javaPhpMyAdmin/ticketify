@@ -2,11 +2,27 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon, Text } from '@/components';
+import { useLocaleStore } from '@/i18n/stores/useLocaleStore';
+import {
+  deriveSpendDeltaDirection,
+  formatSpendDeltaSentence,
+  hasCompleteSpendComparison,
+  type SpendDeltaDirection,
+  type SpendDeltaTranslate,
+} from '@/lib/spend-delta';
 import { colors, radii, spacing, typography } from '@/theme';
 
 export interface InsightBannerProps {
   /** Month-over-month percentage change. */
   deltaPct: number | null;
+  /**
+   * Absolute (non-negative) money change vs. the previous month, in the same
+   * viewer currency/scope as `deltaPct`. Required beside the percentage; a
+   * missing amount hides the banner instead of stating half the comparison.
+   */
+  deltaAmount?: number | null;
+  /** Currency code the amount is denominated in. */
+  currency?: string;
   /** Name of the comparison month, e.g. "Julio". */
   previousMonthName?: string | null;
 }
@@ -16,34 +32,48 @@ export interface InsightBannerProps {
  *
  * Renders a direction-tinted banner with an icon and localized copy that
  * calls out the month-over-month spend change: more spend is red, less spend
- * is green, and no change is neutral. Hidden when there is no previous-month
- * base (`deltaPct === null` or no name), per the spec edge case.
+ * is green, and no change is neutral. The copy states BOTH the absolute amount
+ * and the percentage in one sentence. Hidden when there is no previous-month
+ * base (`deltaPct === null`), no comparison-month name, or no absolute amount.
  */
 export function InsightBanner({
   deltaPct,
+  deltaAmount,
+  currency = 'UYU',
   previousMonthName,
 }: InsightBannerProps) {
   const { t } = useTranslation('analytics');
-  if (deltaPct === null || !previousMonthName) {
+  const translate = t as SpendDeltaTranslate;
+  const locale = useLocaleStore((s) => s.activeLocale);
+
+  const hasChange = hasCompleteSpendComparison(
+    deltaPct,
+    deltaAmount,
+    previousMonthName,
+  );
+  if (!hasChange) {
     return null;
   }
 
-  const absPct = Math.abs(Math.round(deltaPct));
-  const month = previousMonthName;
-
-  let message: string;
-  if (deltaPct > 0) {
-    message = t('insightMore', { pct: absPct, month });
-  } else if (deltaPct < 0) {
-    message = t('insightLess', { pct: absPct, month });
-  } else {
-    message = t('insightSame', { month });
-  }
+  const dir: SpendDeltaDirection = hasChange
+    ? deriveSpendDeltaDirection(deltaPct as number, deltaAmount as number)
+    : 'same';
+  const message = formatSpendDeltaSentence(
+    {
+      direction: dir,
+      deltaPct: deltaPct as number,
+      deltaAmount: deltaAmount as number,
+      currency,
+    },
+    { kind: 'month', monthName: previousMonthName as string },
+    translate,
+    locale,
+  );
 
   // One tone drives all three surfaces so the color never contradicts the
   // copy: red for more spend, green for less, neutral for no change.
-  const spentMore = deltaPct > 0;
-  const spentLess = deltaPct < 0;
+  const spentMore = dir === 'up';
+  const spentLess = dir === 'down';
   const toneBackgroundStyle = spentMore
     ? styles.bannerMore
     : spentLess

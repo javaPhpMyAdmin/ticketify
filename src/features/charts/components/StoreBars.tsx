@@ -20,6 +20,12 @@ import { useTranslation } from 'react-i18next';
 
 import { Icon, Text } from '@/components';
 import { formatCurrency } from '@/lib/format';
+import {
+  deriveSpendDeltaDirection,
+  formatSpendDeltaSentence,
+  hasCompleteSpendComparison,
+  type SpendDeltaTranslate,
+} from '@/lib/spend-delta';
 import { colors, radii, spacing, typography } from '@/theme';
 
 import { CHART_PALETTE } from '../constants';
@@ -38,6 +44,12 @@ export interface StoreBar {
    * store did not exist last month or there is no comparison base).
    */
   deltaPct?: number | null;
+  /**
+   * Absolute (non-negative) money difference vs. the previous month, in the
+   * same currency/scope as `deltaPct`. The chip renders it alongside the
+   * percentage; a missing amount hides the chip just like a missing pct.
+   */
+  deltaAmount?: number | null;
 }
 
 export interface StoreBarsProps {
@@ -61,8 +73,6 @@ export interface StoreBarsProps {
   comparisonStatus?: StoreComparisonStatus;
 }
 
-type DeltaDirection = 'up' | 'down' | 'same';
-
 interface StoreDeltaPresentation {
   /**
    * Full localized sentence. It is BOTH the visible chip copy and the suffix
@@ -74,38 +84,6 @@ interface StoreDeltaPresentation {
   iconName?: 'arrow.up.right' | 'arrow.down.right';
 }
 
-/** Narrow the i18next generic signature to the one this helper needs. */
-type Translate = (key: string, options: Record<string, string>) => string;
-
-/**
- * One-decimal magnitude with the decimal mark of the ACTIVE locale — no
- * language table. CLDR resolves the `es-419` region tag to a dot, so the
- * generic language subtag is what selects the locale convention here:
- * `en` → `88.2`, `es` → `88,2`, `pt` → `88,2`.
- */
-function formatDeltaMagnitude(locale: string, magnitude: number): string {
-  const language = locale.split('-')[0] || 'en';
-  const options: Intl.NumberFormatOptions = {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-    useGrouping: false,
-  };
-  try {
-    return new Intl.NumberFormat(language, options).format(magnitude);
-  } catch {
-    // Hermes/ICU can be unavailable on a constrained runtime; keep the chip
-    // readable rather than crashing the whole Trends screen. `toLocaleString`
-    // still resolves the active language's decimal mark WITHOUT constructing
-    // Intl.NumberFormat and without a per-language table; `toFixed` remains
-    // the last resort if even that locale data is unavailable.
-    try {
-      return magnitude.toLocaleString(language, options);
-    } catch {
-      return magnitude.toFixed(1);
-    }
-  }
-}
-
 /**
  * Pure presentation for one store's month-over-month chip. Keeping the
  * normalization, sentence, and colors here leaves the row map focused on
@@ -113,44 +91,52 @@ function formatDeltaMagnitude(locale: string, magnitude: number): string {
  */
 function getStoreDeltaPresentation(
   deltaPct: number | null | undefined,
+  deltaAmount: number | null | undefined,
   previousMonthName: string,
-  t: Translate,
+  currency: string,
+  t: SpendDeltaTranslate,
   locale: string,
 ): StoreDeltaPresentation | null {
-  const delta =
+  const pct =
     typeof deltaPct === 'number' && Number.isFinite(deltaPct) ? deltaPct : null;
-  if (delta === null) return null;
+  const amount =
+    typeof deltaAmount === 'number' && Number.isFinite(deltaAmount)
+      ? deltaAmount
+      : null;
+  // A comparison needs BOTH figures AND a named period: a blank month name
+  // would render "...than in .". The shared gate hides it instead.
+  if (
+    pct === null ||
+    amount === null ||
+    !hasCompleteSpendComparison(pct, amount, previousMonthName)
+  ) {
+    return null;
+  }
 
-  const direction: DeltaDirection =
-    delta > 0 ? 'up' : delta < 0 ? 'down' : 'same';
+  const dir = deriveSpendDeltaDirection(pct, amount);
   return {
-    sentence: t(
-      direction === 'up'
-        ? 'insightMore'
-        : direction === 'down'
-          ? 'insightLess'
-          : 'insightSame',
-      {
-        pct: formatDeltaMagnitude(locale, Math.abs(delta)),
-        month: previousMonthName,
-      },
+    sentence: formatSpendDeltaSentence(
+      { direction: dir, deltaPct: pct, deltaAmount: amount, currency },
+      { kind: 'month', monthName: previousMonthName },
+      t,
+      locale,
     ),
     chipBackground:
-      direction === 'up'
+      dir === 'up'
         ? colors.dangerContainer
-        : direction === 'down'
+        : dir === 'down'
           ? colors.primaryContainer
           : colors.chipBg,
     chipForeground:
-      direction === 'up'
+      dir === 'up'
         ? colors.danger
-        : direction === 'down'
+        : dir === 'down'
           ? colors.primaryDark
           : colors.textSecondary,
     iconName:
-      direction === 'up'
+      dir === 'up'
         ? 'arrow.up.right'
-        : direction === 'down'
+        : dir === 'down'
           ? 'arrow.down.right'
           : undefined,
   };
@@ -198,7 +184,7 @@ function StoreComparisonStatusLabel({
   translate,
 }: {
   status: Exclude<StoreComparisonStatus, 'ready'>;
-  translate: Translate;
+  translate: SpendDeltaTranslate;
 }) {
   const copy = translate(
     status === 'loading'
@@ -230,7 +216,7 @@ export function StoreBars({
   // (which interpolates the localized amount) read from the `analytics`
   // namespace + the shared `formatCurrency` helper.
   const { t, i18n } = useTranslation(['analytics']);
-  const translate = t as unknown as Translate;
+  const translate = t as unknown as SpendDeltaTranslate;
   const locale = i18n.language;
   if (data.length === 0) {
     return (
@@ -263,7 +249,9 @@ export function StoreBars({
           comparisonStatus === 'ready'
             ? getStoreDeltaPresentation(
                 store.deltaPct,
+                store.deltaAmount,
                 previousMonthName,
+                currency,
                 translate,
                 locale,
               )
@@ -350,10 +338,12 @@ const styles = StyleSheet.create({
     borderRadius: radii.full,
     maxWidth: '100%',
     flexShrink: 1,
+    minWidth: 0,
   },
   deltaChipText: {
     ...typography.labelSm,
     fontWeight: '700',
+    flexShrink: 1,
   },
   track: {
     height: 10,

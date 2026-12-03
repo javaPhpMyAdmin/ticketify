@@ -16,6 +16,8 @@ export {
   getMonthKey,
   currentMonthKey,
   monthKeyToLabel,
+  monthKeyToMonthName,
+  previousMonthKey,
   getAvailableMonthKeys,
   normalizeItemName,
   aggregateCategoriesByMonth,

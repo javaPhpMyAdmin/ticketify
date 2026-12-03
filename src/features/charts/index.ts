@@ -50,9 +50,14 @@ export { categoryDetailHref } from './categoryHref';
 export {
   chartCacheRowForMonth,
   computeHouseholdChangePct,
+  computeHouseholdSpendDelta,
   householdRowsToReceipts,
 } from './householdSeries';
-export type { ChartCacheRow, HouseholdChangeInput } from './householdSeries';
+export type {
+  ChartCacheRow,
+  HouseholdChangeInput,
+  HouseholdSpendDeltaInput,
+} from './householdSeries';
 export {
   annualTrendFromCacheRows,
   resolveChartFamilyState,

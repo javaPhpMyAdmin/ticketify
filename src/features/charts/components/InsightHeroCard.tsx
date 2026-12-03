@@ -6,6 +6,12 @@ import { Bar, CartesianChart } from 'victory-native';
 import { Icon, Text } from '@/components';
 import { useLocaleStore } from '@/i18n/stores/useLocaleStore';
 import { formatCurrency } from '@/lib/format';
+import {
+  deriveSpendDeltaDirection,
+  formatSpendDeltaSentence,
+  hasCompleteSpendComparison,
+  type SpendDeltaTranslate,
+} from '@/lib/spend-delta';
 import { colors, radii, spacing, typography } from '@/theme';
 
 import type { DailySpendPoint } from '../aggregate';
@@ -43,6 +49,12 @@ export interface InsightHeroCardProps {
   totals: CurrencyTotal[] | null;
   /** Month-over-month percentage change; null hides the delta chip. */
   deltaPct: number | null;
+  /**
+   * Absolute (non-negative) money change vs. the previous month, in the same
+   * viewer currency/scope as `deltaPct`. Required beside the percentage so the
+   * chip states the amount too; a missing amount hides the chip.
+   */
+  deltaAmount?: number | null;
   /** Name of the comparison month, e.g. "Julio" — shown in the chip. */
   previousMonthName?: string | null;
   /**
@@ -98,6 +110,7 @@ export function InsightHeroCard({
   monthKey,
   totals,
   deltaPct,
+  deltaAmount,
   previousMonthName,
   dailyData,
   currency = 'UYU',
@@ -112,8 +125,34 @@ export function InsightHeroCard({
   // initials) — read from the store so the card re-renders on locale
   // swaps, matching the pattern used across the app.
   const locale = useLocaleStore((s) => s.activeLocale);
-  const hasChange = deltaPct !== null;
-  const isUp = hasChange && deltaPct >= 0;
+  const translate = t as SpendDeltaTranslate;
+  // The chip needs BOTH the percentage and the absolute amount against a
+  // NAMED month: a comparison missing any of the three is treated as
+  // unavailable rather than printing half a sentence (or a dangling "...than
+  // in ." when the previous-month name is blank).
+  const hasChange = hasCompleteSpendComparison(
+    deltaPct,
+    deltaAmount,
+    previousMonthName,
+  );
+  const dir = hasChange
+    ? deriveSpendDeltaDirection(deltaPct as number, deltaAmount as number)
+    : 'same';
+  const isUp = dir === 'up';
+  const isDown = dir === 'down';
+  const chipSentence = hasChange
+    ? formatSpendDeltaSentence(
+        {
+          direction: dir,
+          deltaPct: deltaPct as number,
+          deltaAmount: deltaAmount as number,
+          currency,
+        },
+        { kind: 'month', monthName: previousMonthName as string },
+        translate,
+        locale,
+      )
+    : '';
 
   // First-mount draw-in animation for the bars; cleared after the initial
   // paint so month swaps do not re-trigger it.
@@ -198,24 +237,32 @@ export function InsightHeroCard({
                 {
                   backgroundColor: isUp
                     ? colors.dangerContainer
-                    : colors.primaryContainer,
+                    : isDown
+                      ? colors.primaryContainer
+                      : colors.chipBg,
                 },
               ]}
             >
-              <Icon
-                name={isUp ? 'arrow.up.right' : 'arrow.down.right'}
-                size={14}
-                color={isUp ? colors.danger : colors.primary}
-              />
+              {isUp || isDown ? (
+                <Icon
+                  name={isUp ? 'arrow.up.right' : 'arrow.down.right'}
+                  size={14}
+                  color={isUp ? colors.danger : colors.primary}
+                />
+              ) : null}
               <Text
                 style={[
                   styles.chipText,
-                  { color: isUp ? colors.danger : colors.primary },
+                  {
+                    color: isUp
+                      ? colors.danger
+                      : isDown
+                        ? colors.primary
+                        : colors.textSecondary,
+                  },
                 ]}
               >
-                {isUp ? '+' : ''}
-                {Math.round(deltaPct)}%{' '}
-                {t('analytics:overviewBadge', { month: previousMonthName ?? '' })}
+                {chipSentence}
               </Text>
             </View>
           </View>
@@ -405,10 +452,12 @@ const styles = StyleSheet.create({
     // widening it past the card (RunRateCard.badge precedent).
     maxWidth: '100%',
     flexShrink: 1,
+    minWidth: 0,
   },
   chipText: {
     ...typography.labelSm,
     fontWeight: '700',
+    flexShrink: 1,
   },
   chartScroll: {
     marginHorizontal: -spacing.lg,

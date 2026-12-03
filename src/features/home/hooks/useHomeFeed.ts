@@ -961,6 +961,13 @@ export function useHouseholdMonthTotal(
    * ONLY — never a cross-currency sum: the RPC contract is one row per unit.
    */
   changePct: number | null;
+  /**
+   * Viewer-currency total of the PREVIOUS month (`null` when unresolved or
+   * non-positive). Exposed so the household card can derive the absolute
+   * change amount from the same series that produced `changePct` — never a
+   * second query and never a cross-currency sum.
+   */
+  previousTotal: number | null;
   isLoading: boolean;
 } {
   const { userId } = useSessionUser();
@@ -1031,6 +1038,7 @@ export function useHouseholdMonthTotal(
     householdTotal,
     householdTotals,
     changePct,
+    previousTotal: prev > 0 && Number.isFinite(prev) ? prev : null,
     isLoading: householdTotalQuery.isLoading,
   };
 }

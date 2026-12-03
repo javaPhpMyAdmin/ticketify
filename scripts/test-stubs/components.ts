@@ -51,10 +51,15 @@ export interface ViewProps {
   children?: React.ReactNode;
   style?: unknown;
   accessibilityElementsHidden?: boolean;
+  pointerEvents?: unknown;
 }
 
 export function View(props: ViewProps): React.ReactElement {
-  return React.createElement('View', { style: props.style }, props.children);
+  return React.createElement(
+    'View',
+    { style: props.style, pointerEvents: props.pointerEvents },
+    props.children,
+  );
 }
 
 export interface IconProps {
@@ -122,14 +127,28 @@ export interface PressableProps {
     | ReadonlyArray<unknown>
     | false
     | null
-    | ((state: { pressed: boolean }) => ReadonlyArray<unknown>);
+    | ((state: { pressed: boolean }) =>
+        | Record<string, unknown>
+        | ReadonlyArray<unknown>
+        | false
+        | null);
   accessibilityRole?: string;
   accessibilityLabel?: string;
   accessibilityHint?: string;
 }
 
 export function Pressable(props: PressableProps): React.ReactElement {
-  return React.createElement('Pressable', { style: props.style }, props.children);
+  return React.createElement(
+    'Pressable',
+    {
+      style: props.style,
+      onPress: props.onPress,
+      accessibilityRole: props.accessibilityRole,
+      accessibilityLabel: props.accessibilityLabel,
+      accessibilityHint: props.accessibilityHint,
+    },
+    props.children,
+  );
 }
 
 export interface CardProps {

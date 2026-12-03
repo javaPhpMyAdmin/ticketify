@@ -25,11 +25,34 @@ export function useMonthlyOverview(monthKey = currentMonthKey(), enabled = true)
     const currentTotal = current.monthTotal;
     const previousTotal = previous.monthTotal;
 
+    // The delta is only meaningful once BOTH months are resolved. While an
+    // empty current read is still awaiting its recalc+settle (or either read
+    // is loading), its `monthTotal` is a placeholder `0` — computing then
+    // would fabricate -100%. A verified empty current month (hasData true
+    // after settle) against a resolved baseline is a genuine -100%.
+    const bothResolved = current.hasData && previous.hasData;
     const changePct =
-      previousTotal > 0
+      bothResolved && previousTotal > 0
         ? Math.round(((currentTotal - previousTotal) / previousTotal) * 1000) / 10
         : null;
 
-    return { currentTotal, previousTotal, changePct };
-  }, [current.monthTotal, previous.monthTotal]);
+    return {
+      currentTotal,
+      previousTotal,
+      changePct,
+      // Resolution flags: `monthTotal` defaults to 0 while a cache query is
+      // pending, so consumers must not read it as a real zero. A month counts
+      // as resolved only when its base data exists (not a failed recalc).
+      currentHasData: current.hasData,
+      previousHasData: previous.hasData,
+      isLoading: current.isLoading || previous.isLoading,
+    };
+  }, [
+    current.monthTotal,
+    previous.monthTotal,
+    current.hasData,
+    previous.hasData,
+    current.isLoading,
+    previous.isLoading,
+  ]);
 }

@@ -131,6 +131,10 @@ async function run() {
 
   const hookMod = await load('src/features/analytics/hooks/useMonthlyCache.js');
   const { transformCacheToCategoryTotals, useMonthlyCache } = hookMod;
+  const overviewMod = await load(
+    'src/features/analytics/hooks/useMonthlyOverview.js',
+  );
+  const { useMonthlyOverview } = overviewMod;
   const { categoryRowKey } = await load('src/features/analytics/category-row-key.js');
 
   const authStub = await load('scripts/test-stubs/auth.js');
@@ -670,17 +674,28 @@ async function run() {
     }
   });
 
-  // --- 5.2.7 Cache-miss: after settling, not loading and totals empty ---
-  await test('cache miss initial: not loading, totals empty (real hook)', async () => {
+  // --- 5.2.7 Cache-miss initial: unresolved while the recalc/refetch is in
+  // flight, then a verified empty month once it settles ---
+  await test('cache miss initial: unresolved (hasData false, loading) then settled empty (real hook)', async () => {
     faMock.__reset();
     faMock.__setReadMonthlyCacheRowsForMonth(async () => ({
       status: 'ok',
-      data: null,
+      data: [],
     }));
-    faMock.__setTriggerMonthlyRecalc(async () => ({
-      status: 'ok',
-      data: undefined,
-    }));
+
+    // Hold the recalc open so the unresolved window is observable. Before this
+    // fix the empty read counted as data immediately (hasData true) and the
+    // comparison fabricated -100%; the hook must instead withhold it.
+    let recalcStarted = false;
+    let releaseRecalc = () => {};
+    const recalcGate = new Promise((resolve) => {
+      releaseRecalc = resolve;
+    });
+    faMock.__setTriggerMonthlyRecalc(async () => {
+      recalcStarted = true;
+      await recalcGate;
+      return { status: 'ok', data: undefined };
+    });
 
     const { ref, unmount, waitFor } = mountHook(
       () => useMonthlyCache('2026-08'),
@@ -688,15 +703,28 @@ async function run() {
     );
 
     try {
-      await waitFor(
-        (r) => !!r && r.hasData === true && r.isLoading === false,
+      // Wait until the empty read has resolved AND the recalc has fired: this
+      // is the real unresolved window, not the pre-load placeholder.
+      await waitFor(() => recalcStarted);
+      await waitFor((r) => !!r);
+      assert.equal(
+        ref.current.hasData,
+        false,
+        'an unresolved empty read is not data',
       );
-      // Data is null (cache miss), not loading
-      assert.equal(ref.current.hasData, true);
+      assert.equal(ref.current.isLoading, true, 'the recalc is still in flight');
+      assert.equal(ref.current.totals.length, 0);
+      assert.equal(ref.current.monthTotal, 0);
+
+      // Release the recalc: the empty refetch settles → verified empty month.
+      releaseRecalc();
+      await waitFor((r) => !!r && r.hasData === true && r.isLoading === false);
+      assert.equal(ref.current.hasData, true, 'a settled empty month is real');
       assert.equal(ref.current.isLoading, false);
       assert.equal(ref.current.totals.length, 0);
       assert.equal(ref.current.monthTotal, 0);
     } finally {
+      releaseRecalc();
       unmount();
     }
   });
@@ -838,6 +866,115 @@ async function run() {
     } finally {
       unmount();
       setViewerCurrency('UYU');
+    }
+  });
+
+  // --- 5.2.12 Cache miss -> recalc -> gated refetch: no fabricated -100% ---
+  await test('cache miss: overview hides -100% until the recalc refetch lands (real hooks)', async () => {
+    faMock.__reset();
+    setViewerCurrency('UYU');
+    const previousRow = makeCacheRow({
+      year_month: '2026-07',
+      total: 100,
+      currency: 'UYU',
+    });
+    const refetchedRow = makeCacheRow({
+      total: 100,
+      currency: 'UYU',
+    });
+
+    let currentReads = 0;
+    let refetchStarted = false;
+    let releaseRefetch = () => {};
+    const refetchGate = new Promise((resolve) => {
+      releaseRefetch = resolve;
+    });
+    faMock.__setReadMonthlyCacheRowsForMonth(async (_userId, yearMonth) => {
+      if (yearMonth === '2026-07') return { status: 'ok', data: [previousRow] };
+      currentReads += 1;
+      if (currentReads === 1) return { status: 'ok', data: [] };
+      // The follow-up read is deliberately held open: the empty read is still
+      // on screen while the recalc has completed and the refetch is in flight.
+      refetchStarted = true;
+      await refetchGate;
+      return { status: 'ok', data: [refetchedRow] };
+    });
+
+    let recalcCalled = false;
+    faMock.__setTriggerMonthlyRecalc(async () => {
+      recalcCalled = true;
+      return { status: 'ok', data: undefined };
+    });
+
+    const { ref, unmount, waitFor } = mountHook(
+      () => useMonthlyOverview('2026-08'),
+      makeQueryClient(),
+    );
+
+    try {
+      await waitFor(() => recalcCalled && refetchStarted);
+      assert.equal(ref.current.previousTotal, 100, 'previous month is resolved');
+      assert.equal(ref.current.currentTotal, 0, 'current month still reads empty');
+      assert.notEqual(
+        ref.current.changePct,
+        -100,
+        'an unresolved empty read must never fabricate -100%',
+      );
+      assert.equal(ref.current.changePct, null, 'the delta is withheld');
+      assert.equal(ref.current.currentHasData, false, 'empty read is not resolved yet');
+      assert.equal(ref.current.isLoading, true, 'the post-recalc refetch is loading');
+
+      releaseRefetch();
+      await waitFor(
+        (r) =>
+          !!r &&
+          r.currentHasData === true &&
+          r.currentTotal === 100 &&
+          r.isLoading === false,
+      );
+      assert.equal(ref.current.changePct, 0, 'the real 100 vs 100 delta is 0%');
+    } finally {
+      releaseRefetch();
+      unmount();
+    }
+  });
+
+  // --- 5.2.13 Settled empty month keeps its genuine -100% delta ---
+  await test('settled empty month: overview keeps the genuine -100% (real hooks)', async () => {
+    faMock.__reset();
+    setViewerCurrency('UYU');
+    const previousRow = makeCacheRow({
+      year_month: '2026-07',
+      total: 100,
+      currency: 'UYU',
+    });
+    faMock.__setReadMonthlyCacheRowsForMonth(async (_userId, yearMonth) => ({
+      status: 'ok',
+      data: yearMonth === '2026-07' ? [previousRow] : [],
+    }));
+    faMock.__setTriggerMonthlyRecalc(async () => ({ status: 'ok', data: undefined }));
+
+    const { ref, unmount, waitFor } = mountHook(
+      () => useMonthlyOverview('2026-08'),
+      makeQueryClient(),
+    );
+
+    try {
+      await waitFor(
+        (r) =>
+          !!r &&
+          r.currentHasData === true &&
+          r.previousHasData === true &&
+          r.isLoading === false,
+      );
+      assert.equal(ref.current.currentTotal, 0);
+      assert.equal(
+        ref.current.changePct,
+        -100,
+        'a verified empty month against a real baseline is a genuine -100%',
+      );
+    } finally {
+      unmount();
     }
   });
 

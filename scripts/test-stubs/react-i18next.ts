@@ -36,12 +36,35 @@ const TRANSLATIONS: Record<string, string> = {
   'analytics:storeBarsEmpty': 'Sin compras en este mes',
   'analytics:storeBarRowA11y': '{{storeName}}, {{amount}}',
   // analytics — InsightBanner copy. Unprefixed keys because the component
-  // calls `useTranslation('analytics')` then `t('insightMore' | ... )`.
+  // calls `useTranslation('analytics')` then `t('insightSame' | ... )`.
   // Byte-identical to the es-419 base catalog; the charts render pin compares
   // the mounted text against the catalog read from disk, so drift fails here.
-  insightMore: 'Gastaste un {{pct}}% más que en {{month}}.',
-  insightLess: 'Gastaste un {{pct}}% menos que en {{month}}.',
+  'analytics:insightSame': 'Gastaste lo mismo que en {{month}}.',
   insightSame: 'Gastaste lo mismo que en {{month}}.',
+  // analytics — amount-bearing comparison sentences (absolute delta + %).
+  // Byte-identical to the es-419 base catalog; the charts render pin compares
+  // the mounted text against the catalog read from disk, so drift fails there.
+  'analytics:insightMoreWithAmount': 'Gastaste {{amount}} más que en {{month}} (+{{pct}}%).',
+  insightMoreWithAmount: 'Gastaste {{amount}} más que en {{month}} (+{{pct}}%).',
+  'analytics:insightLessWithAmount': 'Gastaste {{amount}} menos que en {{month}} (-{{pct}}%).',
+  insightLessWithAmount: 'Gastaste {{amount}} menos que en {{month}} (-{{pct}}%).',
+  runRateFallbackMoreAmount: 'Gastaste {{amount}} más que tu promedio (+{{pct}}%).',
+  runRateFallbackLessAmount: 'Gastaste {{amount}} menos que tu promedio (-{{pct}}%).',
+  runRateFallbackSameAmount: 'Gastaste lo mismo que tu promedio.',
+  // analytics — RunRateCard. Unprefixed because the component calls
+  // `useTranslation(['analytics', 'a11y'])` then `t('runRateA11y' | ...)`.
+  // Byte-identical to the es-419 base catalog so the render pin can compare
+  // the mounted label against the copy read from disk.
+  runRateKicker: 'RITMO DEL MES',
+  runRateProjection: 'Al ritmo actual cerrarás en ~{{projection}}',
+  runRateSourceMom: 'mes anterior',
+  runRateSourceFallback: 'tu promedio',
+  runRateA11y:
+    'Ritmo de gasto de {{monthLabel}}: {{mtd}} este mes, {{deltaPrefix}}{{deltaPct}}% ({{deltaAmount}}) vs {{source}}; al ritmo actual cerrarás en ~{{projection}}',
+  runRateA11yNoDelta:
+    'Ritmo de gasto de {{monthLabel}}: {{mtd}} este mes vs {{source}}; al ritmo actual cerrarás en ~{{projection}}',
+  // a11y — parents pass the prefixed key; keep the canonical es-419 value.
+  'a11y:openAnalytics': 'Abrir Analytics',
   // analytics — price-alert receipt-detail reference section. Unprefixed
   // because the section/card call `useTranslation('analytics')` then `t(...)`
   // with the bare leaf name (same pattern as the insight copy above).

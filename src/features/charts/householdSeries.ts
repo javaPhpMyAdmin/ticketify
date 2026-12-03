@@ -10,6 +10,7 @@
  */
 import type { ReceiptSpendRecord } from '@/features/home/hooks/useHomeFeed';
 import { bindViewerRows } from '@/lib/money';
+import { buildSpendDelta, type SpendDelta } from '@/lib/spend-delta';
 import type {
   HouseholdChartSeriesRow,
   MonthlyTotalsCacheRow,
@@ -118,6 +119,36 @@ export function computeHouseholdChangePct(
   const value = ((currentTotal - previousTotal) / previousTotal) * 100;
   if (!Number.isFinite(value)) return null;
   return Math.round(value * 10) / 10;
+}
+
+/** Pure inputs for the household hero spend delta (pct + absolute amount). */
+export type HouseholdSpendDeltaInput = HouseholdChangeInput;
+
+/**
+ * Viewer-unit month-over-month `SpendDelta` for the household hero/banner.
+ *
+ * Same series and normalisation as `computeHouseholdChangePct`: a resolved
+ * month with no viewer-unit row is a real zero-spend month, not an unknown, so
+ * the current total is normalized to 0. This keeps the absolute amount aligned
+ * with the percentage the analytics overview card already shows (it reads
+ * `householdTotal ?? 0`): current missing + previous present → `-100%` with the
+ * previous amount, instead of hiding the chip while the pct stays visible.
+ *
+ * Returns null while the RPC is unresolved/failed, or when there is no valid
+ * previous baseline (missing/non-finite/non-positive) — `buildSpendDelta`
+ * owns that contract. Foreign-currency rows never substitute for a missing
+ * viewer row.
+ */
+export function computeHouseholdSpendDelta(
+  input: HouseholdSpendDeltaInput,
+): SpendDelta | null {
+  const { rows, monthKey, previousMonthKey, currency, hasData, failed } = input;
+  if (!hasData || failed) return null;
+
+  const current = chartCacheRowForMonth(rows, monthKey, currency);
+  const previous = chartCacheRowForMonth(rows, previousMonthKey, currency);
+  const currentTotal = current?.total ?? 0;
+  return buildSpendDelta(currentTotal, previous?.total, currency);
 }
 
 /**

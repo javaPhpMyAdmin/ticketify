@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useSessionUser } from '@/features/auth';
@@ -103,6 +103,15 @@ export function useMonthlyCache(
   // cross-unit sum (R1) and never re-denominated (decision 9 / pass-3 §3).
   const currency = useSettingsStore((s) => s.currency);
 
+  // An empty personal read is a CACHE MISS, not resolved data: `monthTotal`
+  // reads 0 while it is pending, so a comparison badge would fabricate -100%
+  // against a resolved previous month. A month becomes a verified empty month
+  // only after its own recalc succeeded AND the follow-up refetch settled
+  // empty. State (not a ref) so the clearing re-renders every consumer.
+  const [resolvedEmptyMonths, setResolvedEmptyMonths] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+
   const isHousehold = !!householdId;
 
   // Shared budget read (AD-6): called unconditionally so hooks order stays
@@ -163,10 +172,33 @@ export function useMonthlyCache(
   // not fire duplicate heavy RPCs on a cold cache.
   const triggerMutation = useMutation({
     mutationKey: ['recalc-monthly-totals'],
-    mutationFn: () =>
-      triggerMonthlyRecalc(userId!, yearMonth).then(toQueryData),
-    onSuccess: () => {
-      cacheQuery.refetch();
+    // Carry the month as a mutation variable: the observer can outlive the
+    // render that fired it, so a closure over `yearMonth` could settle the
+    // wrong month's empty read after navigation.
+    mutationFn: (month: string) =>
+      triggerMonthlyRecalc(userId!, month).then(toQueryData),
+    onSuccess: async (_data, month) => {
+      // The month becomes a verified empty month only after the follow-up
+      // refetch settles empty. Await that refetch HERE instead of relying on
+      // a render-driven settle effect: a refetch that returns the same empty
+      // array produces no observable state change, so React Query may not
+      // notify a re-render and the effect would never run. Awaiting the
+      // returned result guarantees the resolution is recorded.
+      try {
+        const result = await cacheQuery.refetch();
+        if (result.status !== 'success') return;
+        const settledRows = result.data ?? [];
+        if (settledRows.length > 0) return;
+        setResolvedEmptyMonths((prev) => {
+          if (prev.has(month)) return prev;
+          const next = new Set(prev);
+          next.add(month);
+          return next;
+        });
+      } catch {
+        // Refetch failures surface through `cacheQuery.error`; the month stays
+        // unresolved so consumers never read it as a verified zero.
+      }
     },
   });
 
@@ -176,7 +208,9 @@ export function useMonthlyCache(
   // a failed read also yields `[]`, but firing a recalc then would mask the
   // read failure and could write a row for a month whose data we could not
   // even load. The `isMutating` guard is what prevents the duplicate RPC
-  // storm the shared `mutationKey` alone cannot.
+  // storm the shared `mutationKey` alone cannot. A month already verified
+  // empty is skipped: re-triggering it would delete the resolution and loop
+  // forever (settle → empty → recalc → settle).
   const rows = cacheQuery.data ?? [];
   // Tracks which month the last recalc attempt was FOR, so a failed recalc in
   // month A can never surface as an error while viewing an empty month B that
@@ -190,13 +224,24 @@ export function useMonthlyCache(
       !cacheQuery.isError &&
       rows.length === 0 &&
       !cacheQuery.isLoading &&
+      !resolvedEmptyMonths.has(yearMonth) &&
       !triggerMutation.isPending &&
       queryClient.isMutating({ mutationKey: ['recalc-monthly-totals'] }) === 0
     ) {
       lastRecalcAttemptFor.current = yearMonth;
-      triggerMutation.mutate();
+      triggerMutation.mutate(yearMonth);
     }
-  }, [rows.length, cacheQuery.isLoading, cacheQuery.isError, enabled, isHousehold, userId, yearMonth, queryClient]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [
+    rows.length,
+    cacheQuery.isLoading,
+    cacheQuery.isError,
+    enabled,
+    isHousehold,
+    userId,
+    yearMonth,
+    resolvedEmptyMonths,
+    queryClient,
+  ]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // AD-5: personal mode merges the month's budgets into the cache-backed
   // totals (post-step — the transform keeps its `budget_limit: null`
@@ -226,6 +271,16 @@ export function useMonthlyCache(
     rows.length === 0 &&
     triggerMutation.isError &&
     lastRecalcAttemptFor.current === yearMonth;
+  // An empty personal read is unresolved from its FIRST render through both
+  // the recalc and its follow-up refetch — including the frame before
+  // `mutate()` flips `isPending`. The verified-empty flag is the only thing
+  // that turns it into a real zero month.
+  const personalEmptyUnresolved =
+    !isHousehold &&
+    rows.length === 0 &&
+    !resolvedEmptyMonths.has(yearMonth) &&
+    !recalcFailedOverEmptyRead &&
+    !cacheQuery.isError;
 
   if (isHousehold) {
     const hTotals = householdQuery.data ?? [];
@@ -260,7 +315,10 @@ export function useMonthlyCache(
     totals,
     monthTotal,
     householdTotals: [],
-    isLoading: cacheQuery.isLoading || triggerMutation.isPending,
+    isLoading:
+      cacheQuery.isLoading ||
+      triggerMutation.isPending ||
+      personalEmptyUnresolved,
     // Surface a failed recalc: the cache read succeeded (empty) but the
     // recompute that was meant to fill it failed, so consumers must see the
     // error instead of a false "no spend this month". Scoped to the current
@@ -271,8 +329,13 @@ export function useMonthlyCache(
         ? toQueryErrorMessage(triggerMutation.error)
         : null,
     // A failed recalc over an empty read is NOT resolved data — otherwise the
-    // empty-array read would render as a verified zero month.
-    hasData: cacheQuery.data !== undefined && !recalcFailedOverEmptyRead,
+    // empty-array read would render as a verified zero month. Nor is an empty
+    // read still awaiting its recalc+settle: `personalEmptyUnresolved` keeps
+    // `hasData` false through that window so consumers never treat `0` as real.
+    hasData:
+      cacheQuery.data !== undefined &&
+      !recalcFailedOverEmptyRead &&
+      !personalEmptyUnresolved,
     refetch: cacheQuery.refetch,
   };
 }

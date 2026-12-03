@@ -261,6 +261,22 @@ export const THREE_DECIMAL_CURRENCIES: ReadonlySet<string> = new Set([
 // @generated currency-catalog:end THREE_DECIMAL_CURRENCIES
 
 /**
+ * ISO 4217 minor-unit precision for a currency code: `0` for the
+ * zero-decimal set (CLP, JPY, …), `3` for the three-decimal set (KWD, OMR, …),
+ * and `2` for everything else (including unknown codes, which fall back to the
+ * INTL default). The code is upper-cased so a lowercase `uyu` resolves the
+ * same as `UYU`. This is the SINGLE source of the precision model that
+ * `formatCurrency` and the shared spend-delta presenter both read — a caller
+ * that rounds money must use it rather than hard-coding 2 decimals.
+ */
+export function currencyMinorUnit(currencyCode: string): 0 | 2 | 3 {
+  const upperCode = currencyCode.toUpperCase();
+  if (ZERO_DECIMAL_CURRENCIES.has(upperCode)) return 0;
+  if (THREE_DECIMAL_CURRENCIES.has(upperCode)) return 3;
+  return 2;
+}
+
+/**
  * LATAM codes that render with INTL grouping (`1,234.56`, not `1.234,56`) —
  * six codes whose recorded national convention follows the INTL style
  * despite belonging to the LATAM group.
@@ -1160,13 +1176,7 @@ function formatAmountParts(
   // Precision model: 0 (zero-decimal), 3 (three-decimal), else 2. While the
   // gate is shut the code is an unconfirmed seed, so the unit convention is
   // suspended and the default is 2 (REQ-007).
-  const minorUnit: 0 | 2 | 3 = gateShut
-    ? 2
-    : ZERO_DECIMAL_CURRENCIES.has(upperCode)
-      ? 0
-      : THREE_DECIMAL_CURRENCIES.has(upperCode)
-        ? 3
-        : 2;
+  const minorUnit: 0 | 2 | 3 = gateShut ? 2 : currencyMinorUnit(upperCode);
   const fixed = Math.abs(value).toFixed(minorUnit);
   const [intPart, decPart = ''] = fixed.split('.');
   // Hand-rolled grouping: thousands separator every 3 digits from the

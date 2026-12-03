@@ -169,8 +169,18 @@ function installRequireHook() {
       // Real victory-native imports RN Skia; the hero guard keeps the chart
       // subtree inert and only mounts its header.
       request = join(outDir, 'scripts', 'test-stubs', 'charts-victory-native.js');
+    } else if (request === 'expo-router') {
+      // RunRateCard navigates to the Analytics tab on press; the real router
+      // needs the native navigation container.
+      request = join(outDir, 'scripts', 'test-stubs', 'expo-router.js');
     } else if (request === '@/i18n/stores/useLocaleStore') {
       request = join(outDir, 'scripts', 'test-stubs', 'charts-locale-store.js');
+    } else if (request === '@/features/auth') {
+      request = join(outDir, 'scripts', 'test-stubs', 'auth.js');
+    } else if (request === '@/stores/use-household-store') {
+      request = join(outDir, 'scripts', 'test-stubs', 'household-store.js');
+    } else if (request === '@/stores/use-settings-store') {
+      request = join(outDir, 'scripts', 'test-stubs', 'settings-store.js');
     } else if (request === '@/components') {
       // The render pins load CapsuleBarChart and InsightHeroCard, whose
       // `Text`/`Icon` come from the same compiled stub used for host trees.
@@ -262,6 +272,7 @@ async function run() {
   const {
     chartCacheRowForMonth,
     computeHouseholdChangePct,
+    computeHouseholdSpendDelta,
     householdRowsToReceipts,
     toChartCacheRows,
   } = householdSeriesMod;
@@ -281,7 +292,18 @@ async function run() {
   const formatMod = await import(
     pathToFileURL(join(outDir, 'src/lib/format.js')).href
   );
-  const { formatCurrency } = formatMod;
+  const { currencyMinorUnit, formatCurrency } = formatMod;
+  const spendDeltaMod = await import(
+    pathToFileURL(join(outDir, 'src/lib/spend-delta.js')).href
+  );
+  const {
+    buildSpendDelta,
+    buildResolvedSpendDelta,
+    deriveSpendDeltaDirection,
+    formatDeltaMagnitude,
+    formatSpendDeltaSentence,
+    hasCompleteSpendComparison,
+  } = spendDeltaMod;
   const catsMod = await import(
     pathToFileURL(join(outDir, 'src/features/home/categories.js')).href
   );
@@ -297,6 +319,12 @@ async function run() {
     ).href
   );
   const { InsightHeroCard } = heroMod;
+  const runRateMod = await import(
+    pathToFileURL(
+      join(outDir, 'src/features/home/components/RunRateCard.js'),
+    ).href
+  );
+  const { RunRateCard } = runRateMod;
   const storeBarsMod = await import(
     pathToFileURL(
       join(outDir, 'src/features/charts/components/StoreBars.js'),
@@ -310,6 +338,18 @@ async function run() {
     ).href
   );
   const { InsightBanner } = insightBannerMod;
+  const overviewCardMod = await import(
+    pathToFileURL(
+      join(outDir, 'src/features/analytics/components/MonthlyOverviewCard.js'),
+    ).href
+  );
+  const { MonthlyOverviewCard } = overviewCardMod;
+  const householdCardMod = await import(
+    pathToFileURL(
+      join(outDir, 'src/features/household/components/HouseholdCard.js'),
+    ).href
+  );
+  const { HouseholdCard } = householdCardMod;
   const themeMod = await import(
     pathToFileURL(join(outDir, 'src/theme/index.js')).href
   );
@@ -510,7 +550,7 @@ async function run() {
       { storeId: 'carrefour', storeName: 'Carrefour', total: 50 },
     ];
     const previous = { Coto: { total: 100, count: 2 } };
-    const out = withStoreDeltas(bars, previous);
+    const out = withStoreDeltas(bars, previous, 'UYU');
     assert.equal(out.length, 2);
     assert.equal(out[0].deltaPct, 20);
     assert.equal(out[0].storeName, 'Coto', 'the display name is preserved');
@@ -521,6 +561,7 @@ async function run() {
     const out = withStoreDeltas(
       [{ storeId: 'coto', storeName: 'Coto', total: 80 }],
       { Coto: { total: 100, count: 1 } },
+      'UYU',
     );
     assert.equal(out[0].deltaPct, -20);
   });
@@ -529,9 +570,26 @@ async function run() {
     const out = withStoreDeltas(
       [{ storeId: 'coto', storeName: 'Coto', total: 100 }],
       { Coto: { total: 100, count: 1 } },
+      'UYU',
     );
     assert.equal(out[0].deltaPct, 0);
     assert.ok(!Object.is(out[0].deltaPct, -0));
+  });
+
+  await test('withStoreDeltas emits the absolute amount alongside the percentage', () => {
+    const out = withStoreDeltas(
+      [
+        { storeId: 'up', storeName: 'Coto', total: 120 },
+        { storeId: 'down', storeName: 'Carrefour', total: 80 },
+        { storeId: 'absent', storeName: 'Nuevo', total: 50 },
+      ],
+      { Coto: { total: 100, count: 1 }, Carrefour: { total: 100, count: 1 } },
+      'UYU',
+    );
+    assert.equal(out[0].deltaAmount, 20, 'the up amount is a non-negative magnitude');
+    assert.equal(out[1].deltaAmount, 20, 'the down amount is also non-negative');
+    assert.equal(out[2].deltaAmount, null, 'absent stores carry no amount');
+    assert.equal(out[2].deltaPct, null, 'pct and amount are null together');
   });
 
   await test('zero, non-finite and missing previous totals hide the delta', () => {
@@ -546,11 +604,16 @@ async function run() {
       NaN: { total: Number.NaN, count: 1 },
       Inf: { total: Number.POSITIVE_INFINITY, count: 1 },
       BadCurrent: { total: 100, count: 1 },
-    });
+    }, 'UYU');
     assert.deepEqual(
       out.map((bar) => bar.deltaPct),
       [null, null, null, null],
       'no +∞%, NaN% or fabricated 0% (current is NaN on the fourth bar)',
+    );
+    assert.deepEqual(
+      out.map((bar) => bar.deltaAmount),
+      [null, null, null, null],
+      'a hidden percentage never leaves an amount behind',
     );
   });
 
@@ -562,7 +625,7 @@ async function run() {
     const out = withStoreDeltas(bars, {
       'mercado x': { total: 100, count: 1 },
       ' otra tienda ': { total: 20, count: 1 },
-    });
+    }, 'UYU');
     assert.equal(out[0].deltaPct, -10);
     assert.equal(out[1].deltaPct, 100);
     assert.equal(out[0].storeName, '  Mercado X  ', 'display name is untouched');
@@ -576,6 +639,7 @@ async function run() {
         { storeId: 'spaces', storeName: '   ', total: 60 },
       ],
       { '   ': { total: 50, count: 1 } },
+      'UYU',
     );
     assert.deepEqual(
       out.map((bar) => bar.deltaPct),
@@ -590,7 +654,7 @@ async function run() {
       { storeId: 'a', storeName: 'Coto', total: 60 },
       { storeId: 'b', storeName: 'coto', total: 40 },
     ];
-    const out = withStoreDeltas(bars, { Coto: { total: 200, count: 4 } });
+    const out = withStoreDeltas(bars, { Coto: { total: 200, count: 4 } }, 'UYU');
     assert.equal(out.length, 2, 'both bars stay in the ranking');
     assert.deepEqual(out.map((bar) => bar.storeName), ['Coto', 'coto']);
     assert.deepEqual(out.map((bar) => bar.storeId), ['a', 'b']);
@@ -605,6 +669,7 @@ async function run() {
     const out = withStoreDeltas(
       [{ storeId: 'a', storeName: 'Coto', total: 80 }],
       { Coto: { total: 100, count: 2 }, coto: { total: 100, count: 2 } },
+      'UYU',
     );
     assert.equal(out.length, 1);
     assert.equal(out[0].deltaPct, -60, '(80 - 200) / 200 = -60%');
@@ -619,7 +684,7 @@ async function run() {
       Coto: { total: 100, count: 2 },
       coto: { total: 100, count: 2 },
     };
-    const out = withStoreDeltas(bars, previous);
+    const out = withStoreDeltas(bars, previous, 'UYU');
     assert.equal(out.length, 2);
     assert.deepEqual(out.map((bar) => bar.deltaPct), [-50, -50]);
     assert.equal(out[1].storeName, ' coto ', 'display name is untouched');
@@ -628,7 +693,7 @@ async function run() {
   await test('rounds to 1 decimal and does not mutate the input bars', () => {
     const bars = [{ storeId: 'a', storeName: 'A', total: 101 }];
     const previous = { A: { total: 300, count: 1 } };
-    const out = withStoreDeltas(bars, previous);
+    const out = withStoreDeltas(bars, previous, 'UYU');
     assert.equal(out[0].deltaPct, -66.3);
     assert.deepEqual(bars, [{ storeId: 'a', storeName: 'A', total: 101 }]);
     assert.notEqual(out[0], bars[0], 'a fresh bar object is returned');
@@ -641,6 +706,7 @@ async function run() {
     const out = withStoreDeltas(
       [{ storeId: 'huge', storeName: 'Huge', total: 100 }],
       { Huge: { total: 1e-304, count: 1 } },
+      'UYU',
     );
     assert.equal(out[0].deltaPct, null, 'non-finite after rounding hides the chip');
   });
@@ -651,9 +717,357 @@ async function run() {
     const out = withStoreDeltas(
       [{ storeId: 'big', storeName: 'Big', total: 100 }],
       { Big: { total: 1e-303, count: 1 } },
+      'UYU',
     );
     assert.equal(out[0].deltaPct, 1e307);
     assert.ok(Number.isFinite(out[0].deltaPct), 'finite rounding survives');
+  });
+
+  await test('withStoreDeltas rounds deltaAmount to the CURRENCY minor unit (CLP sub-unit → 0)', () => {
+    // A 0.4 CLP move is invisible to formatCurrency (CLP has no minor unit),
+    // so the chip must not claim an amount it cannot render. The former
+    // hard-coded *100/100 rounding produced 0.4 here.
+    const out = withStoreDeltas(
+      [{ storeId: 'clp', storeName: 'Coto', total: 1000.4 }],
+      { Coto: { total: 1000, count: 1 } },
+      'CLP',
+    );
+    assert.equal(out[0].deltaPct, 0, 'the displayed percentage rounds to zero');
+    assert.equal(out[0].deltaAmount, 0, 'CLP keeps no sub-unit amount');
+  });
+
+  await test('withStoreDeltas keeps three decimals for KWD (0.004 and 0.055 fils)', () => {
+    const tiny = withStoreDeltas(
+      [{ storeId: 'kwd-tiny', storeName: 'Coto', total: 100.004 }],
+      { Coto: { total: 100, count: 1 } },
+      'KWD',
+    );
+    assert.equal(tiny[0].deltaAmount, 0.004, 'the 4-fils move is preserved, not 0.00');
+    const larger = withStoreDeltas(
+      [{ storeId: 'kwd', storeName: 'Coto', total: 100.055 }],
+      { Coto: { total: 100, count: 1 } },
+      'KWD',
+    );
+    assert.equal(larger[0].deltaAmount, 0.055, 'the 55-fils move is preserved');
+  });
+
+  console.log('\n[tests] spend-delta (absolute amount + percentage sentence)\n');
+
+  await test('buildSpendDelta returns a non-negative magnitude for up and down', () => {
+    const up = buildSpendDelta(120, 100, 'UYU');
+    const down = buildSpendDelta(80, 100, 'UYU');
+    assert.deepEqual(up, {
+      deltaPct: 20,
+      deltaAmount: 20,
+      direction: 'up',
+      currency: 'UYU',
+    });
+    assert.deepEqual(down, {
+      deltaPct: -20,
+      deltaAmount: 20,
+      direction: 'down',
+      currency: 'UYU',
+    });
+  });
+
+  await test('buildSpendDelta neutralizes equal spend (-0 becomes 0)', () => {
+    const same = buildSpendDelta(100, 100, 'UYU');
+    assert.deepEqual(same, {
+      deltaPct: 0,
+      deltaAmount: 0,
+      direction: 'same',
+      currency: 'UYU',
+    });
+    assert.ok(!Object.is(same.deltaAmount, -0), 'no -0 amount');
+    assert.ok(!Object.is(same.deltaPct, -0), 'no -0 percentage');
+  });
+
+  await test('buildSpendDelta returns null when the comparison amount is unusable', () => {
+    assert.equal(buildSpendDelta(50, 0, 'UYU'), null, 'zero previous');
+    assert.equal(buildSpendDelta(50, Number.NaN, 'UYU'), null, 'NaN previous');
+    assert.equal(buildSpendDelta(Number.NaN, 100, 'UYU'), null, 'NaN current');
+    assert.equal(buildSpendDelta(50, null, 'UYU'), null, 'missing previous');
+  });
+
+  await test('buildResolvedSpendDelta hides the personal delta while the current month is pending', () => {
+    // Regression: the current month cache defaults `monthTotal` to 0 before
+    // resolution, so a cached previous month would otherwise fabricate a
+    // false -100% + previous amount.
+    const pending = buildResolvedSpendDelta(0, 100, false, true, 'UYU');
+    assert.equal(pending, null, 'current unresolved → no delta, even with a cached previous month');
+  });
+
+  await test('buildResolvedSpendDelta emits the normal delta once both months resolve', () => {
+    const resolved = buildResolvedSpendDelta(120, 100, true, true, 'UYU');
+    assert.deepEqual(resolved, {
+      deltaPct: 20,
+      deltaAmount: 20,
+      direction: 'up',
+      currency: 'UYU',
+    });
+    assert.equal(
+      buildResolvedSpendDelta(0, 100, false, true, 'UYU'),
+      null,
+      'the pending case never leaks a normal delta',
+    );
+  });
+
+  await test('buildSpendDelta rounds the magnitude to 2 decimals', () => {
+    const delta = buildSpendDelta(101.339, 100, 'UYU');
+    assert.equal(delta.deltaAmount, 1.34);
+  });
+
+  await test('buildSpendDelta derives direction from the DISPLAYED values, not the raw difference', () => {
+    // current=100.04 vs previous=100: the raw move is +0.04, but the percentage
+    // rounds to 0,0 %. The shared contract must report "same", and the helper
+    // every consumer calls must agree — never "up" on one surface and "same"
+    // on another.
+    const delta = buildSpendDelta(100.04, 100, 'UYU');
+    assert.equal(delta.deltaPct, 0, 'the displayed percentage rounds to zero');
+    assert.equal(delta.deltaAmount, 0.04, 'the smallest 2-decimal unit is kept');
+    assert.equal(
+      delta.direction,
+      'same',
+      'a zero displayed percentage is "same", never "up"',
+    );
+    assert.equal(
+      deriveSpendDeltaDirection(delta.deltaPct, delta.deltaAmount),
+      delta.direction,
+      'buildSpendDelta and the consumer helper share ONE direction',
+    );
+  });
+
+  await test('buildSpendDelta keeps the smallest unit for 0-decimal currencies (CLP, JPY)', () => {
+    // A sub-unit move on a zero-decimal currency rounds to 0 → no "0 more".
+    const clpSubUnit = buildSpendDelta(1000.4, 1000, 'CLP');
+    assert.equal(clpSubUnit.deltaAmount, 0, 'CLP has no minor unit to show');
+    assert.equal(clpSubUnit.direction, 'same', 'a zero amount is never "up"');
+    const jpyUnit = buildSpendDelta(1001, 1000, 'JPY');
+    assert.equal(jpyUnit.deltaAmount, 1, 'a whole yen is preserved');
+    assert.equal(jpyUnit.direction, 'up');
+  });
+
+  await test('0-decimal currency: a non-zero percentage with a rounded-away amount is "same" everywhere', () => {
+    // previous=400 CLP, current=400.4 CLP: the DISPLAYED percentage rounds to
+    // +0,1 % (non-zero) while the money move rounds to 0 because CLP has no
+    // minor unit. The displayed pair is contradictory — the raw subtraction
+    // says "up", the amount says "nothing" — so the shared contract MUST
+    // report "same". Every consumer calls this ONE helper, so no card can
+    // render "0 more"/"+0,1 %" while another hides it.
+    const delta = buildSpendDelta(400.4, 400, 'CLP');
+    assert.equal(delta.deltaPct, 0.1, 'the displayed percentage is non-zero');
+    assert.equal(
+      delta.deltaAmount,
+      0,
+      'the amount rounds away for a 0-decimal currency',
+    );
+    assert.equal(delta.direction, 'same', 'buildSpendDelta reports same');
+    assert.equal(
+      deriveSpendDeltaDirection(0.1, 0),
+      'same',
+      'the pure direction contract every consumer calls agrees',
+    );
+    assert.equal(
+      deriveSpendDeltaDirection(delta.deltaPct, delta.deltaAmount),
+      delta.direction,
+      'buildSpendDelta and the consumer helper share ONE direction',
+    );
+  });
+
+  await test('buildSpendDelta keeps two decimals for 2-decimal currencies (UYU, USD)', () => {
+    const uyu = buildSpendDelta(100.01, 100, 'UYU');
+    assert.equal(uyu.deltaAmount, 0.01, 'the cent is preserved');
+    assert.equal(
+      uyu.direction,
+      'same',
+      'a displayed 0,0 % move is same even when the cent is preserved',
+    );
+    const usd = buildSpendDelta(100.01, 100, 'USD');
+    assert.equal(usd.deltaAmount, 0.01, 'the cent is preserved');
+    assert.equal(usd.direction, 'same');
+  });
+
+  await test('buildSpendDelta keeps three decimals for 3-decimal currencies (KWD, OMR)', () => {
+    const kwd = buildSpendDelta(100.005, 100, 'KWD');
+    assert.equal(
+      kwd.deltaAmount,
+      0.005,
+      'the fils is preserved (not rounded to 0.01)',
+    );
+    assert.equal(
+      kwd.direction,
+      'same',
+      'a displayed 0,0 % move is same even when the fils is preserved',
+    );
+    const omr = buildSpendDelta(100.005, 100, 'OMR');
+    assert.equal(omr.deltaAmount, 0.005, 'the baisa is preserved');
+    const kwdSubMill = buildSpendDelta(100.0004, 100, 'KWD');
+    assert.equal(kwdSubMill.deltaAmount, 0, 'a sub-fils move rounds to zero');
+    assert.equal(kwdSubMill.direction, 'same');
+  });
+
+  await test('currencyMinorUnit exposes the shared 0/2/3 decimal contract', () => {
+    assert.equal(currencyMinorUnit('CLP'), 0);
+    assert.equal(currencyMinorUnit('JPY'), 0);
+    assert.equal(currencyMinorUnit('UYU'), 2);
+    assert.equal(currencyMinorUnit('USD'), 2);
+    assert.equal(currencyMinorUnit('KWD'), 3);
+    assert.equal(currencyMinorUnit('OMR'), 3);
+    assert.equal(currencyMinorUnit('clp'), 0, 'lowercase codes resolve too');
+  });
+
+  await test('formatDeltaMagnitude uses the active language decimal mark', () => {
+    assert.equal(formatDeltaMagnitude('es', 88.2), '88,2');
+    assert.equal(formatDeltaMagnitude('pt', 88.2), '88,2');
+    assert.equal(formatDeltaMagnitude('en', 88.2), '88.2');
+    assert.equal(formatDeltaMagnitude('es-419', 88.2), '88,2', 'region tag resolves by language');
+  });
+
+  await test('hasCompleteSpendComparison requires percentage + amount + a non-blank period label', () => {
+    assert.equal(
+      hasCompleteSpendComparison(12.5, 40, 'Julio'),
+      true,
+      'a full percentage/amount/month triple is a complete comparison',
+    );
+    assert.equal(
+      hasCompleteSpendComparison(0, 0, 'Julio'),
+      true,
+      'a real zero/zero comparison is complete (not hidden)',
+    );
+    assert.equal(
+      hasCompleteSpendComparison(12.5, null, 'Julio'),
+      false,
+      'a percentage without its amount is half a comparison',
+    );
+    assert.equal(
+      hasCompleteSpendComparison(null, 40, 'Julio'),
+      false,
+      'an amount without its percentage is half a comparison',
+    );
+    assert.equal(
+      hasCompleteSpendComparison(12.5, Number.NaN, 'Julio'),
+      false,
+      'a non-finite amount must hide the comparison',
+    );
+    assert.equal(
+      hasCompleteSpendComparison(Number.POSITIVE_INFINITY, 40, 'Julio'),
+      false,
+      'a non-finite percentage must hide the comparison',
+    );
+    assert.equal(
+      hasCompleteSpendComparison(12.5, 40, ''),
+      false,
+      'a blank period label must hide the comparison',
+    );
+    assert.equal(
+      hasCompleteSpendComparison(12.5, 40, '   '),
+      false,
+      'a whitespace-only period label must hide the comparison',
+    );
+    assert.equal(
+      hasCompleteSpendComparison(12.5, 40, undefined),
+      false,
+      'a missing period label must hide the comparison',
+    );
+  });
+
+  const sentenceTemplates = {
+    insightMoreWithAmount: 'Gastaste {{amount}} más que en {{month}} (+{{pct}}%).',
+    insightLessWithAmount: 'Gastaste {{amount}} menos que en {{month}} (-{{pct}}%).',
+    insightSame: 'Gastaste lo mismo que en {{month}}.',
+  };
+  const sentenceT = (key, options) =>
+    Object.entries(options).reduce(
+      (copy, [token, value]) => copy.split(`{{${token}}}`).join(value),
+      sentenceTemplates[key],
+    );
+
+  await test('formatSpendDeltaSentence names the month when it is known', () => {
+    assert.equal(
+      formatSpendDeltaSentence(
+        { direction: 'up', deltaPct: 20, deltaAmount: 20, currency: 'UYU' },
+        { kind: 'month', monthName: 'Julio' },
+        sentenceT,
+        'es-419',
+      ),
+      `Gastaste ${formatCurrency(20, 'UYU')} más que en Julio (+20,0%).`,
+    );
+    assert.equal(
+      formatSpendDeltaSentence(
+        { direction: 'down', deltaPct: -20, deltaAmount: 20, currency: 'UYU' },
+        { kind: 'month', monthName: 'Julio' },
+        sentenceT,
+        'es-419',
+      ),
+      `Gastaste ${formatCurrency(20, 'UYU')} menos que en Julio (-20,0%).`,
+    );
+    assert.equal(
+      formatSpendDeltaSentence(
+        { direction: 'same', deltaPct: 0, deltaAmount: 0, currency: 'UYU' },
+        { kind: 'month', monthName: 'Julio' },
+        sentenceT,
+        'es-419',
+      ),
+      'Gastaste lo mismo que en Julio.',
+    );
+  });
+
+  await test('formatSpendDeltaSentence "your average" fallback uses the shipped copy in all three locales', () => {
+    // The RunRateCard fallback branch must say "your average", never a real
+    // month name. Assert the EXACT shipped sentence per locale (the amount
+    // rendered by the shared currency formatter) so a stray "October" can
+    // never hide behind a passing render.
+    const catalogTFor = (catalog) => (key, options) =>
+      Object.entries(options).reduce(
+        (copy, [token, value]) => copy.split(`{{${token}}}`).join(value),
+        catalog[key],
+      );
+    const amount = formatCurrency(40, 'UYU');
+    const fallbackCases = [
+      {
+        locale: 'en',
+        pct: '12.0',
+        more: `You spent ${amount} more than your average (+12.0%).`,
+        less: `You spent ${amount} less than your average (-12.0%).`,
+        same: 'You spent the same as your average.',
+      },
+      {
+        locale: 'es-419',
+        pct: '12,0',
+        more: `Gastaste ${amount} más que tu promedio (+12,0%).`,
+        less: `Gastaste ${amount} menos que tu promedio (-12,0%).`,
+        same: 'Gastaste lo mismo que tu promedio.',
+      },
+      {
+        locale: 'pt-BR',
+        pct: '12,0',
+        more: `Você gastou ${amount} a mais do que sua média (+12,0%).`,
+        less: `Você gastou ${amount} a menos do que sua média (-12,0%).`,
+        same: `Você gastou o mesmo que sua média.`,
+      },
+    ];
+    for (const scenario of fallbackCases) {
+      const t = catalogTFor(resolveAnalyticsThroughChain(scenario.locale));
+      const run = (direction, deltaPct, deltaAmount) =>
+        formatSpendDeltaSentence(
+          { direction, deltaPct, deltaAmount, currency: 'UYU' },
+          { kind: 'average' },
+          t,
+          scenario.locale,
+        );
+      assert.equal(run('up', 12, 40), scenario.more, `${scenario.locale} more`);
+      assert.equal(run('down', -12, 40), scenario.less, `${scenario.locale} less`);
+      assert.equal(run('same', 0, 0), scenario.same, `${scenario.locale} same`);
+      for (const copy of [scenario.more, scenario.less, scenario.same]) {
+        assert.ok(
+          !copy.includes('October') &&
+            !copy.includes('Octubre') &&
+            !copy.includes('outubro') &&
+            !copy.includes('Julio'),
+          `${scenario.locale} fallback copy must not name a real month: ${copy}`,
+        );
+      }
+    }
   });
 
   console.log('\n[tests] aggregateMonthlyDelta\n');
@@ -2369,6 +2783,66 @@ async function run() {
     );
   });
 
+  console.log('\n[tests] computeHouseholdSpendDelta (pure household hero delta)\n');
+
+  const spendDelta = (rows, overrides = {}) =>
+    computeHouseholdSpendDelta({
+      rows,
+      monthKey: '2026-08',
+      previousMonthKey: '2026-07',
+      currency: 'UYU',
+      hasData: true,
+      failed: false,
+      ...overrides,
+    });
+
+  await test('current viewer row missing but previous exists → -100% down vs previous', () => {
+    // The current month has no viewer-unit row (e.g. no spend yet) while the
+    // previous month does. Analytics normalizes the missing current total to 0
+    // (`householdTotal ?? 0`) and shows "-100% / previous amount". Charts must
+    // produce the SAME SpendDelta instead of hiding the chip/banner.
+    const delta = spendDelta([changeRow('2026-07', 100)]);
+    assert.deepEqual(delta, {
+      deltaPct: -100,
+      deltaAmount: 100,
+      direction: 'down',
+      currency: 'UYU',
+    });
+  });
+
+  await test('missing previous row still yields null (no fabricated comparison)', () => {
+    assert.equal(spendDelta([changeRow('2026-08', 120)]), null);
+    assert.equal(spendDelta([]), null);
+  });
+
+  await test('both rows present mirrors buildSpendDelta (up)', () => {
+    const delta = spendDelta([
+      changeRow('2026-08', 120),
+      changeRow('2026-07', 100),
+    ]);
+    assert.equal(delta.deltaPct, 20);
+    assert.equal(delta.deltaAmount, 20);
+    assert.equal(delta.direction, 'up');
+  });
+
+  await test('unresolved (hasData false) and failed (true) → null', () => {
+    assert.equal(spendDelta([changeRow('2026-07', 100)], { hasData: false }), null);
+    assert.equal(spendDelta([changeRow('2026-07', 100)], { failed: true }), null);
+  });
+
+  await test('source pin: the screen delegates the household delta amount to the pure helper', () => {
+    const chartsSource = readFileSync(
+      join(root, 'src', 'app', 'pro', 'charts.tsx'),
+      'utf8',
+    );
+    assert.match(chartsSource, /computeHouseholdSpendDelta\(\{/);
+    assert.doesNotMatch(
+      chartsSource,
+      /chartCacheRowForMonth\(\s*householdTrend\.rows,\s*monthKey,\s*currency,\s*\)\?\.total/,
+      'the un-normalized inline household total must stay out of the screen',
+    );
+  });
+
   await test('householdRowsToReceipts allocates categories per day without summing units', () => {
     const receipts = householdRowsToReceipts(householdRpcRows, '2026-08', 'UYU');
     assert.equal(receipts.length, 2);
@@ -2717,6 +3191,7 @@ async function run() {
         monthKey: '2026-10',
         totals: [{ currency: 'UYU', total: 1234 }],
         deltaPct: -12,
+        deltaAmount: 120,
         previousMonthName: LONG_PREVIOUS_MONTH,
         dailyData: heroDailyData,
       }),
@@ -2757,6 +3232,11 @@ async function run() {
       hostText(chipText).includes(LONG_PREVIOUS_MONTH),
       'the long previous-month copy must render inside the chip row',
     );
+    assert.ok(
+      hostText(chipText).includes(formatCurrency(120, 'UYU')) &&
+        hostText(chipText).includes('12,0'),
+      'the chip states BOTH the absolute amount and the percentage',
+    );
     assert.ok(kicker && month && total, 'kicker, month and total must all render');
     assert.ok(
       hostIndex(chipRow) < hostIndex(kicker),
@@ -2766,14 +3246,194 @@ async function run() {
     assert.ok(hostIndex(month) < hostIndex(total), 'month before total');
   });
 
-  await test('hero chip constrains long locale copy (maxWidth 100%, flexShrink 1)', () => {
+  await test('hero chip constrains long locale copy (maxWidth 100%, flexShrink 1, minWidth 0)', () => {
     assert.ok(chip, 'expected the chip host View inside the flex-end row');
     assert.equal(styleOf(chip).maxWidth, '100%');
     assert.equal(styleOf(chip).flexShrink, 1);
+    assert.equal(styleOf(chip).minWidth, 0, 'the pill must be able to shrink below content width');
+  });
+
+  // A comparison needs BOTH figures AND a named period. A blank month name
+  // (e.g. unresolved previous-month data) must hide the chip entirely rather
+  // than render "...than in  (+12,0%)" with a dangling preposition.
+  //
+  // A second executed render of the hero exhausts the harness (React 19
+  // act + effect timers); the blank-period gate is pinned at source level,
+  // backed by the executable `hasCompleteSpendComparison` unit test above.
+  await test('source pin: hero gates the chip on percentage + amount + a non-blank month', () => {
+    const heroSource = readFileSync(
+      join(root, 'src', 'features', 'charts', 'components', 'InsightHeroCard.tsx'),
+      'utf8',
+    );
+    assert.match(
+      heroSource,
+      /hasCompleteSpendComparison\(\s*deltaPct,\s*deltaAmount,\s*previousMonthName,?\s*\)/,
+      'the hero must share the comparison gate, including the period label',
+    );
+    assert.doesNotMatch(
+      heroSource,
+      /previousMonthName \?\? ''/,
+      'the blank-name fallback must be gone: a nameless comparison hides',
+    );
   });
 
   await act(async () => {
     heroRenderer.unmount();
+  });
+
+  console.log('\n[tests] Comparison gating wiring (source pins)\n');
+
+  await test('source pin: run-rate gates the badge + amount on a complete comparison', () => {
+    const runRateSource = readFileSync(
+      join(root, 'src', 'features', 'home', 'components', 'RunRateCard.tsx'),
+      'utf8',
+    );
+    assert.match(
+      runRateSource,
+      /hasCompleteSpendComparison\(/,
+      'the card must share the comparison gate, never a pct-only fallback',
+    );
+    assert.doesNotMatch(
+      runRateSource,
+      /runRateBadge/,
+      'the percentage-only fallback badge must be gone',
+    );
+    assert.match(
+      runRateSource,
+      /runRateA11yNoDelta/,
+      'the accessible label must branch to the no-amount variant when incomplete',
+    );
+  });
+
+  await test('run-rate a11y for a JPY sub-unit move says "same" without a contradicting percentage', async () => {
+    // Regression: JPY 100 vs 99.6 rounds to a 0 JPY amount, so the visible
+    // chip reads "same". The accessible label used the RAW result.deltaPct
+    // and announced "0,4% (¥0)" — a figure the card never shows.
+    let renderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(RunRateCard, {
+          result: {
+            mtd: 100,
+            baseline: 99.6,
+            deltaPct: 0.4,
+            projection: 3000,
+            source: 'mom',
+          },
+          currency: 'JPY',
+          monthKey: '2026-08',
+        }),
+      );
+    });
+    const visibleTexts = renderer.root
+      .findAllByType('Text')
+      .map((node) => hostText(node));
+    assert.ok(
+      visibleTexts.some((copy) => copy.includes('lo mismo')),
+      'the visible badge must read "same"',
+    );
+    const label = renderer.root.findByType('Pressable').props.accessibilityLabel;
+    assert.ok(label.includes('mes anterior'), 'the label keeps the source clause');
+    assert.ok(
+      !label.includes('%'),
+      'a same move must not announce a percentage the visible chip does not show',
+    );
+    assert.ok(
+      !label.includes('0,4') && !label.includes('0.4'),
+      'the raw sub-unit percentage must never leak into the label',
+    );
+    await act(async () => renderer.unmount());
+  });
+
+  await test('run-rate a11y announces the localized signed magnitude for a real move', async () => {
+    let renderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(RunRateCard, {
+          result: {
+            mtd: 120,
+            baseline: 100,
+            deltaPct: 20,
+            projection: 3600,
+            source: 'mom',
+          },
+          currency: 'UYU',
+          monthKey: '2026-08',
+        }),
+      );
+    });
+    const label = renderer.root.findByType('Pressable').props.accessibilityLabel;
+    assert.ok(
+      label.includes('+20,0%'),
+      'the a11y percentage must use the active locale decimal mark, matching the chip',
+    );
+    await act(async () => renderer.unmount());
+  });
+
+  await test('source pin: household card gates the badge + a11y on a complete comparison', () => {
+    const householdSource = readFileSync(
+      join(root, 'src', 'features', 'household', 'components', 'HouseholdCard.tsx'),
+      'utf8',
+    );
+    assert.match(
+      householdSource,
+      /hasCompleteSpendComparison\(/,
+      'the household card must share the comparison gate',
+    );
+    assert.doesNotMatch(
+      householdSource,
+      /fallbackBadge/,
+      'the percentage-only fallback badge must be gone',
+    );
+    assert.doesNotMatch(
+      householdSource,
+      /changePct != null \?/,
+      'the badge and a11y must gate on the complete comparison, not the pct alone',
+    );
+  });
+
+  await test('source pin: overview, insight banner and household card share the ONE direction helper', () => {
+    // The three surfaces re-derived "up/down/same" from the percentage with a
+    // local ternary, so a move whose amount rounded to 0 could read "up" here
+    // and "same" on the hero/StoreBars. They must import and call the shared
+    // `deriveSpendDeltaDirection`, gated on `hasChange` (else 'same').
+    const consumers = [
+      {
+        name: 'MonthlyOverviewCard',
+        file: 'src/features/analytics/components/MonthlyOverviewCard.tsx',
+        pct: 'changePct',
+      },
+      {
+        name: 'InsightBanner',
+        file: 'src/features/analytics/components/InsightBanner.tsx',
+        pct: 'deltaPct',
+      },
+      {
+        name: 'HouseholdCard',
+        file: 'src/features/household/components/HouseholdCard.tsx',
+        pct: 'changePct',
+      },
+    ];
+    for (const { name, file, pct } of consumers) {
+      const source = readFileSync(join(root, file), 'utf8');
+      assert.match(
+        source,
+        /deriveSpendDeltaDirection,/,
+        `${name} must import deriveSpendDeltaDirection`,
+      );
+      assert.match(
+        source,
+        new RegExp(
+          `deriveSpendDeltaDirection\\(\\s*${pct} as number,\\s*deltaAmount as number,?\\s*\\)`,
+        ),
+        `${name} must derive direction through the shared helper`,
+      );
+      assert.doesNotMatch(
+        source,
+        new RegExp(`\\(\\s*${pct} as number\\s*\\)\\s*>\\s*0\\s*\\?`),
+        `${name} must not re-derive direction from the percentage with a local ternary`,
+      );
+    }
   });
 
   console.log('\n[tests] InsightBanner direction-aware colors (executed render)\n');
@@ -2788,24 +3448,30 @@ async function run() {
     {
       name: 'spent more (+12)',
       deltaPct: 12,
-      catalogKey: 'insightMore',
-      pct: '12',
+      deltaAmount: 88,
+      catalogKey: 'insightMoreWithAmount',
+      pct: '12,0',
+      amount: formatCurrency(88, 'UYU'),
       background: '#f9e9e9',
       accent: colors.danger,
     },
     {
       name: 'spent less (-12)',
       deltaPct: -12,
-      catalogKey: 'insightLess',
-      pct: '12',
+      deltaAmount: 88,
+      catalogKey: 'insightLessWithAmount',
+      pct: '12,0',
+      amount: formatCurrency(88, 'UYU'),
       background: '#edf7f0',
       accent: colors.primary,
     },
     {
       name: 'no change (0)',
       deltaPct: 0,
+      deltaAmount: 0,
       catalogKey: 'insightSame',
       pct: null,
+      amount: null,
       background: colors.chipBg,
       accent: colors.textSecondary,
     },
@@ -2817,6 +3483,8 @@ async function run() {
       bannerRenderer = TestRenderer.create(
         React.createElement(InsightBanner, {
           deltaPct: scenario.deltaPct,
+          deltaAmount: scenario.deltaAmount,
+          currency: 'UYU',
           previousMonthName: insightPreviousMonth,
         }),
       );
@@ -2829,7 +3497,8 @@ async function run() {
     const textStyle = styleOf(bannerText);
     const expectedCopy = insightCatalog[scenario.catalogKey]
       .replace(/\{\{pct\}\}/g, scenario.pct ?? '')
-      .replace(/\{\{month\}\}/g, insightPreviousMonth);
+      .replace(/\{\{month\}\}/g, insightPreviousMonth)
+      .replace(/\{\{amount\}\}/g, scenario.amount ?? '');
 
     await test(`${scenario.name}: background resolves to ${scenario.background}`, () => {
       assert.equal(bannerStyle.backgroundColor, scenario.background);
@@ -2855,6 +3524,8 @@ async function run() {
       nullRenderer = TestRenderer.create(
         React.createElement(InsightBanner, {
           deltaPct: null,
+          deltaAmount: 88,
+          currency: 'UYU',
           previousMonthName: insightPreviousMonth,
         }),
       );
@@ -2862,6 +3533,24 @@ async function run() {
     assert.equal(nullRenderer.toJSON(), null);
     await act(async () => {
       nullRenderer.unmount();
+    });
+  });
+
+  await test('a percentage without an absolute amount renders nothing (no half comparison)', async () => {
+    let amountlessRenderer;
+    await act(async () => {
+      amountlessRenderer = TestRenderer.create(
+        React.createElement(InsightBanner, {
+          deltaPct: 12,
+          deltaAmount: null,
+          currency: 'UYU',
+          previousMonthName: insightPreviousMonth,
+        }),
+      );
+    });
+    assert.equal(amountlessRenderer.toJSON(), null);
+    await act(async () => {
+      amountlessRenderer.unmount();
     });
   });
 
@@ -2882,8 +3571,8 @@ async function run() {
     assert.match(source, /function StoreDeltaChip\(/);
     assert.match(
       source,
-      /getStoreDeltaPresentation\(\s*store\.deltaPct,\s*previousMonthName,\s*translate,\s*locale,?\s*\)/,
-      'the row map must delegate all delta derivation to the helper',
+      /getStoreDeltaPresentation\(\s*store\.deltaPct,\s*store\.deltaAmount,\s*previousMonthName,\s*currency,\s*translate,\s*locale,?\s*\)/,
+      'the row map must delegate all delta derivation (pct + amount) to the helper',
     );
     assert.match(source, /<StoreDeltaChip presentation=\{delta\} \/>/);
     assert.doesNotMatch(source, /const direction =/, 'no direction ternary in the row map');
@@ -2944,23 +3633,76 @@ async function run() {
     }
   });
 
+  await test('every comparison pill wraps instead of overflow (maxWidth 100%, flexShrink 1, minWidth 0)', () => {
+    // The absolute amount widens every badge, so a long localized month name
+    // must wrap inside the pill rather than push it past the card. Each pill
+    // carries the full responsive recipe and its label is shrinkable; a fixed
+    // width or a truncating `numberOfLines` would clip the amount again.
+    const pills = [
+      { file: 'src/features/charts/components/StoreBars.tsx', box: 'deltaChip', text: 'deltaChipText' },
+      { file: 'src/features/charts/components/InsightHeroCard.tsx', box: 'chip', text: 'chipText' },
+      { file: 'src/features/analytics/components/MonthlyOverviewCard.tsx', box: 'badge', text: 'badgeText' },
+      { file: 'src/features/home/components/RunRateCard.tsx', box: 'badge', text: 'badgeText' },
+      { file: 'src/features/household/components/HouseholdCard.tsx', box: 'badge', text: 'badgeText' },
+    ];
+    const styleBlock = (source, name) => {
+      const match = new RegExp(`\\b${name}:\\s*\\{([\\s\\S]*?)\\n  \\},`).exec(source);
+      assert.ok(match, `style ${name} must exist`);
+      return match[1];
+    };
+    for (const { file, box, text } of pills) {
+      const source = readFileSync(join(root, file), 'utf8');
+      const boxBlock = styleBlock(source, box);
+      assert.match(boxBlock, /maxWidth:\s*'100%'/, `${file} ${box} must cap width at 100%`);
+      assert.match(boxBlock, /flexShrink:\s*1/, `${file} ${box} must shrink`);
+      assert.match(boxBlock, /minWidth:\s*0/, `${file} ${box} must be allowed to shrink below content`);
+      assert.match(styleBlock(source, text), /flexShrink:\s*1/, `${file} ${text} must shrink`);
+    }
+  });
+
   console.log('\n[tests] StoreBars store delta chips (executed render)\n');
 
   // Mount the REAL shared card with a per-store delta, the same way the
   // Trends screen will. Copy is asserted against the es-419 catalog on disk,
   // so a stub/catalog drift cannot hide a wrong label behind a passing test.
   const storeCatalog = resolveAnalyticsThroughChain('es-419');
-  const chipSentence = (catalog, key, pct, month) =>
+  const chipSentence = (catalog, key, pct, month, amount) =>
     catalog[key]
       .replace(/\{\{pct\}\}/g, pct)
-      .replace(/\{\{month\}\}/g, month);
+      .replace(/\{\{month\}\}/g, month)
+      .replace(/\{\{amount\}\}/g, amount ?? '');
   i18nStub.setStubLanguage('es-419');
   const storeDeltaRows = [
-    { storeId: 'up', storeName: 'Coto', total: 120, deltaPct: 20 },
-    { storeId: 'down', storeName: 'Carrefour', total: 80, deltaPct: -20 },
-    { storeId: 'same', storeName: 'Dia', total: 100, deltaPct: 0 },
-    { storeId: 'none', storeName: 'Sin delta', total: 50, deltaPct: null },
-    { storeId: 'nan', storeName: 'Infinite', total: 25, deltaPct: Number.NaN },
+    { storeId: 'up', storeName: 'Coto', total: 120, deltaPct: 20, deltaAmount: 20 },
+    {
+      storeId: 'down',
+      storeName: 'Carrefour',
+      total: 80,
+      deltaPct: -20,
+      deltaAmount: 20,
+    },
+    { storeId: 'same', storeName: 'Dia', total: 100, deltaPct: 0, deltaAmount: 0 },
+    {
+      storeId: 'none',
+      storeName: 'Sin delta',
+      total: 50,
+      deltaPct: null,
+      deltaAmount: null,
+    },
+    {
+      storeId: 'nan',
+      storeName: 'Infinite',
+      total: 25,
+      deltaPct: Number.NaN,
+      deltaAmount: 5,
+    },
+    {
+      storeId: 'no-amount',
+      storeName: 'Sin monto',
+      total: 40,
+      deltaPct: 15,
+      deltaAmount: null,
+    },
   ];
   let storeRenderer;
   await act(async () => {
@@ -2976,20 +3718,26 @@ async function run() {
   const storeTexts = storeRenderer.root.findAllByType('Text');
   const storeChipText = (label) =>
     storeTexts.find((node) => hostText(node) === label);
-  const expectedStoreA11y = (row, key, pct) => {
+  const expectedStoreA11y = (row, key, pct, amount) => {
     const base = storeCatalog.storeBarRowA11y
       .replace('{{storeName}}', row.storeName)
       .replace('{{amount}}', formatCurrency(row.total, 'UYU'));
     if (!key) return base;
-    const direction = chipSentence(storeCatalog, key, pct, 'Julio');
+    const direction = chipSentence(
+      storeCatalog,
+      key,
+      pct,
+      'Julio',
+      formatCurrency(amount, 'UYU'),
+    );
     return `${base} ${direction}`;
   };
 
-  await test('an increased store renders a light-red chip with the full sentence as the only a11y copy', () => {
+  await test('an increased store renders a light-red chip with amount + percentage, announced once', () => {
     assert.equal(storeRows.length, storeDeltaRows.length, 'one pressable per store');
-    const sentence = 'Gastaste un 20,0% más que en Julio.';
+    const sentence = `Gastaste ${formatCurrency(20, 'UYU')} más que en Julio (+20,0%).`;
     const chip = storeChipText(sentence);
-    assert.ok(chip, 'the visible chip must show the whole insight sentence');
+    assert.ok(chip, 'the visible chip must show the whole amount + percentage sentence');
     // host Text → stub Text component → host chip View.
     assert.equal(styleOf(chip.parent.parent).backgroundColor, colors.dangerContainer);
     assert.equal(
@@ -3004,37 +3752,37 @@ async function run() {
     );
     assert.equal(
       storeRows[0].props.accessibilityLabel,
-      expectedStoreA11y(storeDeltaRows[0], 'insightMore', '20,0'),
+      expectedStoreA11y(storeDeltaRows[0], 'insightMoreWithAmount', '20,0', 20),
       'the parent label owns the same sentence, once',
     );
   });
 
-  await test('a decreased store renders a light-green chip and the full "menos" sentence', () => {
-    const sentence = 'Gastaste un 20,0% menos que en Julio.';
+  await test('a decreased store renders a light-green chip and the full "menos" sentence with the amount', () => {
+    const sentence = `Gastaste ${formatCurrency(20, 'UYU')} menos que en Julio (-20,0%).`;
     const chip = storeChipText(sentence);
     assert.ok(chip, 'a matched store always gets a chip');
     assert.equal(styleOf(chip.parent.parent).backgroundColor, colors.primaryContainer);
     assert.equal(
       storeRows[1].props.accessibilityLabel,
-      expectedStoreA11y(storeDeltaRows[1], 'insightLess', '20,0'),
+      expectedStoreA11y(storeDeltaRows[1], 'insightLessWithAmount', '20,0', 20),
     );
   });
 
-  await test('an unchanged store is neutral and shows the full "lo mismo" sentence', () => {
+  await test('an unchanged store is neutral and shows the full "lo mismo" sentence (no fake $0)', () => {
     const sentence = 'Gastaste lo mismo que en Julio.';
     const chip = storeChipText(sentence);
     assert.ok(chip, '0% is a real comparison, not a hidden delta');
     assert.equal(styleOf(chip.parent.parent).backgroundColor, colors.chipBg);
     assert.equal(
       storeRows[2].props.accessibilityLabel,
-      expectedStoreA11y(storeDeltaRows[2], 'insightSame', '0,0'),
+      expectedStoreA11y(storeDeltaRows[2], 'insightSame', '0,0', 0),
     );
   });
 
   await test('a store with no previous total renders no chip and the original a11y label', () => {
     const rowTexts = storeRows[3].findAllByType('Text').map(hostText);
     assert.ok(
-      !rowTexts.some((copy) => copy.includes('vs Julio')),
+      !rowTexts.some((copy) => copy.includes('Gastaste')),
       'no fabricated delta for a store absent last month',
     );
     assert.equal(
@@ -3046,7 +3794,7 @@ async function run() {
   await test('a non-finite delta prop never fabricates a chip', () => {
     const rowTexts = storeRows[4].findAllByType('Text').map(hostText);
     assert.ok(
-      !rowTexts.some((copy) => copy.includes('vs Julio')),
+      !rowTexts.some((copy) => copy.includes('Gastaste')),
       'NaN/Infinity must be treated like a missing comparison month',
     );
     assert.equal(
@@ -3055,8 +3803,54 @@ async function run() {
     );
   });
 
+  await test('a missing absolute amount hides the chip instead of stating half a comparison', () => {
+    const rowTexts = storeRows[5].findAllByType('Text').map(hostText);
+    assert.ok(
+      !rowTexts.some((copy) => copy.includes('Gastaste')),
+      'a percentage without its amount must not render',
+    );
+    assert.equal(
+      storeRows[5].props.accessibilityLabel,
+      expectedStoreA11y(storeDeltaRows[5], null),
+    );
+  });
+
   await act(async () => {
     storeRenderer.unmount();
+  });
+
+  await test('a blank previous-month name hides every chip instead of dangling "...than in ."', async () => {
+    let blankMonthRenderer;
+    await act(async () => {
+      blankMonthRenderer = TestRenderer.create(
+        React.createElement(StoreBars, {
+          data: [
+            { storeId: 'up', storeName: 'Coto', total: 120, deltaPct: 20, deltaAmount: 20 },
+            { storeId: 'down', storeName: 'Dia', total: 80, deltaPct: -20, deltaAmount: 20 },
+            { storeId: 'same', storeName: 'Lider', total: 100, deltaPct: 0, deltaAmount: 0 },
+          ],
+          currency: 'UYU',
+          previousMonthName: '   ',
+        }),
+      );
+    });
+    const blankRows = blankMonthRenderer.root.findAllByType('Pressable');
+    assert.equal(blankRows.length, 3, 'the rows still render');
+    for (const row of blankRows) {
+      const rowTexts = row.findAllByType('Text').map(hostText);
+      assert.ok(
+        !rowTexts.some((copy) => copy.includes('Gastaste')),
+        'a nameless period must not render a chip sentence',
+      );
+      assert.doesNotMatch(
+        row.props.accessibilityLabel,
+        /than in|que en/,
+        'the a11y label must not include a dangling comparison clause',
+      );
+    }
+    await act(async () => {
+      blankMonthRenderer.unmount();
+    });
   });
 
   console.log('\n[tests] StoreBars chip sentence + decimal mark (executed render, 3 locales)\n');
@@ -3070,48 +3864,57 @@ async function run() {
       locale: 'en',
       month: 'October',
       pct: '88.2',
-      more: 'You spent 88.2% more than in October.',
-      less: 'You spent 88.2% less than in October.',
+      more: `You spent ${formatCurrency(88, 'UYU')} more than in October (+88.2%).`,
+      less: `You spent ${formatCurrency(88, 'UYU')} less than in October (-88.2%).`,
       same: 'You spent the same as in October.',
     },
     {
       locale: 'es-419',
       month: 'Octubre',
       pct: '88,2',
-      more: 'Gastaste un 88,2% más que en Octubre.',
-      less: 'Gastaste un 88,2% menos que en Octubre.',
+      more: `Gastaste ${formatCurrency(88, 'UYU')} más que en Octubre (+88,2%).`,
+      less: `Gastaste ${formatCurrency(88, 'UYU')} menos que en Octubre (-88,2%).`,
       same: 'Gastaste lo mismo que en Octubre.',
     },
     {
       locale: 'pt-BR',
       month: 'outubro',
       pct: '88,2',
-      more: 'Você gastou 88,2% a mais do que em outubro.',
-      less: 'Você gastou 88,2% a menos do que em outubro.',
+      more: `Você gastou ${formatCurrency(88, 'UYU')} a mais do que em outubro (+88,2%).`,
+      less: `Você gastou ${formatCurrency(88, 'UYU')} a menos do que em outubro (-88,2%).`,
       same: 'Você gastou o mesmo que em outubro.',
     },
   ];
   const chipDirectionCases = [
-    { direction: 'more', key: 'insightMore', deltaPct: 88.2 },
-    { direction: 'less', key: 'insightLess', deltaPct: -88.2 },
-    { direction: 'same', key: 'insightSame', deltaPct: 0 },
+    { direction: 'more', key: 'insightMoreWithAmount', deltaPct: 88.2, deltaAmount: 88 },
+    { direction: 'less', key: 'insightLessWithAmount', deltaPct: -88.2, deltaAmount: 88 },
+    { direction: 'same', key: 'insightSame', deltaPct: 0, deltaAmount: 0 },
   ];
 
   for (const scenario of chipCopyCases) {
-    for (const { direction, key, deltaPct } of chipDirectionCases) {
-      await test(`${scenario.locale} / ${direction}: visible chip is the full sentence with the active locale decimal mark`, async () => {
+    for (const { direction, key, deltaPct, deltaAmount } of chipDirectionCases) {
+      await test(`${scenario.locale} / ${direction}: visible chip is the full amount + percentage sentence with the active locale decimal mark`, async () => {
         const catalog = resolveAnalyticsThroughChain(scenario.locale);
         const sentence = scenario[direction];
         assert.equal(
-          chipSentence(catalog, key, scenario.pct, scenario.month),
+          chipSentence(
+            catalog,
+            key,
+            scenario.pct,
+            scenario.month,
+            formatCurrency(deltaAmount, 'UYU'),
+          ),
           sentence,
           'the shipped catalog must own the exact expected copy',
         );
         i18nStub.setStubAnalyticsLeaves(
           Object.fromEntries(
-            ['insightMore', 'insightLess', 'insightSame', 'storeBarRowA11y'].map(
-              (leaf) => [leaf, catalog[leaf]],
-            ),
+            [
+              'insightMoreWithAmount',
+              'insightLessWithAmount',
+              'insightSame',
+              'storeBarRowA11y',
+            ].map((leaf) => [leaf, catalog[leaf]]),
           ),
         );
         i18nStub.setStubLanguage(scenario.locale);
@@ -3119,7 +3922,15 @@ async function run() {
         await act(async () => {
           renderer = TestRenderer.create(
             React.createElement(StoreBars, {
-              data: [{ storeId: 'coto', storeName: 'Coto', total: 120, deltaPct }],
+              data: [
+                {
+                  storeId: 'coto',
+                  storeName: 'Coto',
+                  total: 120,
+                  deltaPct,
+                  deltaAmount,
+                },
+              ],
               currency: 'UYU',
               previousMonthName: scenario.month,
             }),
@@ -3128,6 +3939,19 @@ async function run() {
         const texts = renderer.root.findAllByType('Text');
         const chip = texts.find((node) => hostText(node) === sentence);
         assert.ok(chip, `expected the visible chip to read exactly "${sentence}"`);
+        if (deltaAmount > 0) {
+          assert.ok(
+            texts.some((node) =>
+              hostText(node).includes(formatCurrency(deltaAmount, 'UYU')),
+            ),
+            'the chip must state the absolute amount, not only the percentage',
+          );
+        } else {
+          assert.ok(
+            !texts.some((node) => hostText(node).includes(formatCurrency(0, 'UYU'))),
+            'the "same" copy states no amount rather than a fabricated $0',
+          );
+        }
         assert.ok(
           !texts.some((node) => /^[+-]/.test(hostText(node)) || hostText(node).includes('vs ')),
           'no redundant +/- sign or "vs month" fragment may remain',
@@ -3184,32 +4008,41 @@ async function run() {
       locale: 'en',
       month: 'October',
       pct: '88.2',
-      more: 'You spent 88.2% more than in October.',
+      more: `You spent ${formatCurrency(88, 'UYU')} more than in October (+88.2%).`,
     },
     {
       locale: 'es-419',
       month: 'Octubre',
       pct: '88,2',
-      more: 'Gastaste un 88,2% más que en Octubre.',
+      more: `Gastaste ${formatCurrency(88, 'UYU')} más que en Octubre (+88,2%).`,
     },
     {
       locale: 'pt-BR',
       month: 'outubro',
       pct: '88,2',
-      more: 'Você gastou 88,2% a mais do que em outubro.',
+      more: `Você gastou ${formatCurrency(88, 'UYU')} a mais do que em outubro (+88,2%).`,
     },
   ];
 
   for (const scenario of fallbackCopyCases) {
     await test(`${scenario.locale}: fallback keeps the active language decimal mark when Intl.NumberFormat throws`, async () => {
       const catalog = resolveAnalyticsThroughChain(scenario.locale);
-      const sentence = chipSentence(catalog, 'insightMore', scenario.pct, scenario.month);
+      const sentence = chipSentence(
+        catalog,
+        'insightMoreWithAmount',
+        scenario.pct,
+        scenario.month,
+        formatCurrency(88, 'UYU'),
+      );
       assert.equal(sentence, scenario.more, 'the catalog must own the exact expected copy');
       i18nStub.setStubAnalyticsLeaves(
         Object.fromEntries(
-          ['insightMore', 'insightLess', 'insightSame', 'storeBarRowA11y'].map(
-            (leaf) => [leaf, catalog[leaf]],
-          ),
+          [
+            'insightMoreWithAmount',
+            'insightLessWithAmount',
+            'insightSame',
+            'storeBarRowA11y',
+          ].map((leaf) => [leaf, catalog[leaf]]),
         ),
       );
       i18nStub.setStubLanguage(scenario.locale);
@@ -3219,7 +4052,13 @@ async function run() {
           renderer = TestRenderer.create(
             React.createElement(StoreBars, {
               data: [
-                { storeId: 'coto', storeName: 'Coto', total: 120, deltaPct: 88.2 },
+                {
+                  storeId: 'coto',
+                  storeName: 'Coto',
+                  total: 120,
+                  deltaPct: 88.2,
+                  deltaAmount: 88,
+                },
               ],
               currency: 'UYU',
               previousMonthName: scenario.month,
@@ -3257,7 +4096,7 @@ async function run() {
   // treatment fails here. The delta fixture deliberately HAS a percentage —
   // a non-ready status must replace it, never leave a stale chip on screen.
   const statusRows = [
-    { storeId: 'coto', storeName: 'Coto', total: 120, deltaPct: 20 },
+    { storeId: 'coto', storeName: 'Coto', total: 120, deltaPct: 20, deltaAmount: 20 },
   ];
 
   for (const locale of ['en', 'es-419', 'pt-BR']) {
@@ -3286,7 +4125,7 @@ async function run() {
         assert.equal(label.props.accessibilityLabel, copy);
         assert.equal(label.props.accessibilityRole, 'text');
         assert.ok(
-          !texts.some((node) => hostText(node).includes('vs Julio')),
+          !texts.some((node) => hostText(node).includes('Gastaste')),
           'no delta chip may survive a non-ready comparison status',
         );
         await act(async () => {
@@ -3346,8 +4185,12 @@ async function run() {
       });
       const texts = renderer.root.findAllByType('Text');
       assert.ok(
-        texts.some((node) => hostText(node) === 'Gastaste un 20,0% más que en Julio.'),
-        'the full insight sentence must stay byte-identical when status is ready',
+        texts.some(
+          (node) =>
+            hostText(node) ===
+            `Gastaste ${formatCurrency(20, 'UYU')} más que en Julio (+20,0%).`,
+        ),
+        'the full amount + percentage sentence must stay byte-identical when status is ready',
       );
       assert.ok(
         !texts.some((node) => statusCopy.includes(hostText(node))),
@@ -3452,7 +4295,7 @@ async function run() {
       /chartCacheRowForMonth\(householdTrend\.rows, previousMonth, currency\)/,
       'household must use the same 0048 window, viewer unit only',
     );
-    assert.match(wiredChartsSource, /withStoreDeltas\(bars, previousStoreTotals\)/);
+    assert.match(wiredChartsSource, /withStoreDeltas\(bars, previousStoreTotals, currency\)/);
   });
 
   await test('personal previous-month base does not depend on the selected month cache row', () => {
@@ -3488,14 +4331,14 @@ async function run() {
     // Exact-case jsonb keys differ between scopes; canonicalization makes
     // the same store comparable in both.
     assert.equal(
-      withStoreDeltas(bars, { 'Mercado X': { total: 100 } })[0].deltaPct,
+      withStoreDeltas(bars, { 'Mercado X': { total: 100 } }, 'UYU')[0].deltaPct,
       20,
     );
     assert.equal(
-      withStoreDeltas(bars, { 'MERCADO x': { total: 100 } })[0].deltaPct,
+      withStoreDeltas(bars, { 'MERCADO x': { total: 100 } }, 'UYU')[0].deltaPct,
       20,
     );
-    assert.deepEqual(withStoreDeltas(bars, null).map((bar) => bar.deltaPct), [null]);
+    assert.deepEqual(withStoreDeltas(bars, null, 'UYU').map((bar) => bar.deltaPct), [null]);
   });
 
   await test('personal scope wires trendQuery pending/error into the StoreBars status', () => {
@@ -3556,6 +4399,128 @@ async function run() {
       categoryDetailHref('compras', '2026-07', '2026-08'),
       '/categories/compras?month=2026-07',
     );
+  });
+
+  console.log('\n[tests] MonthlyOverviewCard badge (executed render)\n');
+
+  await test('overview card renders the amount beside the percentage', async () => {
+    let renderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(MonthlyOverviewCard, {
+          totals: [{ currency: 'UYU', total: 188 }],
+          changePct: 88.2,
+          deltaAmount: 88,
+          previousMonthName: 'Octubre',
+          currency: 'UYU',
+        }),
+      );
+    });
+    const texts = renderer.root.findAllByType('Text').map((node) => {
+      const children = Array.isArray(node.props.children)
+        ? node.props.children
+        : [node.props.children];
+      return children
+        .filter((child) => typeof child === 'string' || typeof child === 'number')
+        .join('');
+    });
+    const badge = texts.find((copy) => copy.includes('Octubre'));
+    assert.ok(badge, 'the badge must name the comparison month');
+    assert.ok(
+      badge.includes(formatCurrency(88, 'UYU')),
+      'the badge must show the absolute amount',
+    );
+    assert.ok(badge.includes('88,2%'), 'the badge must show the percentage');
+    await act(async () => renderer.unmount());
+  });
+
+  await test('overview card hides the badge when the amount is missing', async () => {
+    let renderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(MonthlyOverviewCard, {
+          totals: [{ currency: 'UYU', total: 188 }],
+          changePct: 88.2,
+          deltaAmount: null,
+          previousMonthName: 'Octubre',
+          currency: 'UYU',
+        }),
+      );
+    });
+    const texts = renderer.root.findAllByType('Text').map((node) => {
+      const children = Array.isArray(node.props.children)
+        ? node.props.children
+        : [node.props.children];
+      return children
+        .filter((child) => typeof child === 'string' || typeof child === 'number')
+        .join('');
+    });
+    assert.ok(
+      !texts.some((copy) => copy.includes('Octubre')),
+      'a percentage without an amount must not render a half comparison',
+    );
+    await act(async () => renderer.unmount());
+  });
+
+  console.log('\n[tests] HouseholdCard badge (executed render)\n');
+
+  await test('household card renders the amount beside the percentage', async () => {
+    let renderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(HouseholdCard, {
+          householdTotals: [{ currency: 'UYU', total: 188 }],
+          changePct: 88.2,
+          deltaAmount: 88,
+          previousMonthName: 'Octubre',
+          isLoading: false,
+        }),
+      );
+    });
+    const texts = renderer.root.findAllByType('Text').map((node) => {
+      const children = Array.isArray(node.props.children)
+        ? node.props.children
+        : [node.props.children];
+      return children
+        .filter((child) => typeof child === 'string' || typeof child === 'number')
+        .join('');
+    });
+    const badge = texts.find((copy) => copy.includes('Octubre'));
+    assert.ok(badge, 'the badge must name the comparison month');
+    assert.ok(
+      badge.includes(formatCurrency(88, 'UYU')),
+      'the badge must show the absolute amount',
+    );
+    assert.ok(badge.includes('88,2%'), 'the badge must show the percentage');
+    await act(async () => renderer.unmount());
+  });
+
+  await test('household card hides the badge when the amount is missing', async () => {
+    let renderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(HouseholdCard, {
+          householdTotals: [{ currency: 'UYU', total: 188 }],
+          changePct: 88.2,
+          deltaAmount: null,
+          previousMonthName: 'Octubre',
+          isLoading: false,
+        }),
+      );
+    });
+    const texts = renderer.root.findAllByType('Text').map((node) => {
+      const children = Array.isArray(node.props.children)
+        ? node.props.children
+        : [node.props.children];
+      return children
+        .filter((child) => typeof child === 'string' || typeof child === 'number')
+        .join('');
+    });
+    assert.ok(
+      !texts.some((copy) => copy.includes('Octubre')),
+      'a percentage without an amount must not render a half comparison',
+    );
+    await act(async () => renderer.unmount());
   });
 
   console.log('');

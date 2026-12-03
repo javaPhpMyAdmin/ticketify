@@ -21,6 +21,7 @@ import {
   type ReceiptSpendRecord,
 } from '@/features/home/hooks/useHomeFeed';
 import {
+  currencyMinorUnit,
   fullWeekdayForLocale,
   type FormatDateLocale,
   weekdayInitialForLocale,
@@ -125,6 +126,12 @@ export interface StoreDeltaBarInput {
 export interface StoreDeltaBar extends StoreDeltaBarInput {
   /** Signed one-decimal % vs. the previous month; null = no comparison. */
   deltaPct: number | null;
+  /**
+   * Absolute (non-negative) money difference vs. the previous month, rounded
+   * to 2 decimals; null whenever `deltaPct` is null. The chip renders this
+   * alongside the percentage so the badge never shows a percentage alone.
+   */
+  deltaAmount: number | null;
 }
 
 /** Shape of `store_totals` jsonb on either monthly cache source. */
@@ -157,10 +164,16 @@ function canonicalStoreKey(name: string | null | undefined): string {
  * Bars are never merged, reordered or renamed; a non-finite current bar still
  * gets `null` and does not contribute to its key's current sum. The input bars
  * are never mutated.
+ *
+ * `currency` drives the amount precision: `deltaAmount` is rounded to the
+ * currency's MINOR UNIT (0 for CLP/JPY, 2 for UYU/USD, 3 for KWD/OMR — the
+ * same rule `formatCurrency` uses), so a sub-unit move cannot leak as `$U
+ * 0,004` on a chip that renders no decimals for that unit.
  */
 export function withStoreDeltas(
   current: readonly StoreDeltaBarInput[],
   previousStoreTotals: PreviousStoreTotals | null | undefined,
+  currency: string,
 ): StoreDeltaBar[] {
   const previousByKey = new Map<string, number>();
   if (previousStoreTotals) {
@@ -184,6 +197,7 @@ export function withStoreDeltas(
     const previous = previousByKey.get(key);
     const currentTotal = currentByKey.get(key);
     let deltaPct: number | null = null;
+    let deltaAmount: number | null = null;
     if (
       previous !== undefined &&
       previous > 0 &&
@@ -201,9 +215,17 @@ export function withStoreDeltas(
             ? 0
             : rounded
           : null;
+        if (deltaPct !== null) {
+          // Round to the currency's own minor unit — never a hard-coded 2
+          // decimals (that would drop a fils for KWD or fabricate one for CLP).
+          const factor = 10 ** currencyMinorUnit(currency);
+          const roundedAmount =
+            Math.round(Math.abs(currentTotal - previous) * factor) / factor;
+          deltaAmount = Object.is(roundedAmount, -0) ? 0 : roundedAmount;
+        }
       }
     }
-    return { ...bar, deltaPct };
+    return { ...bar, deltaPct, deltaAmount };
   });
 }
 

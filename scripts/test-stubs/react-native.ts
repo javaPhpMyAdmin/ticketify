@@ -51,6 +51,7 @@ import React from 'react';
 
 export const StyleSheet = {
   create: <T extends Record<string, unknown>>(styles: T): T => styles,
+  absoluteFillObject: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
 };
 
 /**
@@ -62,8 +63,29 @@ export function View(props: {
   children?: React.ReactNode;
   style?: unknown;
   accessibilityElementsHidden?: boolean;
+  pointerEvents?: unknown;
 }): React.ReactElement {
-  return React.createElement('View', { style: props.style }, props.children);
+  return React.createElement(
+    'View',
+    { style: props.style, pointerEvents: props.pointerEvents },
+    props.children,
+  );
+}
+
+export function Image(props: {
+  source?: unknown;
+  style?: unknown;
+  onError?: () => void;
+}): React.ReactElement {
+  return React.createElement('Image', props);
+}
+
+export function ActivityIndicator(props: {
+  size?: unknown;
+  color?: unknown;
+  style?: unknown;
+}): React.ReactElement {
+  return React.createElement('ActivityIndicator', props);
 }
 
 // --- Brand-wordmark harness surface (render) ---------------------------
@@ -91,7 +113,7 @@ export function Pressable(props: {
   accessibilityLabel?: string;
   style?:
     | StyleProp<ViewStyle>
-    | ((state: { pressed: boolean }) => ReadonlyArray<unknown>);
+    | ((state: { pressed: boolean }) => StyleProp<ViewStyle>);
 }): React.ReactElement {
   return React.createElement(
     'Pressable',

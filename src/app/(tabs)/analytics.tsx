@@ -40,6 +40,7 @@ import {
 import { useProEntitlement } from '@/features/pro';
 import { useLocaleStore } from '@/i18n/stores/useLocaleStore';
 import { bindViewerRows } from '@/lib/money';
+import { buildResolvedSpendDelta, buildSpendDelta } from '@/lib/spend-delta';
 import { useHouseholdStore } from '@/stores/use-household-store';
 import { useSettingsStore } from '@/stores/use-settings-store';
 import { colors, radii, spacing, typography } from '@/theme';
@@ -112,7 +113,11 @@ export default function AnalyticsScreen() {
   // Shared with Home: the household month-over-month delta in the viewer
   // currency. Called unconditionally (hook rules) even in personal mode; the
   // pure headline builder decides which scope reaches the badge.
-  const { changePct: householdChangePct } = useHouseholdMonthTotal(monthKey);
+  const {
+    householdTotal,
+    previousTotal: householdPreviousTotal,
+    changePct: householdChangePct,
+  } = useHouseholdMonthTotal(monthKey);
   // "TOTAL GASTADO" derives from the FULL month's receipts already loaded
   // here (same source as Home), not from the monthly cache: on a cache miss
   // the cache-backed `overview` headline can read 0, so this overrides it with
@@ -164,10 +169,28 @@ export default function AnalyticsScreen() {
   const headline = buildOverviewHeadline(viewMode, {
     householdTotals: householdHeadlineTotals,
     overviewTotals,
-    personalChangePct: overview.changePct,
+    // `monthTotal` defaults to 0 until the cache resolves; reading that
+    // placeholder as a real zero would fabricate a false -100% personal badge.
+    personalChangePct:
+      overview.currentHasData && overview.previousHasData && !overview.isLoading
+        ? overview.changePct
+        : null,
     householdChangePct,
     hasHouseholdData: monthTotalsHasData,
   });
+  // Absolute month-over-month change for the SAME scope/badge the headline
+  // picked: household viewer-unit delta vs. personal cache delta.
+  const headlineDelta =
+    viewMode === 'household'
+      ? buildSpendDelta(householdTotal, householdPreviousTotal, currency)
+      : buildResolvedSpendDelta(
+          overview.currentTotal,
+          overview.previousTotal,
+          overview.currentHasData && !overview.isLoading,
+          overview.previousHasData && !overview.isLoading,
+          currency,
+        );
+  const headlineDeltaAmount = headlineDelta?.deltaAmount ?? null;
 
   // Full month item list feeds the bar denominator (percent of the whole
   // month, not of the top-N slice); only the top 5 rows render. Utility
@@ -202,10 +225,14 @@ export default function AnalyticsScreen() {
     setMonthKey,
   );
 
-  const previousMonthName = monthKeyToMonthName(
-    locale,
-    previousMonthKey(monthKey),
-  );
+  // The shared comparison surfaces require a real comparison-month NAME: a
+  // malformed month key would otherwise render "...en .". Fall back to the
+  // raw key so the copy always has something meaningful to interpolate
+  // (same guard as `charts.tsx`).
+  const previousMonthKeyValue = previousMonthKey(monthKey);
+  const previousMonthName =
+    monthKeyToMonthName(locale, previousMonthKeyValue) ||
+    previousMonthKeyValue;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -308,6 +335,7 @@ export default function AnalyticsScreen() {
         <MonthlyOverviewCard
           totals={headline.headlineTotals}
           changePct={headline.headlineChangePct}
+          deltaAmount={headlineDeltaAmount}
           currency={currency}
           previousMonthName={previousMonthName}
           isLoading={viewMode === 'household' && monthTotalsLoading}

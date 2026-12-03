@@ -72,6 +72,7 @@ import {
   pickMaxSpendIndex,
   chartCacheRowForMonth,
   computeHouseholdChangePct,
+  computeHouseholdSpendDelta,
   householdRowsToReceipts,
   useHouseholdChartSeries,
 } from '@/features/charts';
@@ -100,6 +101,7 @@ import {
 import { useScreenTitle } from '@/i18n/hooks/useScreenTitle';
 import { useLocaleStore } from '@/i18n/stores/useLocaleStore';
 import { formatCurrency, todayLocalISO, yearLabel } from '@/lib/format';
+import { buildResolvedSpendDelta } from '@/lib/spend-delta';
 import { queryKeys } from '@/lib/query-keys';
 import { readMonthlyCacheRows } from '@/lib/supabase/feature-access';
 import { toQueryData } from '@/lib/supabase/query-adapters';
@@ -583,8 +585,8 @@ function ChartsBody() {
           return a.storeName.localeCompare(b.storeName);
         });
     }
-    return withStoreDeltas(bars, previousStoreTotals);
-  }, [activeCacheRow, activeViewerList, monthKey, previousStoreTotals]);
+    return withStoreDeltas(bars, previousStoreTotals, currency);
+  }, [activeCacheRow, activeViewerList, monthKey, previousStoreTotals, currency]);
 
   // Daily average from list aggregation or cache fallback: the month's
   // services-excluded total divided by the number of DISTINCT days actually
@@ -902,10 +904,56 @@ function ChartsBody() {
   const headline = buildOverviewHeadline(viewMode, {
     householdTotals: householdHeadlineTotals,
     overviewTotals,
-    personalChangePct: overview.changePct,
+    // The personal cache defaults `monthTotal` to 0 until it resolves; treat
+    // that placeholder as unknown, not as a real zero (no false -100% badge).
+    personalChangePct:
+      overview.currentHasData && overview.previousHasData && !overview.isLoading
+        ? overview.changePct
+        : null,
     householdChangePct,
     hasHouseholdData: totalsHasData,
   });
+  // Absolute month-over-month change for the hero/banner, derived from the
+  // SAME scope/series that produced `headlineChangePct`: household viewer-unit
+  // RPC rows vs. the personal cache totals. Kept separate from the pure
+  // headline builder so its pinned contract stays untouched.
+  const headlineDeltaAmount = useMemo(() => {
+    if (viewMode === 'household') {
+      if (!totalsHasData) return null;
+      return (
+        computeHouseholdSpendDelta({
+          rows: householdTrend.rows,
+          monthKey,
+          previousMonthKey: previousMonthKey(monthKey),
+          currency,
+          hasData: householdTrend.hasData,
+          failed: !!householdTrend.error,
+        })?.deltaAmount ?? null
+      );
+    }
+    return (
+      buildResolvedSpendDelta(
+        overview.currentTotal,
+        overview.previousTotal,
+        overview.currentHasData && !overview.isLoading,
+        overview.previousHasData && !overview.isLoading,
+        currency,
+      )?.deltaAmount ?? null
+    );
+  }, [
+    viewMode,
+    totalsHasData,
+    householdTrend.rows,
+    householdTrend.hasData,
+    householdTrend.error,
+    monthKey,
+    currency,
+    overview.currentTotal,
+    overview.previousTotal,
+    overview.currentHasData,
+    overview.previousHasData,
+    overview.isLoading,
+  ]);
 
   return (
     <>
@@ -990,6 +1038,7 @@ function ChartsBody() {
             monthKey={monthKey}
             totals={headline.headlineTotals}
             deltaPct={headline.headlineChangePct}
+            deltaAmount={headlineDeltaAmount}
             previousMonthName={previousMonthName}
             dailyData={dailySpend}
             currency={currency}
@@ -1001,6 +1050,8 @@ function ChartsBody() {
           />
           <InsightBanner
             deltaPct={headline.headlineChangePct}
+            deltaAmount={headlineDeltaAmount}
+            currency={currency}
             previousMonthName={previousMonthName}
           />
         </>
@@ -1273,6 +1324,9 @@ function ChartsBody() {
               // The chip and its screen-reader copy reuse the same comparison
               // month as the hero badge; a missing previous row yields no chip.
               previousMonthName={previousMonthName}
+              // The absolute amount in the chip must be denominated in the
+              // viewer's currency, not the component default.
+              currency={currency}
               // Receipts with no store name aggregate to the `sin tienda`
               // fallback, whose drill-down screen can't reproduce the bar's
               // total (empty store_name normalizes to '' on that screen).
