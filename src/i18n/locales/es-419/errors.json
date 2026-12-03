@@ -18,5 +18,20 @@
         "quantity_invalid": "La cantidad debe ser un número entero mayor a cero",
         "price_invalid": "El precio unitario no puede ser negativo",
         "total_invalid": "El total no puede ser negativo"
+    },
+    "scan": {
+        "readImage": "No se pudo leer la imagen del ticket. Inténtalo de nuevo.",
+        "connection": "No se pudo conectar con el servicio de escaneo. Inténtalo de nuevo.",
+        "unavailable": "El escaneo no está disponible en este momento. Inténtalo de nuevo.",
+        "generic": "No se pudo procesar el ticket. Inténtalo de nuevo.",
+        "imageTooLarge": "La imagen es demasiado grande para procesarla. Usa una foto más liviana.",
+        "timeout": "El servicio de escaneo tardó demasiado. Inténtalo de nuevo.",
+        "quotaExceeded": "Alcanzaste el límite mensual de escaneos ({{used}}/{{limit}}).",
+        "unauthenticated": "Tu sesión expiró. Inicia sesión nuevamente.",
+        "badRequest": "La imagen del ticket no es válida. Toma otra foto e inténtalo de nuevo.",
+        "parseFailed": "No se pudo leer el ticket en la imagen. Toma una foto más clara e inténtalo de nuevo.",
+        "internal": "Ocurrió un problema al procesar el ticket. Inténtalo de nuevo.",
+        "providerOverloaded": "El servicio de escaneo está saturado en este momento. Inténtalo de nuevo en unos segundos.",
+        "rateLimited": "Escaneaste demasiados tickets en la última hora. Inténtalo de nuevo más tarde."
     }
 }

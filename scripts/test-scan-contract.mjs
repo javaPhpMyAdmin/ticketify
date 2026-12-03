@@ -109,6 +109,11 @@ function compile() {
     .replace(
       /from ['"]@\/stores\/use-household-store['"]/g,
       "from '../lib-stubs/use-household-store'",
+    )
+    // i18n runtime → local stub (scan copy is localized at call time)
+    .replace(
+      /from ['"]i18next['"]/g,
+      "from '../lib-stubs/i18next'",
     );
   writeFileSync(join(srcDir, 'api.ts'), apiSource);
 
@@ -266,6 +271,30 @@ function compile() {
     export function resolveReceiptPhotoPath(imageUrl: string) {
       return { kind: 'path' as const, value: imageUrl };
     }
+  `,
+  );
+
+
+  writeFileSync(
+    join(workdir, 'lib-stubs/i18next.ts'),
+    `
+    // Minimal i18next double: returns the catalog value for a key (or the key
+    // itself when no value is injected) and interpolates every option.
+    const globalObj: any = globalThis;
+    const i18next = {
+      t(key: string, options?: Record<string, unknown>): string {
+        const catalogs = globalObj.__scanTranslations ?? {};
+        const raw = catalogs[key] ?? key;
+        if (!options) return raw;
+        return Object.entries(options).reduce(
+          (text, [name, value]) =>
+            value == null ? text : text.split('{{' + name + '}}').join(String(value)),
+          raw,
+        );
+      },
+    };
+    export const t = i18next.t;
+    export default i18next;
   `,
   );
 
@@ -557,43 +586,80 @@ async function run() {
     );
 
     await test(
-      'rate_limited message mentions "demasiados tickets" (Spanish upgrade copy)',
+      'rate_limited case returns the localized scan key',
       () => {
-        // Extract the return string for the rate_limited case
         const rateLimitedBlock = apiSrc.slice(
           apiSrc.indexOf("case 'rate_limited'"),
+          apiSrc.indexOf('default:', apiSrc.indexOf("case 'rate_limited'")),
         );
-        const returnMatch = rateLimitedBlock.match(
-          /return\s+['"](.+?)['"]/,
-        );
-        assert.ok(returnMatch, 'rate_limited case must have a return string');
-        const msg = returnMatch[1];
         assert.ok(
-          msg.includes('demasiados tickets'),
-          `rate_limited message must include "demasiados tickets", got: ${msg}`,
+          rateLimitedBlock.includes("scanErrorMessage('rateLimited')"),
+          'rate_limited must resolve errors:scan.rateLimited at call time',
         );
       },
     );
 
     await test(
-      'quota_exceeded case returns used/limit interpolation',
+      'quota_exceeded case interpolates used/limit through the localized key',
       () => {
         const quotaBlock = apiSrc.slice(
           apiSrc.indexOf("case 'quota_exceeded'"),
-        );
-        const returnMatch = quotaBlock.match(/return\s+`(.+?)`/);
-        assert.ok(
-          returnMatch,
-          'quota_exceeded case must have a template-literal return',
-        );
-        const tpl = returnMatch[1];
-        assert.ok(
-          tpl.includes('${body.used') || tpl.includes('used'),
-          'quota_exceeded message must interpolate used',
+          apiSrc.indexOf("case 'unauthenticated'"),
         );
         assert.ok(
-          tpl.includes('${body.limit') || tpl.includes('limit'),
-          'quota_exceeded message must interpolate limit',
+          quotaBlock.includes("scanErrorMessage('quotaExceeded'"),
+          'quota_exceeded must resolve errors:scan.quotaExceeded',
+        );
+        assert.ok(
+          quotaBlock.includes('used:') && quotaBlock.includes('limit:'),
+          'quota_exceeded must interpolate used and limit',
+        );
+      },
+    );
+
+    await test(
+      'scan error copy ships in every full locale catalog',
+      () => {
+        const keys = [
+          'readImage',
+          'connection',
+          'unavailable',
+          'generic',
+          'imageTooLarge',
+          'timeout',
+          'quotaExceeded',
+          'unauthenticated',
+          'badRequest',
+          'parseFailed',
+          'internal',
+          'providerOverloaded',
+          'rateLimited',
+        ];
+        for (const locale of ['en', 'es-419', 'pt-BR']) {
+          const errors = JSON.parse(
+            readFileSync(
+              join(root, 'src/i18n/locales', locale, 'errors.json'),
+              'utf8',
+            ),
+          );
+          for (const key of keys) {
+            assert.equal(
+              typeof errors.scan?.[key],
+              'string',
+              `${locale} must ship errors.scan.${key}`,
+            );
+            assert.ok(
+              errors.scan[key].length > 0,
+              `${locale} errors.scan.${key} must not be empty`,
+            );
+          }
+        }
+        const en = JSON.parse(
+          readFileSync(join(root, 'src/i18n/locales/en/errors.json'), 'utf8'),
+        );
+        assert.ok(
+          en.scan.providerOverloaded.includes('busy'),
+          'English must not ship the Spanish saturation copy',
         );
       },
     );

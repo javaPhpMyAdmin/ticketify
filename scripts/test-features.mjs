@@ -2945,6 +2945,33 @@ async function run() {
     assert.equal(url, null);
   });
 
+
+// The scan flow resolves user-facing copy through i18next at call time. The
+// compiled api shares this module instance, so initializing the real i18n
+// runtime here proves the active language drives the error message (instead
+// of a hardcoded Spanish string). Default: es-419, the app's base locale.
+const i18next = require('i18next');
+i18next.init({
+  lng: 'es-419',
+  fallbackLng: 'es-419',
+  ns: ['errors'],
+  defaultNS: 'errors',
+  resources: {
+    'es-419': {
+      errors: JSON.parse(
+        readFileSync(join(root, 'src/i18n/locales/es-419/errors.json'), 'utf8'),
+      ),
+    },
+    en: {
+      errors: JSON.parse(
+        readFileSync(join(root, 'src/i18n/locales/en/errors.json'), 'utf8'),
+      ),
+    },
+  },
+  interpolation: { escapeValue: false },
+  initImmediate: false,
+});
+
   console.log('\n[tests] parseTicket edge-function wiring\n');
 
   await test('parseTicket maps a valid edge payload including payment_method', async () => {
@@ -3229,6 +3256,37 @@ async function run() {
         assert.match(err.message, /límite mensual de escaneos/);
         return true;
       },
+    );
+  });
+
+  await test('parseTicket localizes provider_overloaded to the active language', async () => {
+    resetAll();
+    expoFsMod.__setFileSource('file:///lang.jpg', { size: 1024, type: 'image/jpeg', base64: 'aGk=' });
+    stubMod.__setFunctionInvoke('parse-ticket', {
+      error: new supabaseJs.FunctionsHttpError(
+        new Response(JSON.stringify({ error: 'busy', code: 'provider_overloaded' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    });
+    await i18next.changeLanguage('en');
+    await assert.rejects(
+      () => ticketsMod.parseTicket('file:///lang.jpg'),
+      /scanning service is busy/,
+    );
+    await i18next.changeLanguage('es-419');
+    stubMod.__setFunctionInvoke('parse-ticket', {
+      error: new supabaseJs.FunctionsHttpError(
+        new Response(JSON.stringify({ error: 'busy', code: 'provider_overloaded' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    });
+    await assert.rejects(
+      () => ticketsMod.parseTicket('file:///lang.jpg'),
+      /servicio de escaneo está saturado/,
     );
   });
 

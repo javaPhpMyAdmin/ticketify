@@ -17,6 +17,7 @@
  * cancelled scan never leaves an orphaned object in the bucket.
  */
 import { FunctionsHttpError, FunctionsFetchError } from '@supabase/supabase-js';
+import i18next from 'i18next';
 
 import {
   SUPPORTED_CURRENCIES,
@@ -161,19 +162,35 @@ interface EdgeErrorBody {
 }
 
 // ---------------------------------------------------------------------------
-// User-facing copy (app copy style is neutral Spanish)
+// User-facing scan copy — resolved through i18next at call time so the
+// active device/app language wins (never a hardcoded Spanish string).
 // ---------------------------------------------------------------------------
 
-const READ_IMAGE_MESSAGE = 'No se pudo leer la imagen del ticket';
-const CONNECTION_MESSAGE =
-  'No se pudo conectar con el servicio de escaneo. Inténtalo de nuevo.';
-const UNAVAILABLE_MESSAGE =
-  'El escaneo no está disponible en este momento. Inténtalo de nuevo.';
-const GENERIC_PARSE_MESSAGE = 'No se pudo procesar el ticket. Inténtalo de nuevo.';
-const IMAGE_TOO_LARGE_MESSAGE =
-  'La imagen es demasiado grande para procesarla. Usa una foto más liviana.';
-const TIMEOUT_MESSAGE =
-  'El servicio de escaneo tardó demasiado. Inténtalo de nuevo.';
+type ScanErrorKey =
+  | 'readImage'
+  | 'connection'
+  | 'unavailable'
+  | 'generic'
+  | 'imageTooLarge'
+  | 'timeout'
+  | 'quotaExceeded'
+  | 'unauthenticated'
+  | 'badRequest'
+  | 'parseFailed'
+  | 'internal'
+  | 'providerOverloaded'
+  | 'rateLimited';
+
+function scanErrorMessage(
+  key: ScanErrorKey,
+  options?: Record<string, unknown>,
+): string {
+  // eslint-disable-next-line import/no-named-as-default-member
+  return i18next.t(
+    `errors:scan.${key}` as 'errors:scan.readImage',
+    options as never,
+  ) as unknown as string;
+}
 
 /**
  * Mirrors the edge function's MAX_BASE64_CHARS (9MB of base64 ≈ 6.75MB of
@@ -210,21 +227,24 @@ class ClientError extends Error {}
 function messageFromEdgeError(body: Partial<EdgeErrorBody>): string {
   switch (body.code) {
     case 'quota_exceeded':
-      return `Alcanzaste el límite mensual de escaneos (${body.used ?? '?'}/${body.limit ?? '?'}).`;
+      return scanErrorMessage('quotaExceeded', {
+        used: body.used ?? '?',
+        limit: body.limit ?? '?',
+      });
     case 'unauthenticated':
-      return 'Tu sesión expiró. Inicia sesión nuevamente.';
+      return scanErrorMessage('unauthenticated');
     case 'bad_request':
-      return 'La imagen del ticket no es válida. Toma otra foto e inténtalo de nuevo.';
+      return scanErrorMessage('badRequest');
     case 'parse_failed':
-      return 'No se pudo leer el ticket en la imagen. Toma una foto más clara e inténtalo de nuevo.';
+      return scanErrorMessage('parseFailed');
     case 'internal':
-      return 'Ocurrió un problema al procesar el ticket. Inténtalo de nuevo.';
+      return scanErrorMessage('internal');
     case 'provider_overloaded':
-      return 'El servicio de escaneo está saturado en este momento. Intentá de nuevo en unos segundos.';
+      return scanErrorMessage('providerOverloaded');
     case 'rate_limited':
-      return 'Escaneaste demasiados tickets en la última hora. Intentá de nuevo más tarde.';
+      return scanErrorMessage('rateLimited');
     default:
-      return GENERIC_PARSE_MESSAGE;
+      return scanErrorMessage('generic');
   }
 }
 
@@ -239,18 +259,18 @@ async function describeInvokeError(error: unknown): Promise<string> {
       const body = (await error.context.json()) as Partial<EdgeErrorBody>;
       return messageFromEdgeError(body);
     } catch {
-      return GENERIC_PARSE_MESSAGE;
+      return scanErrorMessage('generic');
     }
   }
   if (error instanceof FunctionsFetchError) {
     // The SDK aborts timed-out invokes with an AbortError — surface a
     // dedicated message instead of the generic connection copy.
     if (error.context?.name === 'AbortError') {
-      return TIMEOUT_MESSAGE;
+      return scanErrorMessage('timeout');
     }
-    return CONNECTION_MESSAGE;
+    return scanErrorMessage('connection');
   }
-  return GENERIC_PARSE_MESSAGE;
+  return scanErrorMessage('generic');
 }
 
 /** Raw base64 (no `data:` prefix) plus the file's MIME type. */
@@ -280,7 +300,7 @@ async function readLocalImage(imageUri: string): Promise<LocalImage> {
       throw new Error('image file is missing or empty');
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      throw new ClientError(IMAGE_TOO_LARGE_MESSAGE);
+      throw new ClientError(scanErrorMessage('imageTooLarge'));
     }
     const base64 = await file.base64();
     if (!base64) {
@@ -291,7 +311,7 @@ async function readLocalImage(imageUri: string): Promise<LocalImage> {
     if (err instanceof ClientError) {
       throw err;
     }
-    throw new Error(READ_IMAGE_MESSAGE);
+    throw new Error(scanErrorMessage('readImage'));
   }
 }
 
@@ -349,7 +369,7 @@ function toClientReceipt(data: unknown): ParsedReceipt {
     edge.items.length === 0
   ) {
     // The edge function validates its own payload; this guards the wire anyway.
-    throw new Error(GENERIC_PARSE_MESSAGE);
+    throw new Error(scanErrorMessage('generic'));
   }
   return {
     store: typeof edge.store_name === 'string' ? edge.store_name.trim() : '',
@@ -415,7 +435,7 @@ export async function parseTicket(imageUri: string): Promise<ParsedReceipt> {
   const { base64, mimeType } = await readLocalImage(imageUri);
 
   if (!isSupabaseConfigured) {
-    throw new Error(UNAVAILABLE_MESSAGE);
+    throw new Error(scanErrorMessage('unavailable'));
   }
 
   const { data, error } = await supabase.functions.invoke('parse-ticket', {

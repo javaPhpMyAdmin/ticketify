@@ -18,5 +18,20 @@
     "quantity_invalid": "Quantity must be a whole number greater than zero",
     "price_invalid": "Unit price cannot be negative",
     "total_invalid": "Total cannot be negative"
+  },
+  "scan": {
+    "readImage": "We couldn't read the receipt image.",
+    "connection": "We couldn't reach the scanning service. Try again.",
+    "unavailable": "Scanning isn't available right now. Try again.",
+    "generic": "We couldn't process the receipt. Try again.",
+    "imageTooLarge": "The image is too large to process. Use a smaller photo.",
+    "timeout": "The scanning service took too long. Try again.",
+    "quotaExceeded": "You reached the monthly scan limit ({{used}}/{{limit}}).",
+    "unauthenticated": "Your session expired. Sign in again.",
+    "badRequest": "The receipt image isn't valid. Take another photo and try again.",
+    "parseFailed": "We couldn't read the receipt in the image. Take a clearer photo and try again.",
+    "internal": "Something went wrong processing the receipt. Try again.",
+    "providerOverloaded": "The scanning service is busy right now. Try again in a few seconds.",
+    "rateLimited": "You scanned too many receipts in the last hour. Try again later."
   }
 }

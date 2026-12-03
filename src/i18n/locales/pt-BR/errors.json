@@ -18,5 +18,20 @@
     "quantity_invalid": "A quantidade deve ser um número inteiro maior que zero",
     "price_invalid": "O preço unitário não pode ser negativo",
     "total_invalid": "O total não pode ser negativo"
+  },
+  "scan": {
+    "readImage": "Não foi possível ler a imagem do recibo. Tente novamente.",
+    "connection": "Não foi possível conectar ao serviço de escaneamento. Tente novamente.",
+    "unavailable": "O escaneamento não está disponível no momento. Tente novamente.",
+    "generic": "Não foi possível processar o recibo. Tente novamente.",
+    "imageTooLarge": "A imagem é grande demais para processar. Use uma foto menor.",
+    "timeout": "O serviço de escaneamento demorou demais. Tente novamente.",
+    "quotaExceeded": "Você atingiu o limite mensal de escaneamentos ({{used}}/{{limit}}).",
+    "unauthenticated": "Sua sessão expirou. Entre novamente.",
+    "badRequest": "A imagem do recibo não é válida. Tire outra foto e tente novamente.",
+    "parseFailed": "Não foi possível ler o recibo na imagem. Tire uma foto mais nítida e tente novamente.",
+    "internal": "Ocorreu um problema ao processar o recibo. Tente novamente.",
+    "providerOverloaded": "O serviço de escaneamento está sobrecarregado no momento. Tente novamente em alguns segundos.",
+    "rateLimited": "Você escaneou muitos recibos na última hora. Tente novamente mais tarde."
   }
 }
