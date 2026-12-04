@@ -188,7 +188,15 @@ export function formatDeltaMagnitude(locale: string, magnitude: number): string 
 
 /** What the comparison is against — drives the sentence wording. */
 export type SpendDeltaComparison =
-  | { kind: 'month'; monthName: string }
+  | {
+      kind: 'month';
+      monthName: string;
+      /**
+       * True when the current figure is a month still in progress. The copy
+       * then reads "you've spent so far" instead of the past-tense sentence.
+       */
+      ongoing?: boolean;
+    }
   | { kind: 'average' };
 
 /**
@@ -205,7 +213,9 @@ export function formatSpendDeltaSentence(
 ): string {
   if (delta.direction === 'same') {
     return comparison.kind === 'month'
-      ? t('insightSame', { month: comparison.monthName })
+      ? comparison.ongoing
+        ? t('insightCurrentSame', { month: comparison.monthName })
+        : t('insightSame', { month: comparison.monthName })
       : t('runRateFallbackSameAmount', {});
   }
 
@@ -213,6 +223,19 @@ export function formatSpendDeltaSentence(
   const amount = formatCurrency(delta.deltaAmount, delta.currency);
 
   if (comparison.kind === 'month') {
+    if (comparison.ongoing) {
+      return delta.direction === 'up'
+        ? t('insightCurrentMoreWithAmount', {
+            amount,
+            month: comparison.monthName,
+            pct,
+          })
+        : t('insightCurrentLessWithAmount', {
+            amount,
+            month: comparison.monthName,
+            pct,
+          });
+    }
     return delta.direction === 'up'
       ? t('insightMoreWithAmount', {
           amount,
@@ -229,4 +252,37 @@ export function formatSpendDeltaSentence(
   return delta.direction === 'up'
     ? t('runRateFallbackMoreAmount', { amount, pct })
     : t('runRateFallbackLessAmount', { amount, pct });
+}
+
+/**
+ * Build the localized sentence for the "Wants / Snacks" micro-spending
+ * comparison. It mirrors `formatSpendDeltaSentence` but reads the `settings`
+ * micro-insight keys and distinguishes a current (ongoing) month from a past
+ * one, so the callout says "you've spent so far" only while the month is live.
+ */
+export function formatMicroSpendDeltaSentence(
+  delta: Pick<SpendDelta, 'direction' | 'deltaPct' | 'deltaAmount' | 'currency'>,
+  monthName: string,
+  ongoing: boolean,
+  t: SpendDeltaTranslate,
+  locale: string,
+): string {
+  if (delta.direction === 'same') {
+    return ongoing
+      ? t('microInsightCurrentSame', { month: monthName })
+      : t('microInsightPastSame', { month: monthName });
+  }
+
+  const pct = formatDeltaMagnitude(locale, Math.abs(delta.deltaPct));
+  const amount = formatCurrency(delta.deltaAmount, delta.currency);
+
+  if (ongoing) {
+    return delta.direction === 'up'
+      ? t('microInsightCurrentMoreWithAmount', { amount, month: monthName, pct })
+      : t('microInsightCurrentLessWithAmount', { amount, month: monthName, pct });
+  }
+
+  return delta.direction === 'up'
+    ? t('microInsightPastMoreWithAmount', { amount, month: monthName, pct })
+    : t('microInsightPastLessWithAmount', { amount, month: monthName, pct });
 }

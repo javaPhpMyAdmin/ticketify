@@ -338,6 +338,7 @@ export default function AnalyticsScreen() {
           deltaAmount={headlineDeltaAmount}
           currency={currency}
           previousMonthName={previousMonthName}
+          isCurrentMonth={monthKey === currentMonthKey()}
           isLoading={viewMode === 'household' && monthTotalsLoading}
         />
         <ChartsEntryCard isPro={isPro} />

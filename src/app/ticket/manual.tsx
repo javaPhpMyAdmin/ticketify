@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  TextInput,
+} from 'react-native';
 import { router, Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -402,6 +408,22 @@ export default function ManualEntryScreen() {
                         >
                           <Chip label={categoryLabel} />
                         </Pressable>
+                        <View style={styles.impulseRow}>
+                          <Text style={styles.impulseLabel}>
+                            {t('tickets:impulseLabel')}
+                          </Text>
+                          <Switch
+                            value={item.is_impulse}
+                            onValueChange={(value) =>
+                              upsertItem({ ...item, is_impulse: value })
+                            }
+                            trackColor={{
+                              true: colors.primary,
+                              false: colors.divider,
+                            }}
+                            accessibilityLabel={`${t('tickets:impulseLabel')} ${item.name}`}
+                          />
+                        </View>
                       </View>
                     </View>
                   );
@@ -632,7 +654,22 @@ const styles = StyleSheet.create({
   },
   itemCategoryRow: {
     marginTop: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
     backgroundColor: 'transparent',
+  },
+  impulseRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: 'transparent',
+  },
+  impulseLabel: {
+    ...typography.labelSm,
+    color: colors.textPrimary,
+    fontWeight: '600',
   },
   itemBlock: {
     backgroundColor: 'transparent',

@@ -49,6 +49,11 @@ interface HouseholdCardProps {
   deltaAmount?: number | null;
   /** Localized comparison-month name used by the badge sentence. */
   previousMonthName?: string | null;
+  /**
+   * True when the selected month is the one still in progress. The badge then
+   * reads "you've spent so far" instead of the past-tense sentence.
+   */
+  isCurrentMonth?: boolean;
   /** True while the household total query is loading. */
   isLoading: boolean;
 }
@@ -161,6 +166,7 @@ export function HouseholdCard({
   changePct,
   deltaAmount,
   previousMonthName,
+  isCurrentMonth = false,
   isLoading,
 }: HouseholdCardProps) {
   const { t } = useTranslation(['household', 'analytics']);
@@ -209,7 +215,11 @@ export function HouseholdCard({
           deltaAmount: deltaAmount as number,
           currency,
         },
-        { kind: 'month', monthName: previousMonthName as string },
+        {
+          kind: 'month',
+          monthName: previousMonthName as string,
+          ongoing: isCurrentMonth,
+        },
         translate,
         locale,
       )

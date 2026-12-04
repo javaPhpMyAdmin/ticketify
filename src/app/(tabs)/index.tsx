@@ -179,6 +179,23 @@ export default function HomeScreen() {
     [monthList, householdTotal, monthKey, catalog, currency],
   );
 
+  // Previous-month snacks total powers the micro-spending comparison badge on
+  // the budget callout. Derived from THAT month's full rows (never the current
+  // month's store) and bound to the viewer unit, exactly like `monthFeed`.
+  const previousMonth = previousMonthKey(monthKey);
+  const { data: previousMonthList } = useMonthReceipts(previousMonth);
+  const previousMonthFeed = useMemo(
+    () =>
+      mapPurchaseRowsToHomeFeed(
+        previousMonthList,
+        null,
+        previousMonth,
+        catalog,
+        currency,
+      ),
+    [previousMonthList, previousMonth, catalog, currency],
+  );
+
   // Section-title counter with the origin breakdown (migration 0029):
   // "N tickets" while the month has no manual entries — the exact previous
   // copy — and "N tickets escaneados · M manual" (per-segment plural) once
@@ -325,6 +342,12 @@ export default function HomeScreen() {
                   }
                   showCallout
                   wantsSnacksTotal={monthFeed.wantsSnacksTotal}
+                  previousMonthSnacksTotal={previousMonthFeed.wantsSnacksTotal}
+                  previousMonthName={
+                    monthKeyToMonthName(locale, previousMonth) ||
+                    previousMonth
+                  }
+                  isCurrentMonth={monthKey === currentMonthKey()}
                   onPressSnacks={() => setSnacksOpen(true)}
                 />
                 {/* Background refetch failed but the last good budget is on
@@ -355,9 +378,10 @@ export default function HomeScreen() {
                   changePct={householdChangePct}
                   deltaAmount={householdDelta?.deltaAmount ?? null}
                   previousMonthName={
-                    monthKeyToMonthName(locale, previousMonthKey(monthKey)) ||
-                    previousMonthKey(monthKey)
+                    monthKeyToMonthName(locale, previousMonth) ||
+                    previousMonth
                   }
+                  isCurrentMonth={monthKey === currentMonthKey()}
                   isLoading={feedLoading}
                 />
               )

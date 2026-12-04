@@ -155,14 +155,16 @@ export function autoTotal(items: ReviewItem[]): number {
  * Constructs a ReviewItem from the raw fields the user enters in the
  * item editor modal.  `total_price` is forced to qty×unit_price
  * (defense in depth; the RPC also recomputes server-side — migration
- * 0023 line 195).  Category defaults to 'otros' fallback, `is_impulse`
- * is always false on manual entry (no impulse flag at creation).
+ * 0023 line 195).  Category defaults to 'otros' fallback. Manual entry
+ * defaults the impulse flag to false; the caller may pass an explicit
+ * value so the screen's switch can seed a newly created item.
  */
 export function buildEditorReviewItem(opts: {
   name: string;
   quantity: number;
   unit_price: number;
   category_id?: string | null;
+  is_impulse?: boolean;
 }): ReviewItem {
   const name = opts.name.trim();
   return {
@@ -172,7 +174,7 @@ export function buildEditorReviewItem(opts: {
     unit_price: opts.unit_price,
     total_price: opts.quantity * opts.unit_price,
     category_id: opts.category_id ?? null,
-    is_impulse: false,
+    is_impulse: opts.is_impulse ?? false,
     ai_suggested_category_id: null,
   };
 }

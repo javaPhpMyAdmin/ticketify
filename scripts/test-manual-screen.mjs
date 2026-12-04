@@ -877,6 +877,22 @@ async function manualFormTests(form) {
     assert.ok(built.temp_id.length > 0, 'has a temp_id');
   });
 
+  await test('buildEditorReviewItem: impulse flag defaults false and round-trips an explicit value', () => {
+    const off = buildEditorReviewItem({
+      name: 'Pan',
+      quantity: 1,
+      unit_price: 10,
+    });
+    assert.equal(off.is_impulse, false, 'a fresh manual item defaults to no impulse');
+    const on = buildEditorReviewItem({
+      name: 'Pan',
+      quantity: 1,
+      unit_price: 10,
+      is_impulse: true,
+    });
+    assert.equal(on.is_impulse, true, 'the explicit impulse flag is preserved');
+  });
+
   await test('buildEditorReviewItem: empty name falls back to Sin nombre', () => {
     const built = buildEditorReviewItem({
       name: '   ',
@@ -2364,6 +2380,23 @@ async function editorWiringTests() {
       matches && matches.length >= 2,
       'add (buildEditorReviewItem) AND edit (spread) must both write the round-tripped category, got: ' +
         (matches?.length ?? 0),
+    );
+  });
+
+  await test('manual: list rows expose an impulse switch wired to upsertItem', () => {
+    assert.match(
+      manualSource,
+      /<Switch[\s\S]*?value=\{item\.is_impulse\}/,
+      'each manual item row must render a switch bound to the item impulse flag',
+    );
+    assert.match(
+      manualSource,
+      /upsertItem\(\{ \.\.\.item, is_impulse: value \}\)/,
+      'toggling the switch must update the draft item through upsertItem',
+    );
+    assert.ok(
+      manualSource.includes("t('tickets:impulseLabel')"),
+      'the manual switch must use the shared localized impulse label',
     );
   });
 

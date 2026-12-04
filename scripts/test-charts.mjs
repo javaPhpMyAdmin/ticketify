@@ -301,6 +301,7 @@ async function run() {
     buildResolvedSpendDelta,
     deriveSpendDeltaDirection,
     formatDeltaMagnitude,
+    formatMicroSpendDeltaSentence,
     formatSpendDeltaSentence,
     hasCompleteSpendComparison,
   } = spendDeltaMod;
@@ -1012,6 +1013,48 @@ async function run() {
     );
   });
 
+  await test('formatSpendDeltaSentence ongoing month uses the current-month copy in all three locales', () => {
+    const amount = formatCurrency(40, 'UYU');
+    const currentCases = [
+      {
+        locale: 'en',
+        more: `You've spent ${amount} more than in Julio (+12.0%).`,
+        less: `You've spent ${amount} less than in Julio (-12.0%).`,
+        same: "You've spent the same as in Julio.",
+      },
+      {
+        locale: 'es-419',
+        more: `Llevas gastado ${amount} más que en Julio (+12,0%).`,
+        less: `Llevas gastado ${amount} menos que en Julio (-12,0%).`,
+        same: 'Llevas gastado lo mismo que en Julio.',
+      },
+      {
+        locale: 'pt-BR',
+        more: `Você já gastou ${amount} a mais do que em Julio (+12,0%).`,
+        less: `Você já gastou ${amount} a menos do que em Julio (-12,0%).`,
+        same: 'Você já gastou o mesmo que em Julio.',
+      },
+    ];
+    for (const scenario of currentCases) {
+      const catalog = resolveAnalyticsThroughChain(scenario.locale);
+      const t = (key, options) =>
+        Object.entries(options).reduce(
+          (copy, [token, value]) => copy.split(`{{${token}}}`).join(value),
+          catalog[key],
+        );
+      const run = (direction, deltaPct, deltaAmount) =>
+        formatSpendDeltaSentence(
+          { direction, deltaPct, deltaAmount, currency: 'UYU' },
+          { kind: 'month', monthName: 'Julio', ongoing: true },
+          t,
+          scenario.locale,
+        );
+      assert.equal(run('up', 12, 40), scenario.more, `${scenario.locale} ongoing more`);
+      assert.equal(run('down', -12, 40), scenario.less, `${scenario.locale} ongoing less`);
+      assert.equal(run('same', 0, 0), scenario.same, `${scenario.locale} ongoing same`);
+    }
+  });
+
   await test('formatSpendDeltaSentence "your average" fallback uses the shipped copy in all three locales', () => {
     // The RunRateCard fallback branch must say "your average", never a real
     // month name. Assert the EXACT shipped sentence per locale (the amount
@@ -1068,6 +1111,179 @@ async function run() {
         );
       }
     }
+  });
+
+  await test('formatMicroSpendDeltaSentence switches between ongoing and past copy in all three locales', () => {
+    const amount = formatCurrency(40, 'UYU');
+    const cases = [
+      {
+        locale: 'en',
+        ongoing: {
+          more: `You've spent ${amount} more on wants this month than in Julio (+12.0%).`,
+          less: `You've spent ${amount} less on wants this month than in Julio (-12.0%).`,
+          same: "You've spent the same on wants this month as in Julio.",
+        },
+        past: {
+          more: `You spent ${amount} more on wants than in Julio (+12.0%).`,
+          less: `You spent ${amount} less on wants than in Julio (-12.0%).`,
+          same: 'You spent the same on wants as in Julio.',
+        },
+      },
+      {
+        locale: 'es-419',
+        ongoing: {
+          more: `Llevas gastado ${amount} más en antojos este mes que en Julio (+12,0%).`,
+          less: `Llevas gastado ${amount} menos en antojos este mes que en Julio (-12,0%).`,
+          same: 'Llevas gastado lo mismo en antojos este mes que en Julio.',
+        },
+        past: {
+          more: `Gastaste ${amount} más en antojos que en Julio (+12,0%).`,
+          less: `Gastaste ${amount} menos en antojos que en Julio (-12,0%).`,
+          same: 'Gastaste lo mismo en antojos que en Julio.',
+        },
+      },
+      {
+        locale: 'pt-BR',
+        ongoing: {
+          more: `Você já gastou ${amount} a mais em desejos este mês que em Julio (+12,0%).`,
+          less: `Você já gastou ${amount} a menos em desejos este mês que em Julio (-12,0%).`,
+          same: 'Você já gastou o mesmo em desejos este mês que em Julio.',
+        },
+        past: {
+          more: `Você gastou ${amount} a mais em desejos que em Julio (+12,0%).`,
+          less: `Você gastou ${amount} a menos em desejos que em Julio (-12,0%).`,
+          same: 'Você gastou o mesmo em desejos que em Julio.',
+        },
+      },
+    ];
+    for (const scenario of cases) {
+      const catalog = JSON.parse(
+        readFileSync(
+          join(root, 'src', 'i18n', 'locales', scenario.locale, 'settings.json'),
+          'utf8',
+        ),
+      );
+      const t = (key, options) =>
+        Object.entries(options).reduce(
+          (copy, [token, value]) => copy.split(`{{${token}}}`).join(value),
+          catalog[key],
+        );
+      const delta = (direction, deltaPct, deltaAmount) => ({
+        direction,
+        deltaPct,
+        deltaAmount,
+        currency: 'UYU',
+      });
+      const run = (ongoing, direction, deltaPct, deltaAmount) =>
+        formatMicroSpendDeltaSentence(
+          delta(direction, deltaPct, deltaAmount),
+          'Julio',
+          ongoing,
+          t,
+          scenario.locale,
+        );
+      for (const ongoing of [true, false]) {
+        const expected = ongoing ? scenario.ongoing : scenario.past;
+        const label = ongoing ? 'ongoing' : 'past';
+        assert.equal(
+          run(ongoing, 'up', 12, 40),
+          expected.more,
+          `${scenario.locale} ${label} more`,
+        );
+        assert.equal(
+          run(ongoing, 'down', -12, 40),
+          expected.less,
+          `${scenario.locale} ${label} less`,
+        );
+        assert.equal(
+          run(ongoing, 'same', 0, 0),
+          expected.same,
+          `${scenario.locale} ${label} same`,
+        );
+      }
+    }
+  });
+
+  await test('source pin: budget callout gates its comparison on a real previous total', () => {
+    const budgetSource = readFileSync(
+      join(root, 'src', 'features', 'budget', 'components', 'MonthlyBudgetCard.tsx'),
+      'utf8',
+    );
+    assert.match(
+      budgetSource,
+      /previousMonthSnacksTotal/,
+      'the card must accept the previous month total',
+    );
+    assert.match(
+      budgetSource,
+      /buildSpendDelta\(/,
+      'the badge must be derived through the shared delta helper',
+    );
+    assert.match(
+      budgetSource,
+      /formatMicroSpendDeltaSentence\(/,
+      'the badge must render the localized micro-spending sentence',
+    );
+    assert.match(
+      budgetSource,
+      /hasCompleteSpendComparison\(/,
+      'the badge must hide on an incomplete comparison',
+    );
+    assert.match(
+      budgetSource,
+      /isCurrentMonth/,
+      'the copy must distinguish the ongoing month from a past one',
+    );
+    // The pill owns its own row above the kicker/amount: a long sentence must
+    // not push the figure outside the callout.
+    const badgeIndex = budgetSource.indexOf('styles.microBadgeRow');
+    const contentIndex = budgetSource.indexOf('styles.calloutHeader');
+    assert.ok(
+      badgeIndex !== -1 && contentIndex !== -1 && badgeIndex < contentIndex,
+      'the comparison pill must render before the callout content',
+    );
+    const pressableBlock = budgetSource.match(
+      /calloutPressable:\s*\{[\s\S]*?\n  \},/,
+    )?.[0];
+    assert.ok(
+      pressableBlock && !pressableBlock.includes('flexDirection'),
+      'the callout must stack its children instead of laying them side by side',
+    );
+    // The title and the amount (with its "this month" label) share ONE row:
+    // the badge stays above, but the two blocks are side by side.
+    const rowBlock = budgetSource.match(
+      /calloutRow:\s*\{[\s\S]*?\n  \},/,
+    )?.[0];
+    assert.ok(
+      rowBlock && rowBlock.includes("flexDirection: 'row'"),
+      'the callout content must lay the title and amount side by side',
+    );
+    const rowBodyIndex = budgetSource.indexOf('styles.calloutRow');
+    const headerInRow = budgetSource.indexOf('styles.calloutHeader', rowBodyIndex);
+    const amountInRow = budgetSource.indexOf('styles.calloutAmountBlock', rowBodyIndex);
+    assert.ok(
+      rowBodyIndex !== -1 && headerInRow > rowBodyIndex && amountInRow > headerInRow,
+      'the amount and "this month" must render on the same line as the title',
+    );
+    // A zero baseline yields null from buildSpendDelta, which keeps the badge
+    // hidden instead of fabricating a percentage.
+    assert.equal(
+      buildSpendDelta(50, 0, 'UYU'),
+      null,
+      'a zero previous total must produce no comparison',
+    );
+  });
+
+  await test('source pin: analytics overview receives the current-month flag', () => {
+    const analyticsSource = readFileSync(
+      join(root, 'src', 'app', '(tabs)', 'analytics.tsx'),
+      'utf8',
+    );
+    assert.match(
+      analyticsSource,
+      /isCurrentMonth=\{monthKey === currentMonthKey\(\)\}/,
+      'the overview card must use the ongoing copy only for the current month',
+    );
   });
 
   console.log('\n[tests] aggregateMonthlyDelta\n');
@@ -3283,15 +3499,20 @@ async function run() {
 
   console.log('\n[tests] Comparison gating wiring (source pins)\n');
 
-  await test('source pin: run-rate gates the badge + amount on a complete comparison', () => {
+  await test('source pin: run-rate card omits the previous-month comparison', () => {
     const runRateSource = readFileSync(
       join(root, 'src', 'features', 'home', 'components', 'RunRateCard.tsx'),
       'utf8',
     );
-    assert.match(
+    assert.doesNotMatch(
       runRateSource,
       /hasCompleteSpendComparison\(/,
-      'the card must share the comparison gate, never a pct-only fallback',
+      'the card must not gate a comparison badge',
+    );
+    assert.doesNotMatch(
+      runRateSource,
+      /formatSpendDeltaSentence\(/,
+      'the card must not render a comparison sentence',
     );
     assert.doesNotMatch(
       runRateSource,
@@ -3301,51 +3522,11 @@ async function run() {
     assert.match(
       runRateSource,
       /runRateA11yNoDelta/,
-      'the accessible label must branch to the no-amount variant when incomplete',
+      'the accessible label must stay the no-delta variant',
     );
   });
 
-  await test('run-rate a11y for a JPY sub-unit move says "same" without a contradicting percentage', async () => {
-    // Regression: JPY 100 vs 99.6 rounds to a 0 JPY amount, so the visible
-    // chip reads "same". The accessible label used the RAW result.deltaPct
-    // and announced "0,4% (¥0)" — a figure the card never shows.
-    let renderer;
-    await act(async () => {
-      renderer = TestRenderer.create(
-        React.createElement(RunRateCard, {
-          result: {
-            mtd: 100,
-            baseline: 99.6,
-            deltaPct: 0.4,
-            projection: 3000,
-            source: 'mom',
-          },
-          currency: 'JPY',
-          monthKey: '2026-08',
-        }),
-      );
-    });
-    const visibleTexts = renderer.root
-      .findAllByType('Text')
-      .map((node) => hostText(node));
-    assert.ok(
-      visibleTexts.some((copy) => copy.includes('lo mismo')),
-      'the visible badge must read "same"',
-    );
-    const label = renderer.root.findByType('Pressable').props.accessibilityLabel;
-    assert.ok(label.includes('mes anterior'), 'the label keeps the source clause');
-    assert.ok(
-      !label.includes('%'),
-      'a same move must not announce a percentage the visible chip does not show',
-    );
-    assert.ok(
-      !label.includes('0,4') && !label.includes('0.4'),
-      'the raw sub-unit percentage must never leak into the label',
-    );
-    await act(async () => renderer.unmount());
-  });
-
-  await test('run-rate a11y announces the localized signed magnitude for a real move', async () => {
+  await test('run-rate card renders MTD + projection and no comparison text', async () => {
     let renderer;
     await act(async () => {
       renderer = TestRenderer.create(
@@ -3362,11 +3543,28 @@ async function run() {
         }),
       );
     });
-    const label = renderer.root.findByType('Pressable').props.accessibilityLabel;
+    const visibleTexts = renderer.root
+      .findAllByType('Text')
+      .map((node) => hostText(node));
     assert.ok(
-      label.includes('+20,0%'),
-      'the a11y percentage must use the active locale decimal mark, matching the chip',
+      visibleTexts.some((copy) => copy.includes('RITMO DEL MES')),
+      'the card still renders its kicker',
     );
+    assert.ok(
+      visibleTexts.some((copy) => copy.includes('120')),
+      'the card still renders the MTD figure',
+    );
+    assert.ok(
+      !visibleTexts.some(
+        (copy) => copy.includes('más que en') || copy.includes('vs '),
+      ),
+      'the card must not render a comparison sentence',
+    );
+    const label = renderer.root.findByType('Pressable').props.accessibilityLabel;
+    assert.ok(label.includes('Ritmo de gasto'), 'the label still names the pace');
+    assert.ok(!label.includes('mes anterior'), 'the label must not name a source');
+    assert.ok(!label.includes('vs '), 'the label must not carry a comparison');
+    assert.ok(!label.includes('%'), 'the label must not announce a percentage');
     await act(async () => renderer.unmount());
   });
 
@@ -3620,7 +3818,6 @@ async function run() {
       'src/features/charts/components/StoreBars.tsx',
       'src/features/charts/components/InsightHeroCard.tsx',
       'src/features/analytics/components/MonthlyOverviewCard.tsx',
-      'src/features/home/components/RunRateCard.tsx',
       'src/features/household/components/HouseholdCard.tsx',
     ];
     for (const relative of chipSources) {
@@ -3642,7 +3839,6 @@ async function run() {
       { file: 'src/features/charts/components/StoreBars.tsx', box: 'deltaChip', text: 'deltaChipText' },
       { file: 'src/features/charts/components/InsightHeroCard.tsx', box: 'chip', text: 'chipText' },
       { file: 'src/features/analytics/components/MonthlyOverviewCard.tsx', box: 'badge', text: 'badgeText' },
-      { file: 'src/features/home/components/RunRateCard.tsx', box: 'badge', text: 'badgeText' },
       { file: 'src/features/household/components/HouseholdCard.tsx', box: 'badge', text: 'badgeText' },
     ];
     const styleBlock = (source, name) => {
@@ -4434,6 +4630,41 @@ async function run() {
     await act(async () => renderer.unmount());
   });
 
+  await test('overview card uses the ongoing copy when the selected month is current', async () => {
+    let renderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(MonthlyOverviewCard, {
+          totals: [{ currency: 'UYU', total: 188 }],
+          changePct: 88.2,
+          deltaAmount: 88,
+          previousMonthName: 'Octubre',
+          isCurrentMonth: true,
+          currency: 'UYU',
+        }),
+      );
+    });
+    const texts = renderer.root.findAllByType('Text').map((node) => {
+      const children = Array.isArray(node.props.children)
+        ? node.props.children
+        : [node.props.children];
+      return children
+        .filter((child) => typeof child === 'string' || typeof child === 'number')
+        .join('');
+    });
+    const badge = texts.find((copy) => copy.includes('Octubre'));
+    assert.ok(badge, 'the badge must name the comparison month');
+    assert.ok(
+      badge.includes('Llevas gastado'),
+      'a current month must use the ongoing copy',
+    );
+    assert.ok(
+      !badge.includes('Gastaste'),
+      'a current month must not use the past-tense sentence',
+    );
+    await act(async () => renderer.unmount());
+  });
+
   await test('overview card hides the badge when the amount is missing', async () => {
     let renderer;
     await act(async () => {
@@ -4492,6 +4723,41 @@ async function run() {
       'the badge must show the absolute amount',
     );
     assert.ok(badge.includes('88,2%'), 'the badge must show the percentage');
+    await act(async () => renderer.unmount());
+  });
+
+  await test('household card uses the ongoing copy when the selected month is current', async () => {
+    let renderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(HouseholdCard, {
+          householdTotals: [{ currency: 'UYU', total: 188 }],
+          changePct: 88.2,
+          deltaAmount: 88,
+          previousMonthName: 'Octubre',
+          isCurrentMonth: true,
+          isLoading: false,
+        }),
+      );
+    });
+    const texts = renderer.root.findAllByType('Text').map((node) => {
+      const children = Array.isArray(node.props.children)
+        ? node.props.children
+        : [node.props.children];
+      return children
+        .filter((child) => typeof child === 'string' || typeof child === 'number')
+        .join('');
+    });
+    const badge = texts.find((copy) => copy.includes('Octubre'));
+    assert.ok(badge, 'the badge must name the comparison month');
+    assert.ok(
+      badge.includes('Llevas gastado'),
+      'a current month must use the ongoing copy',
+    );
+    assert.ok(
+      !badge.includes('Gastaste'),
+      'a current month must not use the past-tense sentence',
+    );
     await act(async () => renderer.unmount());
   });
 

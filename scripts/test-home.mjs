@@ -1312,28 +1312,27 @@ async function run() {
     );
   });
 
-  // The run-rate trend badge must not overlap the "RITMO DEL MES" kicker
-  // on narrow screens: it lives in its own top-right flow row instead of
-  // floating absolutely over the content.
-  await test('run-rate badge owns its own top-right row (source pin)', () => {
+  // The run-rate card no longer carries a month-over-month comparison badge,
+  // so there is no badge row that could overlap the kicker.
+  await test('run-rate card omits the comparison badge row (source pin)', () => {
     const src = readFileSync(
       join(root, 'src/features/home/components/RunRateCard.tsx'),
       'utf8',
     );
-    assert.match(
+    assert.doesNotMatch(
       src,
       /styles\.badgeRow/,
-      'the badge must render inside the dedicated badge row',
+      'the comparison badge row must be gone',
     );
-    assert.match(
+    assert.doesNotMatch(
       src,
-      /badgeRow:\s*\{[\s\S]*?justifyContent: 'flex-end'/,
-      'the badge row must right-align the badge',
+      /badgeRow:\s*\{/,
+      'the badge row style must be gone',
     );
     assert.doesNotMatch(
       src,
       /position: 'absolute'/,
-      'the badge must not float over the kicker',
+      'the card must not float a badge over the kicker',
     );
   });
 

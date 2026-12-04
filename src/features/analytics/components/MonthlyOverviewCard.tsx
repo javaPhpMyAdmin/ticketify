@@ -33,6 +33,11 @@ export interface MonthlyOverviewCardProps {
   deltaAmount?: number | null;
   /** Name of the comparison month, e.g. "Julio" — shown in the badge. */
   previousMonthName: string;
+  /**
+   * True when the selected month is still in progress. The badge then reads
+   * "you've spent so far" instead of the past-tense sentence.
+   */
+  isCurrentMonth?: boolean;
   /** Viewer currency fallback for groups without a unit (legacy rows). */
   currency: string;
   /**
@@ -55,6 +60,7 @@ export function MonthlyOverviewCard({
   changePct,
   deltaAmount,
   previousMonthName,
+  isCurrentMonth = false,
   currency: viewerCurrency,
   isLoading = false,
 }: MonthlyOverviewCardProps) {
@@ -81,7 +87,11 @@ export function MonthlyOverviewCard({
           deltaAmount: deltaAmount as number,
           currency: viewerCurrency,
         },
-        { kind: 'month', monthName: previousMonthName },
+        {
+          kind: 'month',
+          monthName: previousMonthName,
+          ongoing: isCurrentMonth,
+        },
         translate,
         locale,
       )
