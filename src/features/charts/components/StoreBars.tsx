@@ -66,6 +66,11 @@ export interface StoreBarsProps {
   /** Localized previous-month name used by the chip and its a11y copy. */
   previousMonthName: string;
   /**
+   * True when the selected month is still in progress. The comparison then
+   * uses the ongoing "you've spent so far" copy instead of past tense.
+   */
+  isCurrentMonth?: boolean;
+  /**
    * Comparison source state. `ready` (the default, and the only state that
    * shows delta chips) keeps the existing layout; `loading` and `unavailable`
    * add an explicit localized status label instead of silently hiding chips.
@@ -79,7 +84,6 @@ interface StoreDeltaPresentation {
    * in the row's accessibility label — one readable sentence, not two.
    */
   sentence: string;
-  chipBackground: string;
   chipForeground: string;
   iconName?: 'arrow.up.right' | 'arrow.down.right';
 }
@@ -96,6 +100,7 @@ function getStoreDeltaPresentation(
   currency: string,
   t: SpendDeltaTranslate,
   locale: string,
+  isCurrentMonth: boolean,
 ): StoreDeltaPresentation | null {
   const pct =
     typeof deltaPct === 'number' && Number.isFinite(deltaPct) ? deltaPct : null;
@@ -117,16 +122,10 @@ function getStoreDeltaPresentation(
   return {
     sentence: formatSpendDeltaSentence(
       { direction: dir, deltaPct: pct, deltaAmount: amount, currency },
-      { kind: 'month', monthName: previousMonthName },
+      { kind: 'month', monthName: previousMonthName, ongoing: isCurrentMonth },
       t,
       locale,
     ),
-    chipBackground:
-      dir === 'up'
-        ? colors.dangerContainer
-        : dir === 'down'
-          ? colors.primaryContainer
-          : colors.chipBg,
     chipForeground:
       dir === 'up'
         ? colors.danger
@@ -149,26 +148,19 @@ function StoreDeltaChip({
 }) {
   return (
     <View style={styles.deltaRow}>
-      <View
-        style={[
-          styles.deltaChip,
-          { backgroundColor: presentation.chipBackground },
-        ]}
+      {presentation.iconName ? (
+        <Icon
+          name={presentation.iconName}
+          size={12}
+          color={presentation.chipForeground}
+        />
+      ) : null}
+      <Text
+        accessible={false}
+        style={[styles.deltaChipText, { color: presentation.chipForeground }]}
       >
-        {presentation.iconName ? (
-          <Icon
-            name={presentation.iconName}
-            size={12}
-            color={presentation.chipForeground}
-          />
-        ) : null}
-        <Text
-          accessible={false}
-          style={[styles.deltaChipText, { color: presentation.chipForeground }]}
-        >
-          {presentation.sentence}
-        </Text>
-      </View>
+        {presentation.sentence}
+      </Text>
     </View>
   );
 }
@@ -210,6 +202,7 @@ export function StoreBars({
   currency = 'UYU',
   emptyHeight = 120,
   previousMonthName,
+  isCurrentMonth = false,
   comparisonStatus = 'ready',
 }: StoreBarsProps) {
   // PR 3 (`app-i18n`): the empty-state copy and the per-row a11y label
@@ -254,6 +247,7 @@ export function StoreBars({
                 currency,
                 translate,
                 locale,
+                isCurrentMonth,
               )
             : null;
         const baseLabel = t('analytics:storeBarRowA11y', {
@@ -328,14 +322,9 @@ const styles = StyleSheet.create({
   },
   deltaRow: {
     flexDirection: 'row',
-  },
-  deltaChip: {
-    flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radii.full,
+    paddingVertical: spacing.sm,
     maxWidth: '100%',
     flexShrink: 1,
     minWidth: 0,

@@ -3769,8 +3769,8 @@ async function run() {
     assert.match(source, /function StoreDeltaChip\(/);
     assert.match(
       source,
-      /getStoreDeltaPresentation\(\s*store\.deltaPct,\s*store\.deltaAmount,\s*previousMonthName,\s*currency,\s*translate,\s*locale,?\s*\)/,
-      'the row map must delegate all delta derivation (pct + amount) to the helper',
+      /getStoreDeltaPresentation\(\s*store\.deltaPct,\s*store\.deltaAmount,\s*previousMonthName,\s*currency,\s*translate,\s*locale,\s*isCurrentMonth,?\s*\)/,
+      'the row map must delegate all delta derivation (pct + amount + ongoing) to the helper',
     );
     assert.match(source, /<StoreDeltaChip presentation=\{delta\} \/>/);
     assert.doesNotMatch(source, /const direction =/, 'no direction ternary in the row map');
@@ -3836,7 +3836,7 @@ async function run() {
     // carries the full responsive recipe and its label is shrinkable; a fixed
     // width or a truncating `numberOfLines` would clip the amount again.
     const pills = [
-      { file: 'src/features/charts/components/StoreBars.tsx', box: 'deltaChip', text: 'deltaChipText' },
+      { file: 'src/features/charts/components/StoreBars.tsx', box: 'deltaRow', text: 'deltaChipText' },
       { file: 'src/features/charts/components/InsightHeroCard.tsx', box: 'chip', text: 'chipText' },
       { file: 'src/features/analytics/components/MonthlyOverviewCard.tsx', box: 'badge', text: 'badgeText' },
       { file: 'src/features/household/components/HouseholdCard.tsx', box: 'badge', text: 'badgeText' },
@@ -3929,13 +3929,17 @@ async function run() {
     return `${base} ${direction}`;
   };
 
-  await test('an increased store renders a light-red chip with amount + percentage, announced once', () => {
+  await test('an increased store renders a red text comparison (no badge background), announced once', () => {
     assert.equal(storeRows.length, storeDeltaRows.length, 'one pressable per store');
     const sentence = `Gastaste ${formatCurrency(20, 'UYU')} más que en Julio (+20,0%).`;
     const chip = storeChipText(sentence);
-    assert.ok(chip, 'the visible chip must show the whole amount + percentage sentence');
-    // host Text → stub Text component → host chip View.
-    assert.equal(styleOf(chip.parent.parent).backgroundColor, colors.dangerContainer);
+    assert.ok(chip, 'the visible line must show the whole amount + percentage sentence');
+    assert.equal(styleOf(chip).color, colors.danger);
+    assert.equal(
+      styleOf(chip.parent.parent).backgroundColor,
+      undefined,
+      'comparison must not render a badge background',
+    );
     assert.equal(
       chip.props.accessible,
       false,
@@ -3953,11 +3957,12 @@ async function run() {
     );
   });
 
-  await test('a decreased store renders a light-green chip and the full "menos" sentence with the amount', () => {
+  await test('a decreased store renders a green comparison line and the full "menos" sentence with the amount', () => {
     const sentence = `Gastaste ${formatCurrency(20, 'UYU')} menos que en Julio (-20,0%).`;
     const chip = storeChipText(sentence);
-    assert.ok(chip, 'a matched store always gets a chip');
-    assert.equal(styleOf(chip.parent.parent).backgroundColor, colors.primaryContainer);
+    assert.ok(chip, 'a matched store always gets a comparison line');
+    assert.equal(styleOf(chip).color, colors.primaryDark);
+    assert.equal(styleOf(chip.parent.parent).backgroundColor, undefined);
     assert.equal(
       storeRows[1].props.accessibilityLabel,
       expectedStoreA11y(storeDeltaRows[1], 'insightLessWithAmount', '20,0', 20),
@@ -3968,7 +3973,8 @@ async function run() {
     const sentence = 'Gastaste lo mismo que en Julio.';
     const chip = storeChipText(sentence);
     assert.ok(chip, '0% is a real comparison, not a hidden delta');
-    assert.equal(styleOf(chip.parent.parent).backgroundColor, colors.chipBg);
+    assert.equal(styleOf(chip).color, colors.textSecondary);
+    assert.equal(styleOf(chip.parent.parent).backgroundColor, undefined);
     assert.equal(
       storeRows[2].props.accessibilityLabel,
       expectedStoreA11y(storeDeltaRows[2], 'insightSame', '0,0', 0),

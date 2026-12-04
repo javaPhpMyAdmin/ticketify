@@ -1324,6 +1324,9 @@ function ChartsBody() {
               // The chip and its screen-reader copy reuse the same comparison
               // month as the hero badge; a missing previous row yields no chip.
               previousMonthName={previousMonthName}
+              // Ongoing-month copy ("Llevas gastado...") only for the live
+              // month; past months keep the past-tense sentence.
+              isCurrentMonth={monthKey === currentMonthKey()}
               // The absolute amount in the chip must be denominated in the
               // viewer's currency, not the component default.
               currency={currency}
