@@ -3936,7 +3936,7 @@ async function run() {
     assert.ok(chip, 'the visible line must show the whole amount + percentage sentence');
     assert.equal(styleOf(chip).color, colors.danger);
     assert.equal(
-      styleOf(chip.parent.parent).backgroundColor,
+      styleOf(chip.parent).backgroundColor,
       undefined,
       'comparison must not render a badge background',
     );
@@ -3962,7 +3962,7 @@ async function run() {
     const chip = storeChipText(sentence);
     assert.ok(chip, 'a matched store always gets a comparison line');
     assert.equal(styleOf(chip).color, colors.primaryDark);
-    assert.equal(styleOf(chip.parent.parent).backgroundColor, undefined);
+    assert.equal(styleOf(chip.parent).backgroundColor, undefined);
     assert.equal(
       storeRows[1].props.accessibilityLabel,
       expectedStoreA11y(storeDeltaRows[1], 'insightLessWithAmount', '20,0', 20),
@@ -3974,7 +3974,7 @@ async function run() {
     const chip = storeChipText(sentence);
     assert.ok(chip, '0% is a real comparison, not a hidden delta');
     assert.equal(styleOf(chip).color, colors.textSecondary);
-    assert.equal(styleOf(chip.parent.parent).backgroundColor, undefined);
+    assert.equal(styleOf(chip.parent).backgroundColor, undefined);
     assert.equal(
       storeRows[2].props.accessibilityLabel,
       expectedStoreA11y(storeDeltaRows[2], 'insightSame', '0,0', 0),

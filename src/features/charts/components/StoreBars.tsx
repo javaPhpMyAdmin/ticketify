@@ -293,8 +293,15 @@ const styles = StyleSheet.create({
   },
   row: {
     gap: spacing.xs,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    // Same subtle elevation as the shared Card so every store reads as its
+    // own surface instead of a flat list row.
+    boxShadow: '1px 2px 6px rgba(0, 0, 0, 0.3)',
   },
   rowPressed: {
     opacity: 0.6,
