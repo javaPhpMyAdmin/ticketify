@@ -58,6 +58,11 @@ export interface InsightHeroCardProps {
   /** Name of the comparison month, e.g. "Julio" — shown in the chip. */
   previousMonthName?: string | null;
   /**
+   * True when the selected month is still in progress. The comparison chip
+   * then uses the ongoing "you've spent so far" copy instead of past tense.
+   */
+  isCurrentMonth?: boolean;
+  /**
    * One point per day of the selected month (1..days-in-month, zero-filled
    * by `aggregateDailySpend`) — the hero bars' x-axis.
    */
@@ -112,6 +117,7 @@ export function InsightHeroCard({
   deltaPct,
   deltaAmount,
   previousMonthName,
+  isCurrentMonth = false,
   dailyData,
   currency = 'UYU',
   chartHeight = 120,
@@ -148,7 +154,7 @@ export function InsightHeroCard({
           deltaAmount: deltaAmount as number,
           currency,
         },
-        { kind: 'month', monthName: previousMonthName as string },
+        { kind: 'month', monthName: previousMonthName as string, ongoing: isCurrentMonth },
         translate,
         locale,
       )

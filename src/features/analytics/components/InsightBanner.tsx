@@ -25,6 +25,11 @@ export interface InsightBannerProps {
   currency?: string;
   /** Name of the comparison month, e.g. "Julio". */
   previousMonthName?: string | null;
+  /**
+   * True when the selected month is still in progress. The banner then uses
+   * the ongoing "you've spent so far" copy instead of past tense.
+   */
+  isCurrentMonth?: boolean;
 }
 
 /**
@@ -41,6 +46,7 @@ export function InsightBanner({
   deltaAmount,
   currency = 'UYU',
   previousMonthName,
+  isCurrentMonth = false,
 }: InsightBannerProps) {
   const { t } = useTranslation('analytics');
   const translate = t as SpendDeltaTranslate;
@@ -65,7 +71,7 @@ export function InsightBanner({
       deltaAmount: deltaAmount as number,
       currency,
     },
-    { kind: 'month', monthName: previousMonthName as string },
+    { kind: 'month', monthName: previousMonthName as string, ongoing: isCurrentMonth },
     translate,
     locale,
   );

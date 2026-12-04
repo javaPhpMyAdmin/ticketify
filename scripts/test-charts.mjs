@@ -1286,6 +1286,26 @@ async function run() {
     );
   });
 
+  await test('source pin: trends hero and insight banner receive the current-month flag', () => {
+    const chartsSource = readFileSync(
+      join(root, 'src', 'app', 'pro', 'charts.tsx'),
+      'utf8',
+    );
+    const heroBlock = chartsSource.match(/<InsightHeroCard[\s\S]*?\/>/)?.[0] ?? '';
+    const bannerBlock = chartsSource.match(/<InsightBanner[\s\S]*?\/>/)?.[0] ?? '';
+    const flag = /isCurrentMonth=\{monthKey === currentMonthKey\(\)\}/;
+    assert.match(
+      heroBlock,
+      flag,
+      'the "Gastado este mes" hero must use ongoing copy only for the current month',
+    );
+    assert.match(
+      bannerBlock,
+      flag,
+      'the insight banner below the hero must use ongoing copy only for the current month',
+    );
+  });
+
   console.log('\n[tests] aggregateMonthlyDelta\n');
 
   await test('receipts in both current and previous month → both sums correct', () => {
@@ -3493,6 +3513,23 @@ async function run() {
     );
   });
 
+  await test('source pin: hero forwards the ongoing flag when the month is live', () => {
+    const heroSource = readFileSync(
+      join(root, 'src', 'features', 'charts', 'components', 'InsightHeroCard.tsx'),
+      'utf8',
+    );
+    assert.match(
+      heroSource,
+      /isCurrentMonth\?: boolean;/,
+      'the hero must accept an isCurrentMonth prop',
+    );
+    assert.match(
+      heroSource,
+      /ongoing: isCurrentMonth/,
+      'the hero chip must use ongoing copy for the live month',
+    );
+  });
+
   await act(async () => {
     heroRenderer.unmount();
   });
@@ -3715,6 +3752,31 @@ async function run() {
       bannerRenderer.unmount();
     });
   }
+
+  await test('ongoing month uses the current-month banner copy', async () => {
+    let ongoingRenderer;
+    await act(async () => {
+      ongoingRenderer = TestRenderer.create(
+        React.createElement(InsightBanner, {
+          deltaPct: -12,
+          deltaAmount: 88,
+          currency: 'UYU',
+          previousMonthName: insightPreviousMonth,
+          isCurrentMonth: true,
+        }),
+      );
+    });
+    const text = hostText(ongoingRenderer.root.findByType('Text'));
+    const expected = insightCatalog.insightCurrentLessWithAmount
+      .replace(/\{\{pct\}\}/g, '12,0')
+      .replace(/\{\{month\}\}/g, insightPreviousMonth)
+      .replace(/\{\{amount\}\}/g, formatCurrency(88, 'UYU'));
+    assert.equal(text, expected, 'a live month must use the ongoing "Llevas gastado" copy');
+    assert.ok(!text.includes('Gastaste'), 'a live month must not fall back to past tense');
+    await act(async () => {
+      ongoingRenderer.unmount();
+    });
+  });
 
   await test('null deltaPct keeps the null gate (renders nothing)', async () => {
     let nullRenderer;

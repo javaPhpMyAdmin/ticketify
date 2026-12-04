@@ -1040,6 +1040,7 @@ function ChartsBody() {
             deltaPct={headline.headlineChangePct}
             deltaAmount={headlineDeltaAmount}
             previousMonthName={previousMonthName}
+            isCurrentMonth={monthKey === currentMonthKey()}
             dailyData={dailySpend}
             currency={currency}
             onDayPress={(dayIndex) => {
@@ -1053,6 +1054,7 @@ function ChartsBody() {
             deltaAmount={headlineDeltaAmount}
             currency={currency}
             previousMonthName={previousMonthName}
+            isCurrentMonth={monthKey === currentMonthKey()}
           />
         </>
       ) : null}
