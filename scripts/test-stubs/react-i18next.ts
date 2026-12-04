@@ -48,6 +48,15 @@ const TRANSLATIONS: Record<string, string> = {
   insightMoreWithAmount: 'Gastaste {{amount}} más que en {{month}} (+{{pct}}%).',
   'analytics:insightLessWithAmount': 'Gastaste {{amount}} menos que en {{month}} (-{{pct}}%).',
   insightLessWithAmount: 'Gastaste {{amount}} menos que en {{month}} (-{{pct}}%).',
+  // analytics — ongoing-month comparison sentences (current month still live).
+  // Byte-identical to the es-419 base catalog; the render pins for the overview
+  // and household cards assert "Llevas gastado…" here.
+  insightCurrentSame: 'Llevas gastado lo mismo que en {{month}}.',
+  insightCurrentMoreWithAmount: 'Llevas gastado {{amount}} más que en {{month}} (+{{pct}}%).',
+  insightCurrentLessWithAmount: 'Llevas gastado {{amount}} menos que en {{month}} (-{{pct}}%).',
+  'analytics:insightCurrentSame': 'Llevas gastado lo mismo que en {{month}}.',
+  'analytics:insightCurrentMoreWithAmount': 'Llevas gastado {{amount}} más que en {{month}} (+{{pct}}%).',
+  'analytics:insightCurrentLessWithAmount': 'Llevas gastado {{amount}} menos que en {{month}} (-{{pct}}%).',
   runRateFallbackMoreAmount: 'Gastaste {{amount}} más que tu promedio (+{{pct}}%).',
   runRateFallbackLessAmount: 'Gastaste {{amount}} menos que tu promedio (-{{pct}}%).',
   runRateFallbackSameAmount: 'Gastaste lo mismo que tu promedio.',
@@ -62,7 +71,7 @@ const TRANSLATIONS: Record<string, string> = {
   runRateA11y:
     'Ritmo de gasto de {{monthLabel}}: {{mtd}} este mes, {{deltaPrefix}}{{deltaPct}}% ({{deltaAmount}}) vs {{source}}; al ritmo actual cerrarás en ~{{projection}}',
   runRateA11yNoDelta:
-    'Ritmo de gasto de {{monthLabel}}: {{mtd}} este mes vs {{source}}; al ritmo actual cerrarás en ~{{projection}}',
+    'Ritmo de gasto de {{monthLabel}}: {{mtd}} este mes; al ritmo actual cerrarás en ~{{projection}}',
   // a11y — parents pass the prefixed key; keep the canonical es-419 value.
   'a11y:openAnalytics': 'Abrir Analytics',
   // analytics — price-alert receipt-detail reference section. Unprefixed

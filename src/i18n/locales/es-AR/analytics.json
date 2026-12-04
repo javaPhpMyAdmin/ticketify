@@ -1,6 +1,9 @@
 {
   "runRateA11y": "Ritmo de gasto de {{monthLabel}}: {{mtd}} este mes, {{deltaPrefix}}{{deltaPct}}% ({{deltaAmount}}) vs {{source}}; al ritmo actual cerrás en ~{{projection}}",
-  "runRateA11yNoDelta": "Ritmo de gasto de {{monthLabel}}: {{mtd}} este mes vs {{source}}; al ritmo actual cerrás en ~{{projection}}",
+  "runRateA11yNoDelta": "Ritmo de gasto de {{monthLabel}}: {{mtd}} este mes; al ritmo actual cerrás en ~{{projection}}",
   "dayDetailEmptyBody": "Escaneá un ticket con gastos este día para ver el detalle acá.",
-  "runRateProjection": "Al ritmo actual cerrás en ~{{projection}}"
+  "runRateProjection": "Al ritmo actual cerrás en ~{{projection}}",
+  "insightCurrentSame": "Llevás gastado lo mismo que en {{month}}.",
+  "insightCurrentMoreWithAmount": "Llevás gastado {{amount}} más que en {{month}} (+{{pct}}%).",
+  "insightCurrentLessWithAmount": "Llevás gastado {{amount}} menos que en {{month}} (-{{pct}}%)."
 }
