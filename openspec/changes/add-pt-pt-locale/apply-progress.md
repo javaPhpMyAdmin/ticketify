@@ -69,10 +69,23 @@
 | `src/i18n/locales/pt-PT/` (18 files) | Added | 16 sparse non-legal + `legal` full + `settingsLanguage` label |
 | `src/i18n/config.ts` | Modified | 18 pt-PT imports + `RESOURCES['pt-PT']` block |
 
-## TDD Evidence (strict)
-- RED: 6 pt-PT parity tests added first; confirmed 6 failing (ENOENT on missing catalog) / 60 passing.
-- GREEN: wrote sparse catalog + full legal + RESOURCES wiring; parity harness 66/66 passing. Verified via a one-pass leaf diff that all 16 non-legal namespaces are orphan-free, non-duplicate, and interpolation-preserving before running the harness.
-- REFACTOR: none — first GREEN design held.
+## TDD Cycle Evidence
+
+| Task | Test File | Layer | Safety Net | RED | GREEN | TRIANGULATE | REFACTOR |
+|------|-----------|-------|------------|-----|-------|-------------|----------|
+| 2.1 | `scripts/test-i18n-catalog-parity.mjs` | Integration | ✅ 60/60 | ✅ Written (6 fail / 60 pass) | ✅ Passed (66/66) | ✅ 6 pt-PT assertions | ✅ Clean |
+| 2.2 | `scripts/test-i18n-catalog-parity.mjs` | Integration | ✅ 60/60 | ✅ Written | ✅ Passed | ✅ 16 subset namespaces | ✅ Clean |
+| 2.3 | `scripts/test-i18n-catalog-parity.mjs` | Integration | ✅ 60/60 | ✅ Written | ✅ Passed | ✅ label pin | ✅ Clean |
+| 2.4 | `scripts/test-i18n-catalog-parity.mjs` | Integration | ✅ 60/60 | ✅ Written | ✅ Passed | ✅ 73-leaf mirror | ✅ Clean |
+| 2.5 | `scripts/test-i18n-catalog-parity.mjs` | Integration | ✅ 60/60 | ✅ Written | ✅ Passed | ✅ RESOURCES wiring | ✅ Clean |
+| 2.6 | `scripts/test-i18n-catalog-parity.mjs` | Integration | ✅ 60/60 | ✅ Written | ✅ Passed (66/66) | ✅ interpolation-preservation | ✅ Clean |
+
+### Test Summary
+- **Total tests written**: 6 (pt-PT parity tests added to the harness)
+- **Total tests passing**: 66/66 focused; full `pnpm test` exit 0
+- **Layers used**: Integration (6) — parity harness over bundled JSON catalogs
+- **Approval tests** (refactoring): None — no refactoring tasks
+- **Pure functions created**: 0
 
 ## Gates
 - `pnpm test:i18n-catalog-parity` — PASS (66/66)
