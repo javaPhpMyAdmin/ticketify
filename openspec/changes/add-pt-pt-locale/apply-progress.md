@@ -43,3 +43,62 @@
 
 ## Next Slice
 - PR2 / Phase 2: add `src/i18n/locales/pt-PT/**` (17 sparse + full `legal`), wire `RESOURCES['pt-PT']` + imports, update catalog parity (subset + legal completeness) while keeping es-ES pins and FULL_LOCALES intact.
+
+---
+
+# Apply Progress: add-pt-pt-locale (PR2 / Phase 2)
+
+## Status
+- Phase: 2 (pt-PT catalog + resources) — COMPLETE
+- Change: add-pt-pt-locale
+- Slice: PR2 (feature-branch-chain, child of PR1 / `feat/pt-pt-locale-detection`)
+- Branch: feat/pt-pt-locale-catalog
+
+## Completed Tasks
+- [x] 2.1 RED: `scripts/test-i18n-catalog-parity.mjs` enumerates `pt-PT`; added 6 tests — 18-file count, 16 strict-subset non-legal namespaces (orphan-free + no byte-identical duplicate), 7 pinned empty namespaces are `{}`, `settingsLanguage` label, `legal` full 73-leaf completeness, and sparse-override interpolation preservation. `FULL_LOCALES` 971-leaf pin and ALL `es-ES` SHA pins left untouched. Confirmed RED (6 fail / 60 pass) before catalog work.
+- [x] 2.2 `src/i18n/locales/pt-PT/`: 16 non-legal files — 7 empty `{}` (a11y, bootSplash, categories, common, currency, date, tabs) + 9 divergent sparse (analytics, auth, errors, household, onboarding, pro, receipts, settings, tickets), European "tu" register (gerund→"a + infinitive", Guardar/Eliminar/Palavra-passe/Recibo/Ecrã/Registar/Subscrever, etc.).
+- [x] 2.3 `pt-PT/settingsLanguage.json` = `{ "pt-PT": "Português (Portugal)" }`.
+- [x] 2.4 `pt-PT/legal.json` FULL 73 leaves (Portugal / EU-GDPR / RGPD register, informal "tu"); jurisdiction set to República Portuguesa / tribunais de Lisboa. Exact pt-BR key-tree mirror (same ids, 12 privacy + 9 terms sections + 8 top-level keys).
+- [x] 2.5 `config.ts` — 18 `pt-PT` JSON imports + `RESOURCES['pt-PT']` block mirroring `pt-BR`.
+- [x] 2.6 GREEN: parity harness 66/66 passing; full gates green.
+
+## Files Changed (Phase 2)
+| File | Action | Notes |
+|------|--------|-------|
+| `scripts/test-i18n-catalog-parity.mjs` | Modified | 6 pt-PT tests + constants (PT_PT_LOCALE/BASE/EMPTY_NAMESPACES/LABEL) |
+| `src/i18n/locales/pt-PT/` (18 files) | Added | 16 sparse non-legal + `legal` full + `settingsLanguage` label |
+| `src/i18n/config.ts` | Modified | 18 pt-PT imports + `RESOURCES['pt-PT']` block |
+
+## TDD Cycle Evidence
+
+| Task | Test File | Layer | Safety Net | RED | GREEN | TRIANGULATE | REFACTOR |
+|------|-----------|-------|------------|-----|-------|-------------|----------|
+| 2.1 | `scripts/test-i18n-catalog-parity.mjs` | Integration | ✅ 60/60 | ✅ Written (6 fail / 60 pass) | ✅ Passed (66/66) | ✅ 6 pt-PT assertions | ✅ Clean |
+| 2.2 | `scripts/test-i18n-catalog-parity.mjs` | Integration | ✅ 60/60 | ✅ Written | ✅ Passed | ✅ 16 subset namespaces | ✅ Clean |
+| 2.3 | `scripts/test-i18n-catalog-parity.mjs` | Integration | ✅ 60/60 | ✅ Written | ✅ Passed | ✅ label pin | ✅ Clean |
+| 2.4 | `scripts/test-i18n-catalog-parity.mjs` | Integration | ✅ 60/60 | ✅ Written | ✅ Passed | ✅ 73-leaf mirror | ✅ Clean |
+| 2.5 | `scripts/test-i18n-catalog-parity.mjs` | Integration | ✅ 60/60 | ✅ Written | ✅ Passed | ✅ RESOURCES wiring | ✅ Clean |
+| 2.6 | `scripts/test-i18n-catalog-parity.mjs` | Integration | ✅ 60/60 | ✅ Written | ✅ Passed (66/66) | ✅ interpolation-preservation | ✅ Clean |
+
+### Test Summary
+- **Total tests written**: 6 (pt-PT parity tests added to the harness)
+- **Total tests passing**: 66/66 focused; full `pnpm test` exit 0
+- **Layers used**: Integration (6) — parity harness over bundled JSON catalogs
+- **Approval tests** (refactoring): None — no refactoring tasks
+- **Pure functions created**: 0
+
+## Gates
+- `pnpm test:i18n-catalog-parity` — PASS (66/66)
+- `pnpm test` — PASS (exit 0; full suite)
+- `pnpm typecheck` — PASS
+- `pnpm lint` — PASS (0 errors, 64 pre-existing warnings)
+- `git diff --check` — PASS
+
+## Notes / Deviations
+- `settingsLanguage` is treated as a forward-declared label: the `pt-PT` row label lives physically in `pt-PT/settingsLanguage.json` while base catalogs gain it in Phase 3 (task 3.4). The harness therefore EXEMPTS `settingsLanguage` from the strict pt-BR orphan check and pins it by value instead (`pt-PT` leaf === "Português (Portugal)").
+- `legal` is a complete standalone document, not a sparse diff — it is excluded from the byte-identical duplicate check and verified for full 73-leaf tree mirror + non-empty translations.
+- Guard honored: did NOT add `pt-PT` to `scripts/lib/i18n-chain.mjs` `LOCALES`; did NOT touch es-ES SHA pins / FULL_LOCALES / 971-leaf pin / docs/legal.
+- INVESTIGATE: `pt-PT/legal.json` uses Portugal/EU-GDPR jurisdiction — release gate still requires human legal review of the Peninsular legal deck (Phase 4.2).
+
+## Next Slice
+- PR3 / Phase 3: add `pt-PT` to `useLocaleStore`/`localeSecureStore`/`language.tsx` picker (7 options), add the `pt-PT` label to en/es-419/es-ES/pt-BR `settingsLanguage.json` (es-AR stays `{}`), and extend init/parity label tests (tasks 3.1–3.6).
