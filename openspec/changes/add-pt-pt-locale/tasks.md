@@ -32,12 +32,12 @@ Chain strategy: feature-branch-chain
 
 ## Phase 2: pt-PT Catalog + Resources
 
-- [ ] 2.1 RED: `scripts/test-i18n-catalog-parity.mjs` enumerate `pt-PT`; assert the 17 non-legal files are strict subsets of `pt-BR` (zero orphans) + `legal` full 73-leaf completeness. Keep `FULL_LOCALES` 971-leaf pin and ALL `es-ES` SHA pins untouched.
-- [ ] 2.2 Create `src/i18n/locales/pt-PT/`: 17 sparse non-legal JSON (`{}` for a11y, bootSplash, categories, common, currency, date, tabs; divergent leaves for analytics, auth, errors, household, onboarding, pro, receipts, settings, tickets; European "tu" register).
-- [ ] 2.3 Create `pt-PT/settingsLanguage.json` sparse with the `pt-PT` label ("Português (Portugal)").
-- [ ] 2.4 Create `pt-PT/legal.json` FULL (73 leaves, Portugal/EU-GDPR, informal "tu"), not a sparse diff of pt-BR.
-- [ ] 2.5 `config.ts` import the 18 `pt-PT` JSON files + add the `RESOURCES['pt-PT']` block.
-- [ ] 2.6 GREEN: run the parity harness; fix subset/legal drift until green.
+- [x] 2.1 RED: `scripts/test-i18n-catalog-parity.mjs` enumerate `pt-PT`; assert the 17 non-legal files are strict subsets of `pt-BR` (zero orphans) + `legal` full 73-leaf completeness. Keep `FULL_LOCALES` 971-leaf pin and ALL `es-ES` SHA pins untouched.
+- [x] 2.2 Create `src/i18n/locales/pt-PT/`: 17 sparse non-legal JSON (`{}` for a11y, bootSplash, categories, common, currency, date, tabs; divergent leaves for analytics, auth, errors, household, onboarding, pro, receipts, settings, tickets; European "tu" register).
+- [x] 2.3 Create `pt-PT/settingsLanguage.json` sparse with the `pt-PT` label ("Português (Portugal)").
+- [x] 2.4 Create `pt-PT/legal.json` FULL (73 leaves, Portugal/EU-GDPR, informal "tu"), not a sparse diff of pt-BR.
+- [x] 2.5 `config.ts` import the 18 `pt-PT` JSON files + add the `RESOURCES['pt-PT']` block.
+- [x] 2.6 GREEN: run the parity harness; fix subset/legal drift until green.
 
 ## Phase 3: Override / Picker / Labels
 
