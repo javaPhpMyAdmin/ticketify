@@ -40,7 +40,7 @@
             {
                 "id": "security",
                 "title": "8. Cómo protegemos tus datos",
-                "body": "Los datos viajan cifrados por HTTPS/TLS entre tu dispositivo y nuestros servidores. En tu dispositivo, los tokens de sesión y datos sensibles se almacenan cifrados mediante SecureStore (AES vía Android Keystore e iOS Keychain). En nuestros servidores, Supabase gestiona cifrado en reposo y políticas de acceso estrictas. Realizamos auditorías periódicas de nuestras prácticas de seguridad. Si detectas una vulnerabilidad, puedes reportarla a [security@ticketify.app]."
+                "body": "Los datos viajan cifrados por HTTPS/TLS entre tu dispositivo y nuestros servidores. En tu dispositivo, los tokens de sesión y datos sensibles se almacenan cifrados mediante SecureStore (AES vía Android Keystore e iOS Keychain). En nuestros servidores, Supabase gestiona cifrado en reposo y políticas de acceso estrictas. Realizamos auditorías periódicas de nuestras prácticas de seguridad. Si detectas una vulnerabilidad, puedes reportarla a tickettify@gmail.com."
             },
             {
                 "id": "transfers",
@@ -60,7 +60,7 @@
             {
                 "id": "contact",
                 "title": "12. Contacto",
-                "body": "Si tienes preguntas sobre esta política o sobre el tratamiento de tus datos, escríbenos a [contacto@ticketify.app]."
+                "body": "Si tienes preguntas sobre esta política o sobre el tratamiento de tus datos, escríbenos a tickettify@gmail.com."
             }
         ]
     },
@@ -110,7 +110,7 @@
             {
                 "id": "contact",
                 "title": "9. Contacto",
-                "body": "Para consultas sobre estos términos, escríbenos a [contacto@ticketify.app]."
+                "body": "Para consultas sobre estos términos, escríbenos a tickettify@gmail.com."
             }
         ]
     },
