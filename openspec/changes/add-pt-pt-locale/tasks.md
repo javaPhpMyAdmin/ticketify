@@ -22,13 +22,13 @@ Chain strategy: feature-branch-chain
 
 ## Phase 1: Detector & Contracts
 
-- [ ] 1.1 RED: `scripts/test-i18n-detector.mjs` flip `pt-PT→pt-PT`; add `pt_PT`, bare `pt`, `pt-BR`, `pt-AO`, `pt`+`regionCode` `PT`/`BR` cases.
-- [ ] 1.2 GREEN: `src/i18n/detector.ts` add `pt-PT` to `SupportedLocale`/`SUPPORTED_LOCALES`; region-aware `pt` branch (`PT`→`pt-PT`, else `pt-BR`).
-- [ ] 1.3 `detector.ts` add `PORTUGUESE_BASE`, `PORTUGUESE_LOCALES=['pt-BR','pt-PT']`, `PLURAL_SECOND_PERSON['pt-PT']=' (tu)'`.
-- [ ] 1.4 `detector.ts` generalize `meetsRegionalViability`: `RATIO_GATED_OVERRIDES={es-AR,es-ES}`, `UNCONDITIONALLY_SHIPPED={pt-PT}`, bases `{es-419,pt-BR}` true; keep es ratio math byte-identical.
-- [ ] 1.5 `detector.ts` add `FALLBACK_CHAIN['pt-PT']=['pt-BR','en']`; refresh the "pt-*→pt-BR" header comment.
-- [ ] 1.6 RED+GREEN: `scripts/test-detector-regional.mjs` add pt-PT routing, viability (bases/pt-PT true, `en` false), `PLURAL_SECOND_PERSON`, chain ends in `en`.
-- [ ] 1.7 `src/i18n/config.ts` add `pt-PT` to `SUPPORTED_LOCALE_TAGS` + `FALLBACK_LNG`.
+- [x] 1.1 RED: `scripts/test-i18n-detector.mjs` flip `pt-PT→pt-PT`; add `pt_PT`, bare `pt`, `pt-BR`, `pt-AO`, `pt`+`regionCode` `PT`/`BR` cases.
+- [x] 1.2 GREEN: `src/i18n/detector.ts` add `pt-PT` to `SupportedLocale`/`SUPPORTED_LOCALES`; region-aware `pt` branch (`PT`→`pt-PT`, else `pt-BR`).
+- [x] 1.3 `detector.ts` add `PORTUGUESE_BASE`, `PORTUGUESE_LOCALES=['pt-BR','pt-PT']`, `PLURAL_SECOND_PERSON['pt-PT']=' (tu)'`.
+- [x] 1.4 `detector.ts` generalize `meetsRegionalViability`: `RATIO_GATED_OVERRIDES={es-AR,es-ES}`, `UNCONDITIONALLY_SHIPPED={pt-PT}`, bases `{es-419,pt-BR}` true; keep es ratio math byte-identical.
+- [x] 1.5 `detector.ts` add `FALLBACK_CHAIN['pt-PT']=['pt-BR','en']`; refresh the "pt-*→pt-BR" header comment.
+- [x] 1.6 RED+GREEN: `scripts/test-detector-regional.mjs` add pt-PT routing, viability (bases/pt-PT true, `en` false), `PLURAL_SECOND_PERSON`, chain ends in `en`.
+- [x] 1.7 `src/i18n/config.ts` add `pt-PT` to `SUPPORTED_LOCALE_TAGS` + `FALLBACK_LNG`.
 
 ## Phase 2: pt-PT Catalog + Resources
 
