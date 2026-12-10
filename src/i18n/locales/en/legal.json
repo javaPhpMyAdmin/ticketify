@@ -40,7 +40,7 @@
             {
                 "id": "security",
                 "title": "8. How We Protect Your Data",
-                "body": "Data is encrypted in transit via HTTPS/TLS between your device and our servers. On your device, session tokens and sensitive data are stored encrypted via SecureStore (AES through the Android Keystore and iOS Keychain). On our servers, Supabase manages encryption at rest and strict access policies. We periodically audit our security practices. If you discover a vulnerability, please report it to [security@ticketify.app]."
+                "body": "Data is encrypted in transit via HTTPS/TLS between your device and our servers. On your device, session tokens and sensitive data are stored encrypted via SecureStore (AES through the Android Keystore and iOS Keychain). On our servers, Supabase manages encryption at rest and strict access policies. We periodically audit our security practices. If you discover a vulnerability, please report it to tickettify@gmail.com."
             },
             {
                 "id": "transfers",
@@ -60,7 +60,7 @@
             {
                 "id": "contact",
                 "title": "12. Contact",
-                "body": "If you have questions about this policy or about how we process your data, email us at [contact@ticketify.app]. Please note this is a draft: the final version will be published after legal review."
+                "body": "If you have questions about this policy or about how we process your data, email us at tickettify@gmail.com. Please note this is a draft: the final version will be published after legal review."
             }
         ]
     },
@@ -110,7 +110,7 @@
             {
                 "id": "contact",
                 "title": "9. Contact",
-                "body": "For questions about these terms, email us at [contact@ticketify.app]. This text is a draft pending legal review."
+                "body": "For questions about these terms, email us at tickettify@gmail.com. This text is a draft pending legal review."
             }
         ]
     },

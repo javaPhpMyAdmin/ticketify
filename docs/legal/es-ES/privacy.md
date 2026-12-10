@@ -32,7 +32,7 @@ Tienes derecho a acceder, corregir, exportar y eliminar tus datos personales, as
 
 ## 8. Cómo protegemos tus datos
 
-Los datos viajan cifrados por HTTPS/TLS entre tu dispositivo y nuestros servidores. En tu dispositivo, los tokens de sesión y los datos sensibles se almacenan cifrados mediante SecureStore (AES a través de Android Keystore e iOS Keychain). En nuestros servidores, Supabase gestiona el cifrado en reposo y políticas de acceso estrictas. Realizamos auditorías periódicas de nuestras prácticas de seguridad. Si detectas una vulnerabilidad, puedes comunicárnosla a [security@ticketify.app].
+Los datos viajan cifrados por HTTPS/TLS entre tu dispositivo y nuestros servidores. En tu dispositivo, los tokens de sesión y los datos sensibles se almacenan cifrados mediante SecureStore (AES a través de Android Keystore e iOS Keychain). En nuestros servidores, Supabase gestiona el cifrado en reposo y políticas de acceso estrictas. Realizamos auditorías periódicas de nuestras prácticas de seguridad. Si detectas una vulnerabilidad, puedes comunicárnosla a tickettify@gmail.com.
 
 ## 9. Transferencias internacionales
 
@@ -48,4 +48,4 @@ Podemos actualizar esta política cuando sea necesario. Cuando haya un cambio ma
 
 ## 12. Contacto
 
-Si tienes preguntas sobre esta política o sobre el tratamiento de tus datos, escríbenos a [contacto@ticketify.app].
+Si tienes preguntas sobre esta política o sobre el tratamiento de tus datos, escríbenos a tickettify@gmail.com.
