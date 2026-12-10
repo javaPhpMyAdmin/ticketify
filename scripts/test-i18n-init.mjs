@@ -24,7 +24,7 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import Module from 'node:module';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -324,6 +324,98 @@ async function run() {
       // Cleanup: unset the env so subsequent tests get the happy
       // path again.
       delete process.env.__TEST_FORCE_SECURE_STORE_ERROR__;
+    },
+  );
+
+  console.log('\n[tests] locale override — seven values (Phase 3)\n');
+
+  await test(
+    'secure-store ALLOWED accepts pt-PT and rejects a tampered value',
+    async () => {
+      const storageMod = await load('src/i18n/storage/localeSecureStore.js');
+      // `pt-PT` is a legal override → it persists and reads back verbatim
+      // (an unknown value would read back as `null`).
+      await storageMod.setStoredOverride('pt-PT');
+      assert.equal(await storageMod.getStoredOverride(), 'pt-PT');
+      // A value outside the union (type is erased at runtime) reads back as
+      // "no override" so a tampered/stale SecureStore value cannot render
+      // raw keys — the device locale wins instead.
+      await storageMod.setStoredOverride('de-DE');
+      assert.equal(await storageMod.getStoredOverride(), null);
+      // Leave the store with no meaningful override for later assertions.
+      await storageMod.setStoredOverride('auto');
+    },
+  );
+
+  await test(
+    'store.setOverride("pt-PT") makes pt-PT active and persists it',
+    async () => {
+      const storeMod = await load('src/i18n/stores/useLocaleStore.js');
+      const storageMod = await load('src/i18n/storage/localeSecureStore.js');
+      await storeMod.useLocaleStore.getState().setOverride('pt-PT');
+      const state = storeMod.useLocaleStore.getState();
+      assert.equal(state.override, 'pt-PT', 'override must be pt-PT');
+      assert.equal(state.activeLocale, 'pt-PT', 'active locale must be pt-PT');
+      assert.equal(
+        await storageMod.getStoredOverride(),
+        'pt-PT',
+        'pt-PT override must persist to secure-store',
+      );
+      assert.equal(i18next.language, 'pt-PT', 'changeLanguage must run for pt-PT');
+      // Reset to auto so a re-hydrated state is the device locale again.
+      await storeMod.useLocaleStore.getState().setOverride('auto');
+    },
+  );
+
+  await test(
+    'language picker lists the seven override values in fixed order with label keys',
+    () => {
+      const langSrc = readFileSync(
+        join(root, 'src', 'app', 'settings', 'language.tsx'),
+        'utf8',
+      );
+      const optionsMatch = langSrc.match(
+        /const OPTIONS[^=]*=\s*\[([\s\S]*?)\n\];/,
+      );
+      assert.ok(optionsMatch, 'language.tsx must declare an OPTIONS array');
+      const values = [...optionsMatch[1].matchAll(/value:\s*'([^']+)'/g)].map(
+        (m) => m[1],
+      );
+      assert.deepEqual(
+        values,
+        ['auto', 'en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT'],
+        'the picker must offer exactly the seven override values in fixed order',
+      );
+      for (const key of [
+        'settingsLanguage:es-419',
+        'settingsLanguage:es-ES',
+        'settingsLanguage:pt-PT',
+      ]) {
+        assert.ok(
+          langSrc.includes(`'${key}'`),
+          `labelKey union must include ${key}`,
+        );
+      }
+    },
+  );
+
+  await test(
+    'settingsLanguage:pt-PT label resolves to non-raw copy in every shipped locale',
+    async () => {
+      const expected = {
+        en: 'Portuguese (Portugal)',
+        'es-419': 'Portugués (Portugal)',
+        'es-AR': 'Portugués (Portugal)', // inherits via es-419
+        'es-ES': 'Portugués (Portugal)', // inherits via es-419
+        'pt-BR': 'Português (Portugal)',
+        'pt-PT': 'Português (Portugal)',
+      };
+      for (const [locale, copy] of Object.entries(expected)) {
+        await i18next.changeLanguage(locale);
+        const value = i18next.t('settingsLanguage:pt-PT');
+        assert.notEqual(value, 'settingsLanguage:pt-PT', `${locale} rendered a raw key`);
+        assert.equal(value, copy, `${locale} pt-PT label must resolve to "${copy}"`);
+      }
     },
   );
 
