@@ -250,7 +250,8 @@ async function run() {
       'es-ES': 'https://javaPhpMyAdmin.github.io/ticketify/legal/es-ES/privacy/',
       en: 'https://javaPhpMyAdmin.github.io/ticketify/legal/en/privacy/',
       'pt-BR': 'https://javaPhpMyAdmin.github.io/ticketify/legal/pt-BR/privacy/',
-      'pt-PT': 'https://javaPhpMyAdmin.github.io/ticketify/legal/pt-PT/privacy/',
+      // pt-PT has no hosted mirror yet; it deliberately resolves to the `en` page.
+      'pt-PT': 'https://javaPhpMyAdmin.github.io/ticketify/legal/en/privacy/',
     },
     terms: {
       'es-419': 'https://javaPhpMyAdmin.github.io/ticketify/legal/es-419/terms/',
@@ -258,7 +259,8 @@ async function run() {
       'es-ES': 'https://javaPhpMyAdmin.github.io/ticketify/legal/es-ES/terms/',
       en: 'https://javaPhpMyAdmin.github.io/ticketify/legal/en/terms/',
       'pt-BR': 'https://javaPhpMyAdmin.github.io/ticketify/legal/pt-BR/terms/',
-      'pt-PT': 'https://javaPhpMyAdmin.github.io/ticketify/legal/pt-PT/terms/',
+      // pt-PT has no hosted mirror yet; it deliberately resolves to the `en` page.
+      'pt-PT': 'https://javaPhpMyAdmin.github.io/ticketify/legal/en/terms/',
     },
   };
 

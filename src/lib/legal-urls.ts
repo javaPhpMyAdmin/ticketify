@@ -42,7 +42,11 @@ export const LEGAL_URLS: Record<LegalDocument, Record<SupportedLocale, string>> 
     'es-ES': `${LEGAL_PAGES_BASE}/es-ES/privacy/`,
     en: `${LEGAL_PAGES_BASE}/en/privacy/`,
     'pt-BR': `${LEGAL_PAGES_BASE}/pt-BR/privacy/`,
-    'pt-PT': `${LEGAL_PAGES_BASE}/pt-PT/privacy/`,
+    // pt-PT has no generated hosted mirror yet (docs/legal/pt-PT is out of
+    // scope for this change). Point at the `en` terminus instead of a URL
+    // that would 404; the in-app legal screen still renders the bundled
+    // pt-PT catalog. Revisit if hosted pt-PT mirrors are generated later.
+    'pt-PT': `${LEGAL_PAGES_BASE}/en/privacy/`,
   },
   terms: {
     'es-419': `${LEGAL_PAGES_BASE}/es-419/terms/`,
@@ -50,7 +54,8 @@ export const LEGAL_URLS: Record<LegalDocument, Record<SupportedLocale, string>> 
     'es-ES': `${LEGAL_PAGES_BASE}/es-ES/terms/`,
     en: `${LEGAL_PAGES_BASE}/en/terms/`,
     'pt-BR': `${LEGAL_PAGES_BASE}/pt-BR/terms/`,
-    'pt-PT': `${LEGAL_PAGES_BASE}/pt-PT/terms/`,
+    // See the privacy note: pt-PT has no hosted mirror yet, so fall back to `en`.
+    'pt-PT': `${LEGAL_PAGES_BASE}/en/terms/`,
   },
 };
 
