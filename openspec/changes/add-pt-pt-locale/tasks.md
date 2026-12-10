@@ -41,12 +41,12 @@ Chain strategy: feature-branch-chain
 
 ## Phase 3: Override / Picker / Labels
 
-- [ ] 3.1 `src/i18n/stores/useLocaleStore.ts` add `pt-PT` to `LocaleOverride`.
-- [ ] 3.2 `src/i18n/storage/localeSecureStore.ts` add `pt-PT` to `ALLOWED`.
-- [ ] 3.3 `src/app/settings/language.tsx` reconcile `OPTIONS` to the spec's seven in fixed order (add `es-419`, `es-ES`, `pt-PT` after `pt-BR`); extend the `labelKey` union.
-- [ ] 3.4 Add the `pt-PT` label to `en`/`es-419`/`es-ES`/`pt-BR` `settingsLanguage.json`; keep `es-AR` `{}` (inherits via es-419).
-- [ ] 3.5 RED+GREEN: `scripts/test-i18n-init.mjs` assert 6 supported locales + pt-PT resource/fallback + `changeLanguage('pt-PT')`.
-- [ ] 3.6 `scripts/test-i18n-catalog-parity.mjs` assert the resolved `settingsLanguage:pt-PT` label is non-raw for all six (es-AR via es-419).
+- [x] 3.1 `src/i18n/stores/useLocaleStore.ts` add `pt-PT` to `LocaleOverride`.
+- [x] 3.2 `src/i18n/storage/localeSecureStore.ts` add `pt-PT` to `ALLOWED`.
+- [x] 3.3 `src/app/settings/language.tsx` reconcile `OPTIONS` to the spec's seven in fixed order (add `es-419`, `es-ES`, `pt-PT` after `pt-BR`); extend the `labelKey` union.
+- [x] 3.4 Add the `pt-PT` label to `en`/`es-419`/`pt-BR` `settingsLanguage.json`; `es-ES` and `es-AR` are NOT edited (they resolve the label through the `es-419` fallback, preserving the pinned es-ES SHA/divergence assertions).
+- [x] 3.5 RED+GREEN: `scripts/test-i18n-init.mjs` asserts pt-PT is accepted by `ALLOWED`, persists, becomes active, and the picker lists seven options including `pt-PT`.
+- [x] 3.6 `scripts/test-i18n-catalog-parity.mjs` asserts the resolved `settingsLanguage:pt-PT` label is non-raw for all six locales (es-AR/es-ES via es-419); full-locale leaf pin recomputed 971 → 972.
 
 ## Phase 4: Verification, QA & Rollback
 
