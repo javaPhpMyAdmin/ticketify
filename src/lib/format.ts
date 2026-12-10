@@ -16,7 +16,13 @@
  *  `src/i18n/config.ts`. Kept here as a small, dependency-free alias
  *  so the formatters don't have to pull i18next into a module that
  *  otherwise has zero imports. */
-export type FormatDateLocale = 'en' | 'es-419' | 'es-AR' | 'es-ES' | 'pt-BR';
+export type FormatDateLocale =
+  | 'en'
+  | 'es-419'
+  | 'es-AR'
+  | 'es-ES'
+  | 'pt-BR'
+  | 'pt-PT';
 
 /** Optional knobs for `formatDate` / `formatRelativeDay`. The
  *  `todayISO` argument is what makes "Hoy" / "Today" / "Hoje" work:
@@ -538,6 +544,7 @@ const MONTHS_FULL_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   'es-AR': MONTHS_FULL_ES,
   'es-ES': MONTHS_FULL_ES,
   'pt-BR': MONTHS_FULL_PT_BR,
+  'pt-PT': MONTHS_FULL_PT_BR,
 };
 
 /** Localized short-month lookup keyed by locale. */
@@ -547,6 +554,7 @@ const MONTHS_SHORT_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   'es-AR': MONTHS_SHORT_ES,
   'es-ES': MONTHS_SHORT_ES,
   'pt-BR': MONTHS_SHORT_PT_BR,
+  'pt-PT': MONTHS_SHORT_PT_BR,
 };
 
 // ---------------------------------------------------------------------------
@@ -668,6 +676,7 @@ const WEEKDAYS_FULL_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   'es-AR': WEEKDAYS_FULL_ES,
   'es-ES': WEEKDAYS_FULL_ES,
   'pt-BR': WEEKDAYS_FULL_PT_BR,
+  'pt-PT': WEEKDAYS_FULL_PT_BR,
 };
 
 /** Localized weekday-initial lookup keyed by locale (Sun-first / JS-day order). */
@@ -678,6 +687,7 @@ const WEEKDAYS_INITIAL_BY_LOCALE: Record<FormatDateLocale, readonly string[]> =
     'es-AR': WEEKDAYS_INITIAL_ES,
     'es-ES': WEEKDAYS_INITIAL_ES,
     'pt-BR': WEEKDAYS_INITIAL_PT_BR,
+    'pt-PT': WEEKDAYS_INITIAL_PT_BR,
   };
 
 /** Localized short-weekday lookup keyed by locale (Sun-first / JS-day order). */
@@ -687,6 +697,7 @@ const WEEKDAYS_SHORT_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   'es-AR': WEEKDAYS_SHORT_ES,
   'es-ES': WEEKDAYS_SHORT_ES,
   'pt-BR': WEEKDAYS_SHORT_PT_BR,
+  'pt-PT': WEEKDAYS_SHORT_PT_BR,
 };
 
 /** Localized full weekday name for a JS day index (0 = Sunday); '' when out of range. */
@@ -748,6 +759,7 @@ const FULL_MONTH_YEAR_CONNECTOR: Record<FormatDateLocale, string> = {
   'es-AR': ' de ',
   'es-ES': ' de ',
   'pt-BR': ' de ',
+  'pt-PT': ' de ',
 };
 
 /**
@@ -932,6 +944,7 @@ const RELATIVE_TODAY: Record<FormatDateLocale, string> = {
   'es-AR': 'Hoy',
   'es-ES': 'Hoy',
   'pt-BR': 'Hoje',
+  'pt-PT': 'Hoje',
 };
 
 /** Locale-keyed "yesterday" label. */
@@ -941,6 +954,7 @@ const RELATIVE_YESTERDAY: Record<FormatDateLocale, string> = {
   'es-AR': 'Ayer',
   'es-ES': 'Ayer',
   'pt-BR': 'Ontem',
+  'pt-PT': 'Ontem',
 };
 
 /**

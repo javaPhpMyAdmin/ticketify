@@ -8,10 +8,11 @@
  *      (which has already read the secure-store override + device
  *      locale by the time the provider mounts).
  *   2. Bundles the namespaces for each of `en` / `es-419` / `es-AR` /
- *      `es-ES` / `pt-BR` from the JSON files. Metro packs the JSON via
- *      `resolveJsonModule` so there is no network fetch at boot (NFR-6).
+ *      `es-ES` / `pt-BR` (and `pt-PT` when its catalog is added) from the
+ *      JSON files. Metro packs the JSON via `resolveJsonModule` so there is
+ *      no network fetch at boot (NFR-6).
  *   3. Configures the PER-LANGUAGE `fallbackLng` map (REQ-1) and
- *      `supportedLngs` matching the five catalogs.
+ *      `supportedLngs` matching the six catalogs.
  *
  * `react.useSuspense: false` is mandatory: Expo's runtime does not
  * suspend at this layer and would otherwise throw on first render. The
@@ -124,6 +125,7 @@ export const SUPPORTED_LOCALE_TAGS = [
   'es-AR',
   'es-ES',
   'pt-BR',
+  'pt-PT',
 ] as const;
 export type SupportedLocaleTag = (typeof SUPPORTED_LOCALE_TAGS)[number];
 
@@ -187,6 +189,7 @@ export type Namespace = (typeof NAMESPACES)[number];
  * legitimately omits still reads as neutral Spanish instead of English.
  * `es-AR` and `es-ES` are sparse overrides and are EXPECTED to be
  * missing most keys — that is the design, not a defect.
+ * `pt-PT` inherits the Portuguese base (`pt-BR`) before `en`.
  *
  * Mirrored in `detector.ts` as `FALLBACK_CHAIN`; the init harness
  * pins the two against each other.
@@ -198,6 +201,7 @@ export const FALLBACK_LNG: Readonly<Record<SupportedLocaleTag, readonly string[]
     'es-AR': ['es-419', 'en'],
     'es-ES': ['es-419', 'en'],
     'pt-BR': ['en'],
+    'pt-PT': ['pt-BR', 'en'],
   } as const;
 
 /** Bundled resources — keyed by locale then namespace. */

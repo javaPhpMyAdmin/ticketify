@@ -207,17 +207,16 @@ async function run() {
   console.log('\n[tests] section 2 — legal URL map (REQ-2)\n');
 
   legalMod = await load('src/lib/legal-urls.js');
+  const URL_LOCALE_TAGS = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT'];
 
   await test('LEGAL_URLS holds exactly two documents: privacy and terms', () => {
     assert.deepEqual(Object.keys(legalMod.LEGAL_URLS).sort(), ['privacy', 'terms']);
   });
 
-  await test('each document maps exactly the five SupportedLocale tags', () => {
-    // Two documents × five locales = ten URLs. Missing `es-419` or `es-ES`
-    // is a TypeError at the map's type boundary, which is exactly how the
-    // regression surfaced the first time: `Record<SupportedLocale, string>`
-    // stopped being satisfied the moment the regional locales were added.
-    const expected = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR'].sort();
+  await test('each document maps exactly the supported locale tags', () => {
+    // One URL per SupportedLocale. Missing an entry is a TypeError at the map's
+    // type boundary, which is exactly how regressions surface.
+    const expected = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT'].sort();
     for (const doc of ['privacy', 'terms']) {
       assert.deepEqual(
         Object.keys(legalMod.LEGAL_URLS[doc]).sort(),
@@ -227,9 +226,9 @@ async function run() {
     }
   });
 
-  await test('all ten URL values use the https: scheme', () => {
+  await test('all URL values use the https: scheme', () => {
     for (const doc of ['privacy', 'terms']) {
-      for (const locale of LOCALES) {
+      for (const locale of URL_LOCALE_TAGS) {
         const url = legalMod.LEGAL_URLS[doc][locale];
         assert.match(url, /^https:\/\//, `${doc}/${locale} must be https`);
       }
@@ -251,6 +250,7 @@ async function run() {
       'es-ES': 'https://javaPhpMyAdmin.github.io/ticketify/legal/es-ES/privacy/',
       en: 'https://javaPhpMyAdmin.github.io/ticketify/legal/en/privacy/',
       'pt-BR': 'https://javaPhpMyAdmin.github.io/ticketify/legal/pt-BR/privacy/',
+      'pt-PT': 'https://javaPhpMyAdmin.github.io/ticketify/legal/pt-PT/privacy/',
     },
     terms: {
       'es-419': 'https://javaPhpMyAdmin.github.io/ticketify/legal/es-419/terms/',
@@ -258,12 +258,13 @@ async function run() {
       'es-ES': 'https://javaPhpMyAdmin.github.io/ticketify/legal/es-ES/terms/',
       en: 'https://javaPhpMyAdmin.github.io/ticketify/legal/en/terms/',
       'pt-BR': 'https://javaPhpMyAdmin.github.io/ticketify/legal/pt-BR/terms/',
+      'pt-PT': 'https://javaPhpMyAdmin.github.io/ticketify/legal/pt-PT/terms/',
     },
   };
 
   await test('URL values match the GitHub Pages golden table (REQ-7, exact)', () => {
     for (const doc of ['privacy', 'terms']) {
-      for (const locale of LOCALES) {
+      for (const locale of URL_LOCALE_TAGS) {
         assert.equal(
           legalMod.LEGAL_URLS[doc][locale],
           GOLDEN_LEGAL_URLS[doc][locale],
@@ -275,7 +276,7 @@ async function run() {
 
   await test('example.com does not appear anywhere in the URL map (placeholder regression gate)', () => {
     for (const doc of ['privacy', 'terms']) {
-      for (const locale of LOCALES) {
+      for (const locale of URL_LOCALE_TAGS) {
         assert.ok(
           !legalMod.LEGAL_URLS[doc][locale].includes('example.com'),
           `${doc}/${locale} must not contain the placeholder domain`,
