@@ -797,6 +797,13 @@ async function run() {
     assert.equal(mod.detectLocale('es-MX', 'UY'), 'es-419');
   });
 
+  await test('pt-PT device resolves to EUR, with and without an explicit PT region', () => {
+    // The pt-PT tag itself carries the `PT` region, so a Portuguese device
+    // earns the euro on the currency path (not the USD fallback).
+    assert.equal(mod.detectDefaultCurrency('pt-PT', 'PT'), 'EUR');
+    assert.equal(mod.detectDefaultCurrency('pt-PT'), 'EUR');
+  });
+
   await test('detectDefaultCurrency is deterministic and stateless', () => {
     // NFR-2: no module-level mutable state, no Intl, no native bridge. Two
     // calls with the same input must agree, and one call must not influence

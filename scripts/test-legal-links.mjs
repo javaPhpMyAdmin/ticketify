@@ -296,6 +296,25 @@ async function run() {
     );
   });
 
+  // pt-PT resolves to the `en` hosted page ON PURPOSE: no /pt-PT/ mirror is
+  // generated (docs/legal + i18n-chain.mjs are deliberately untouched), while
+  // the IN-APP legal screen still renders the bundled pt-PT catalog. These
+  // named tests document that decision so a future mirror addition is a
+  // conscious change, not an accident.
+  await test('legalUrlFor("privacy","pt-PT") → the en privacy URL (hosted pt-PT mirror intentionally deferred)', () => {
+    assert.equal(
+      legalMod.legalUrlFor('privacy', 'pt-PT'),
+      legalMod.LEGAL_URLS.privacy.en,
+    );
+  });
+
+  await test('legalUrlFor("terms","pt-PT") → the en terms URL (hosted pt-PT mirror intentionally deferred)', () => {
+    assert.equal(
+      legalMod.legalUrlFor('terms', 'pt-PT'),
+      legalMod.LEGAL_URLS.terms.en,
+    );
+  });
+
   await test('legalUrlFor("terms","fr-FR") → the en terms URL (unsupported fallback)', () => {
     assert.equal(
       legalMod.legalUrlFor('terms', 'fr-FR'),
