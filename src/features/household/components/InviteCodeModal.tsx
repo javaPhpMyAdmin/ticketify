@@ -42,7 +42,6 @@ export function InviteCodeModal({ visible, onClose }: InviteCodeModalProps) {
   const { t } = useTranslation(['household', 'common']);
   const { userId } = useSessionUser();
   const householdId = useHouseholdStore((s) => s.household?.id);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [code, setCode] = useState<string | null>(null);
 
@@ -50,7 +49,6 @@ export function InviteCodeModal({ visible, onClose }: InviteCodeModalProps) {
     if (!visible || !householdId || !userId) return;
     let cancelled = false;
     (async () => {
-      setLoading(true);
       setError(null);
       // Read-first: reuse an existing unconsumed/unexpired code instead of
       // generating a new one every time the sheet opens. The RPC rate-limits
@@ -84,7 +82,6 @@ export function InviteCodeModal({ visible, onClose }: InviteCodeModalProps) {
         // unconfigured client — reads are impossible; generic read copy.
         setError(READ_ERROR_MESSAGE());
       }
-      setLoading(false);
     })();
     return () => {
       cancelled = true;
@@ -131,12 +128,7 @@ export function InviteCodeModal({ visible, onClose }: InviteCodeModalProps) {
       headerCentered
     >
       <View style={styles.body}>
-        {loading ? (
-          <View style={styles.loadingWrap}>
-            <Spinner size="sm" color={colors.primary} />
-            <Text style={styles.loadingText}>{t('household:inviteGenerating')}</Text>
-          </View>
-        ) : error ? (
+        {error ? (
           <Text style={styles.error}>{error}</Text>
         ) : code ? (
           <>
@@ -179,7 +171,17 @@ export function InviteCodeModal({ visible, onClose }: InviteCodeModalProps) {
               </Pressable>
             </View>
           </>
-        ) : null}
+        ) : (
+          // Always render the loading block when there is no code and no
+          // error — including the first frame after `visible` flips true.
+          // Otherwise the native Modal presents with an empty body and the
+          // slide finishes collapsed (the sheet looks stuck, then content
+          // arrives with no opening animation).
+          <View style={styles.loadingWrap}>
+            <Spinner size="sm" color={colors.primary} />
+            <Text style={styles.loadingText}>{t('household:inviteGenerating')}</Text>
+          </View>
+        )}
       </View>
     </BottomSheet>
   );
