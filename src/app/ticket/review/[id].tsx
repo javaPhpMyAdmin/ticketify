@@ -15,6 +15,8 @@ import {
   ScrollView,
   StyleSheet,
   TextInput,
+  type StyleProp,
+  type TextStyle,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -105,6 +107,55 @@ class LottieErrorBoundary extends Component<
   render() {
     return this.state.failed ? this.props.fallback : this.props.children;
   }
+}
+
+interface MarchingLabelProps {
+  label: string;
+  textStyle: StyleProp<TextStyle>;
+  /** Space between words; also becomes the gap before the first dot. */
+  wordGap: number;
+  dotOpacity: Animated.Value[];
+}
+
+/**
+ * A status label whose marching dots stay INLINE after the last word, even
+ * when the label wraps. A single <Text> label makes the dot siblings sit
+ * after a full-width text box, so a long translation (pt-BR "Processando
+ * comprovante") pushes them to the screen edge. Rendering one Text per word
+ * lets the dots flow with the text and wrap right after the final word.
+ * The dots remain separate native nodes so their opacity animates reliably.
+ */
+function MarchingLabel({
+  label,
+  textStyle,
+  wordGap,
+  dotOpacity,
+}: MarchingLabelProps) {
+  return (
+    <View
+      style={styles.parsingRow}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={label}
+    >
+      {label.split(' ').map((word, index) => (
+        <Text
+          key={`${word}-${index}`}
+          style={[textStyle, { marginRight: wordGap }]}
+        >
+          {word}
+        </Text>
+      ))}
+      {dotOpacity.map((dot, index) => (
+        <Animated.Text
+          key={index}
+          style={[textStyle, styles.parsingDot, { opacity: dot }]}
+        >
+          .
+        </Animated.Text>
+      ))}
+    </View>
+  );
 }
 
 export default function ReviewReceiptScreen() {
@@ -581,42 +632,21 @@ export default function ReviewReceiptScreen() {
                     style={styles.parsingAnimation}
                   />
                 </LottieErrorBoundary>
-                {/* The dots are SIBLING text nodes in a baseline row, not
-                    nested inside the label: React Native flattens nested
-                    <Text>, so an inner Animated.Text never gets its own
-                    native node and opacity can't animate (regardless of
-                    driver). Separate nodes keep the dots on the same line
-                    AND give them a real node to animate. */}
-                <View style={styles.parsingRow}>
-                  <Text style={styles.parsingTitle}>{t('tickets:reviewProcessingTitle')}</Text>
-                  {dotOpacity.map((dot, index) => (
-                    <Animated.Text
-                      key={index}
-                      style={[
-                        styles.parsingTitle,
-                        styles.parsingDot,
-                        { opacity: dot },
-                      ]}
-                    >
-                      .
-                    </Animated.Text>
-                  ))}
-                </View>
-                <View style={styles.parsingRow}>
-                  <Text style={styles.parsingHint}>{t('tickets:reviewProcessingHint')}</Text>
-                  {dotOpacity.map((dot, index) => (
-                    <Animated.Text
-                      key={index}
-                      style={[
-                        styles.parsingHint,
-                        styles.parsingDot,
-                        { opacity: dot },
-                      ]}
-                    >
-                      .
-                    </Animated.Text>
-                  ))}
-                </View>
+                {/* Dots stay separate native nodes (not nested Text) so their
+                    opacity animates reliably, and MarchingLabel keeps them
+                    inline after the last word even when the label wraps. */}
+                <MarchingLabel
+                  label={t('tickets:reviewProcessingTitle')}
+                  textStyle={styles.parsingTitle}
+                  wordGap={9}
+                  dotOpacity={dotOpacity}
+                />
+                <MarchingLabel
+                  label={t('tickets:reviewProcessingHint')}
+                  textStyle={styles.parsingHint}
+                  wordGap={5}
+                  dotOpacity={dotOpacity}
+                />
               </View>
             )
           ) : scanError ? (
@@ -920,19 +950,27 @@ const styles = StyleSheet.create({
     lineHeight: 42,
     fontWeight: '700',
     color: colors.textPrimary,
+    textAlign: 'center',
   },
   parsingHint: {
     ...typography.bodyLg,
     fontSize: 20,
     lineHeight: 26,
     color: colors.textSecondary,
+    textAlign: 'center',
   },
   // Row layout keeps the marching dots on the same line as the label:
   // baseline alignment sits them on the text baseline, and as separate
-  // nodes (not nested Text) they animate reliably.
+  // nodes (not nested Text) they animate reliably. The row stretches to the
+  // content width and wraps so a long, translated label (e.g. pt-BR
+  // "Processando comprovante") wraps centered instead of pushing the dots
+  // off to the right edge of the screen.
   parsingRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignSelf: 'stretch',
   },
   parsingDot: {
     // Inline dots inherit the label's font metrics via the style array;
