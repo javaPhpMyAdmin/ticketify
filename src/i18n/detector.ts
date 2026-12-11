@@ -2,7 +2,7 @@
  * Pure device-locale detector (REQ-2, NFR-4).
  *
  * Maps a BCP-47 language tag emitted by `expo-localization.getLocales()`
- * to one of the six locales the app ships:
+ * to one of the eight locales the app ships:
  *
  *   pt-PT     → 'pt-PT'   (European Portuguese override)
  *   pt-*      → 'pt-BR'   (any other Portuguese tag, including bare pt)
@@ -10,6 +10,8 @@
  *   es-AR     → 'es-AR'   (Rioplatense: the voseo override)
  *   es-ES     → 'es-ES'   (Peninsular: the vosotros / perfect-compound override)
  *   es-*      → 'es-419'  (neutral Latin-American Spanish — THE SPANISH BASE)
+ *   fr-*      → 'fr-FR'   (any French tag, including bare fr / fr-CA)
+ *   it-*      → 'it-IT'   (any Italian tag, including bare it / it-CH)
  *   anything else → 'en' (the global fallback per REQ-1)
  *
  * `undefined`, empty string, and unknown tags all collapse to `'en'`.
@@ -53,7 +55,9 @@ export type SupportedLocale =
   | 'es-AR'
   | 'es-ES'
   | 'pt-BR'
-  | 'pt-PT';
+  | 'pt-PT'
+  | 'fr-FR'
+  | 'it-IT';
 
 /** Every shipped locale, in the order `config.ts` registers them. */
 export const SUPPORTED_LOCALES: readonly SupportedLocale[] = [
@@ -63,6 +67,8 @@ export const SUPPORTED_LOCALES: readonly SupportedLocale[] = [
   'es-ES',
   'pt-BR',
   'pt-PT',
+  'fr-FR',
+  'it-IT',
 ] as const;
 
 /**
@@ -202,9 +208,10 @@ export function resolveRegionCode(
  *   fall back to `DEFAULT_LOCALE`.
  * @param regionCode - Optional `getLocales()[i].regionCode`. Used to
  *   disambiguate Spanish (`es-AR` vs `es-ES` vs `es-419`) and Portuguese
- *   (`pt-PT` vs `pt-BR`); ignored for `en-*`, which has a single shipped
- *   variant.
- * @returns One of `'en' | 'es-419' | 'es-AR' | 'es-ES' | 'pt-BR' | 'pt-PT'`.
+ *   (`pt-PT` vs `pt-BR`); ignored for `en-*`, `fr-*`, and `it-*`, which each
+ *   have a single shipped variant.
+ * @returns One of `'en' | 'es-419' | 'es-AR' | 'es-ES' | 'pt-BR' | 'pt-PT' |
+ *   'fr-FR' | 'it-IT'`.
  */
 export function detectLocale(
   languageTag: string | undefined,
@@ -222,6 +229,14 @@ export function detectLocale(
       return resolveRegionCode(region, regionCode) === 'PT' ? 'pt-PT' : 'pt-BR';
     case 'en':
       return 'en';
+    case 'fr':
+      // French has a single shipped variant; every `fr-*` tag (fr-CA, fr-BE,
+      // bare fr, unknown regions) collapses to it.
+      return 'fr-FR';
+    case 'it':
+      // Italian has a single shipped variant; every `it-*` tag (it-CH, bare
+      // it, unknown regions) collapses to it.
+      return 'it-IT';
     case 'es':
       switch (resolveRegionCode(region, regionCode)?.toLowerCase()) {
         case 'ar':
@@ -587,4 +602,6 @@ export const FALLBACK_CHAIN: Readonly<Record<SupportedLocale, readonly string[]>
     'es-ES': ['es-419', 'en'],
     'pt-BR': ['en'],
     'pt-PT': ['pt-BR', 'en'],
+    'fr-FR': ['en'],
+    'it-IT': ['en'],
   } as const;

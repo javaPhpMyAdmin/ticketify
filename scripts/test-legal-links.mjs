@@ -207,7 +207,20 @@ async function run() {
   console.log('\n[tests] section 2 — legal URL map (REQ-2)\n');
 
   legalMod = await load('src/lib/legal-urls.js');
-  const URL_LOCALE_TAGS = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT'];
+  // Every `SupportedLocale` key the URL map carries. `pt-PT` has no hosted
+  // mirror of its own but still appears in the map pointing at the `en` URL;
+  // `fr-FR` and `it-IT` each point at their own hosted mirror (same layout as
+  // every other mirrored locale).
+  const URL_LOCALE_TAGS = [
+    'en',
+    'es-419',
+    'es-AR',
+    'es-ES',
+    'pt-BR',
+    'pt-PT',
+    'fr-FR',
+    'it-IT',
+  ];
 
   await test('LEGAL_URLS holds exactly two documents: privacy and terms', () => {
     assert.deepEqual(Object.keys(legalMod.LEGAL_URLS).sort(), ['privacy', 'terms']);
@@ -216,7 +229,16 @@ async function run() {
   await test('each document maps exactly the supported locale tags', () => {
     // One URL per SupportedLocale. Missing an entry is a TypeError at the map's
     // type boundary, which is exactly how regressions surface.
-    const expected = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT'].sort();
+    const expected = [
+      'en',
+      'es-419',
+      'es-AR',
+      'es-ES',
+      'pt-BR',
+      'pt-PT',
+      'fr-FR',
+      'it-IT',
+    ].sort();
     for (const doc of ['privacy', 'terms']) {
       assert.deepEqual(
         Object.keys(legalMod.LEGAL_URLS[doc]).sort(),
@@ -252,6 +274,9 @@ async function run() {
       'pt-BR': 'https://javaPhpMyAdmin.github.io/ticketify/legal/pt-BR/privacy/',
       // pt-PT has no hosted mirror yet; it deliberately resolves to the `en` page.
       'pt-PT': 'https://javaPhpMyAdmin.github.io/ticketify/legal/en/privacy/',
+      // French and Italian have their own hosted mirrors.
+      'fr-FR': 'https://javaPhpMyAdmin.github.io/ticketify/legal/fr-FR/privacy/',
+      'it-IT': 'https://javaPhpMyAdmin.github.io/ticketify/legal/it-IT/privacy/',
     },
     terms: {
       'es-419': 'https://javaPhpMyAdmin.github.io/ticketify/legal/es-419/terms/',
@@ -261,6 +286,9 @@ async function run() {
       'pt-BR': 'https://javaPhpMyAdmin.github.io/ticketify/legal/pt-BR/terms/',
       // pt-PT has no hosted mirror yet; it deliberately resolves to the `en` page.
       'pt-PT': 'https://javaPhpMyAdmin.github.io/ticketify/legal/en/terms/',
+      // French and Italian have their own hosted mirrors.
+      'fr-FR': 'https://javaPhpMyAdmin.github.io/ticketify/legal/fr-FR/terms/',
+      'it-IT': 'https://javaPhpMyAdmin.github.io/ticketify/legal/it-IT/terms/',
     },
   };
 
@@ -315,10 +343,20 @@ async function run() {
     );
   });
 
-  await test('legalUrlFor("terms","fr-FR") → the en terms URL (unsupported fallback)', () => {
+  await test('legalUrlFor("terms","fr-FR") → the fr-FR terms URL (French has its own document)', () => {
+    // French and Italian are now supported locales with their own hosted
+    // mirrors, so they resolve to their own pages — NOT the `en` fallback.
+    // Only a locale OUTSIDE the supported set (or none) falls back to `en`.
     assert.equal(
       legalMod.legalUrlFor('terms', 'fr-FR'),
-      legalMod.LEGAL_URLS.terms.en,
+      legalMod.LEGAL_URLS.terms['fr-FR'],
+    );
+  });
+
+  await test('legalUrlFor("privacy","it-IT") → the it-IT privacy URL (Italian has its own document)', () => {
+    assert.equal(
+      legalMod.legalUrlFor('privacy', 'it-IT'),
+      legalMod.LEGAL_URLS.privacy['it-IT'],
     );
   });
 

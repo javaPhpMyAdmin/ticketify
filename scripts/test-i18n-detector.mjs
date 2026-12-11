@@ -127,8 +127,41 @@ async function run() {
     assert.equal(mod.detectLocale('es-MX'), 'es-419');
   });
 
-  await test('fr-FR → en (default fallback for any other tag)', () => {
-    assert.equal(mod.detectLocale('fr-FR'), 'en');
+  // French and Italian route at the LANGUAGE level: every `fr-*` / `it-*` tag
+  // collapses to the single shipped variant (`fr-FR` / `it-IT`) — the same
+  // shape as `pt`/`en`. Region variants (`fr-CA`, `it-CH`) and a bare tag MUST
+  // NOT fall through to `en`; that would hand a French or Italian reader
+  // English copy. An unsupported language (`de-DE`) still falls back to `en`.
+  await test('fr-FR → fr-FR', () => {
+    assert.equal(mod.detectLocale('fr-FR'), 'fr-FR');
+  });
+
+  await test('fr-CA → fr-FR (region variant collapses to the shipped French locale)', () => {
+    assert.equal(mod.detectLocale('fr-CA'), 'fr-FR');
+  });
+
+  await test('fr-BE → fr-FR', () => {
+    assert.equal(mod.detectLocale('fr-BE'), 'fr-FR');
+  });
+
+  await test('bare fr → fr-FR', () => {
+    assert.equal(mod.detectLocale('fr'), 'fr-FR');
+  });
+
+  await test('it-IT → it-IT', () => {
+    assert.equal(mod.detectLocale('it-IT'), 'it-IT');
+  });
+
+  await test('it-CH → it-IT (region variant collapses to the shipped Italian locale)', () => {
+    assert.equal(mod.detectLocale('it-CH'), 'it-IT');
+  });
+
+  await test('bare it → it-IT', () => {
+    assert.equal(mod.detectLocale('it'), 'it-IT');
+  });
+
+  await test('de-DE → en (unsupported language still falls back to default)', () => {
+    assert.equal(mod.detectLocale('de-DE'), 'en');
   });
 
   await test('undefined → en (default — no device locale available)', () => {
