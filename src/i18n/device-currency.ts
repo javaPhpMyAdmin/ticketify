@@ -3,7 +3,7 @@
  * currency path.
  *
  * `detectDefaultCurrency` in `detector.ts` stays pure (no native bridge, no
- * `Intl.*`), and `profile-sync.ts` stays Supabase-only, so the native read
+ * `Intl` API usage), and `profile-sync.ts` stays Supabase-only, so the native read
  * lives here instead — the same separation `localeSecureStore.ts` keeps for
  * SecureStore. Mirrors `useLocaleStore.ts`'s `resolveActiveLocale`: read
  * `getLocales()[0]`, pass BOTH the tag and the platform's own `regionCode`

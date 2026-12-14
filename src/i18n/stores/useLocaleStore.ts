@@ -18,7 +18,7 @@
  *      via `detectLocale()` (which also receives `regionCode`, so a
  *      Spanish device resolves to `es-AR`, `es-ES` or the `es-419` base).
  *      A stored override of `'en' | 'es-419' | 'es-AR' | 'es-ES' |
- *      'pt-BR'` wins outright.
+ *      'pt-BR' | 'pt-PT'` wins outright.
  *
  *   3. The user picks a language in `Settings → Idioma`. `setOverride()`
  *      writes the new value to secure-store, swaps the in-memory
@@ -40,11 +40,11 @@ import { detectLocale, type SupportedLocale } from '../detector';
 import { getStoredOverride, setStoredOverride } from '../storage/localeSecureStore';
 
 /**
- * The SIX legal override values, matching `LocaleOverride` in this store
+ * The SEVEN legal override values, matching `LocaleOverride` in this store
  * and the `ALLOWED` set in `localeSecureStore`.
  *
- * `'auto'` is not a locale — it defers to the device. The other five are
- * exactly the five catalogs `config.ts` bundles; adding a locale to the
+ * `'auto'` is not a locale — it defers to the device. The other six are
+ * exactly the six catalogs `config.ts` bundles; adding a locale to the
  * catalog REQUIRES adding it here, or a user's pick would be discarded
  * on the next cold start as an unknown value.
  */
@@ -54,7 +54,8 @@ export type LocaleOverride =
   | 'es-419'
   | 'es-AR'
   | 'es-ES'
-  | 'pt-BR';
+  | 'pt-BR'
+  | 'pt-PT';
 
 interface LocaleState {
   /** User's manual override; `'auto'` defers to the device locale. */

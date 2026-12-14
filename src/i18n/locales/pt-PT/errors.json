@@ -1,0 +1,33 @@
+{
+  "featureAccess": {
+    "generic": "Não foi possível carregar os teus dados. Tenta novamente.",
+    "createHouseholdFallback": "Não foi possível criar a família. Verifica a tua ligação e tenta novamente. Se persistir, sai da tua família atual e tenta outra vez.",
+    "createHouseholdProRequired": "Precisas de uma subscrição PRO (ou de um período de teste ativo) para criar uma família.",
+    "alreadyInHousehold": "Já fazes parte de uma família. Sai dela antes de criares uma nova.",
+    "tooManyInviteCodes": "Já existem 3 códigos ativos. Usa o código atual ou aguarda 24h.",
+    "inviteProRequired": "Precisas do Pro para convidar. Ativa o Pro no teu perfil.",
+    "inviteOwnerOnly": "Apenas o proprietário da família pode gerar códigos.",
+    "joinAlreadyInHousehold": "Já fazes parte de uma família. Sai da tua família atual antes de entrares noutra.",
+    "joinInvalidCode": "Este código é inválido ou expirou. Pede um novo código ao proprietário da família."
+  },
+  "manualForm": {
+    "store_required": "Introduz o nome da loja",
+    "date_required": "Escolhe uma data válida",
+    "items_required": "Adiciona pelo menos um item",
+    "quantity_invalid": "A quantidade deve ser um número inteiro maior do que zero"
+  },
+  "scan": {
+    "connection": "Não foi possível ligar ao serviço de digitalização. Tenta novamente.",
+    "unavailable": "A digitalização não está disponível de momento. Tenta novamente.",
+    "generic": "Não foi possível processar o recibo. Tenta novamente.",
+    "imageTooLarge": "A imagem é demasiado grande para processar. Usa uma foto menor.",
+    "timeout": "O serviço de digitalização demorou demasiado. Tenta novamente.",
+    "quotaExceeded": "Atingiste o limite mensal de digitalizações ({{used}}/{{limit}}).",
+    "unauthenticated": "A tua sessão expirou. Inicia sessão novamente.",
+    "badRequest": "A imagem do recibo não é válida. Tira outra foto e tenta novamente.",
+    "parseFailed": "Não foi possível ler o recibo na imagem. Tira uma foto mais nítida e tenta novamente.",
+    "internal": "Ocorreu um problema ao processar o recibo. Tenta novamente.",
+    "providerOverloaded": "O serviço de digitalização está sobrecarregado de momento. Tenta novamente dentro de alguns segundos.",
+    "rateLimited": "Digitalizaste demasiados recibos na última hora. Tenta novamente mais tarde."
+  }
+}

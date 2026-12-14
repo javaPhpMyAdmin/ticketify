@@ -1,6 +1,6 @@
 /**
  * Persists the locale override (`ticketify.locale.override`) in
- * `expo-secure-store`. The override is a six-value union:
+ * `expo-secure-store`. The override is a seven-value union:
  *
  *   - `'auto'`      → defer to the device-locale detector
  *   - `'en'`        → force English
@@ -8,6 +8,7 @@
  *   - `'es-AR'`     → force Rioplatense Spanish (voseo)
  *   - `'es-ES'`     → force Peninsular Spanish
  *   - `'pt-BR'`     → force Brazilian Portuguese
+ *   - `'pt-PT'`     → force European Portuguese
  *
  * Anything else stored under the key is treated as missing by the
  * selector — `getStoredOverride` returns `null` for unknown values so
@@ -33,7 +34,7 @@ export const LOCALE_OVERRIDE_KEY = 'ticketify.locale.override';
  *
  * This set is the ONLY thing standing between a tampered or stale
  * SecureStore value and an un-resolvable locale, so it must stay exactly
- * in step with the five catalogs `config.ts` bundles. A value outside it
+ * in step with the six catalogs `config.ts` bundles. A value outside it
  * reads back as `null` — "no override" — which makes the device locale
  * win. That is fail-safe: the reader gets their device language instead
  * of raw keys.
@@ -45,11 +46,12 @@ const ALLOWED: ReadonlySet<LocaleOverride> = new Set([
   'es-AR',
   'es-ES',
   'pt-BR',
+  'pt-PT',
 ]);
 
 /**
  * Read the persisted override, or `null` when no value is stored or the
- * stored value is not one of the legal six. The adapter never throws —
+ * stored value is not one of the legal seven. The adapter never throws —
  * callers can rely on `null` meaning "use the detected locale" and treat
  * any thrown error from the native module as a separate failure (logged
  * by `useLocaleStore.hydrate`).

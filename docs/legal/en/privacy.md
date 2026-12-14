@@ -32,7 +32,7 @@ You have the right to access, correct, export and delete your personal data, and
 
 ## 8. How We Protect Your Data
 
-Data is encrypted in transit via HTTPS/TLS between your device and our servers. On your device, session tokens and sensitive data are stored encrypted via SecureStore (AES through the Android Keystore and iOS Keychain). On our servers, Supabase manages encryption at rest and strict access policies. We periodically audit our security practices. If you discover a vulnerability, please report it to [security@ticketify.app].
+Data is encrypted in transit via HTTPS/TLS between your device and our servers. On your device, session tokens and sensitive data are stored encrypted via SecureStore (AES through the Android Keystore and iOS Keychain). On our servers, Supabase manages encryption at rest and strict access policies. We periodically audit our security practices. If you discover a vulnerability, please report it to tickettify@gmail.com.
 
 ## 9. International Transfers
 
@@ -48,4 +48,4 @@ We may update this policy when necessary. When there is a material change, we wi
 
 ## 12. Contact
 
-If you have questions about this policy or about how we process your data, email us at [contact@ticketify.app]. Please note this is a draft: the final version will be published after legal review.
+If you have questions about this policy or about how we process your data, email us at tickettify@gmail.com. Please note this is a draft: the final version will be published after legal review.

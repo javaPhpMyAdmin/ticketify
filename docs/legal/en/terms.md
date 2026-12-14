@@ -36,4 +36,4 @@ These terms are governed by the laws of the Argentine Republic. Any dispute aris
 
 ## 9. Contact
 
-For questions about these terms, email us at [contact@ticketify.app]. This text is a draft pending legal review.
+For questions about these terms, email us at tickettify@gmail.com. This text is a draft pending legal review.

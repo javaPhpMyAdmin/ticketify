@@ -36,4 +36,4 @@ Estes termos são regidos pela legislação da República Argentina. Qualquer co
 
 ## 9. Contato
 
-Para dúvidas sobre estes termos, escreva para [contato@ticketify.app]. Este texto é um rascunho pendente de revisão jurídica.
+Para dúvidas sobre estes termos, escreva para tickettify@gmail.com. Este texto é um rascunho pendente de revisão jurídica.

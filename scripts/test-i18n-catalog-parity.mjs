@@ -5,18 +5,18 @@
  * Pins the shape of the Spanish locale family that
  * `i18n-spanish-regionalization` introduced:
  *
- *   en / pt-BR          full catalogs (971 leaves, 18 namespaces)
+ *   en / pt-BR          full catalogs (972 leaves, 18 namespaces)
  *   es-419              the Spanish BASE — full catalog, source of truth
  *   es-AR               sparse Rioplatense override (voseo)
  *   es-ES               sparse Peninsular override (perfect compounds + lexicon)
  *
  * 51 tests, composed as:
- *   R-1  full completeness (18 files / 971 leaves across en / es-419 / pt-BR)
+ *   R-1  full completeness (18 files / 972 leaves across en / es-419 / pt-BR)
  *   R-1  identical key sets across en / es-419 / pt-BR
  *   R-4  es-ES and es-AR key sets are subsets of es-419 (no invented keys)
  *   T3-1 sparse shape + PENINSULAR_EMPTY_NAMESPACES (7 namespaces pinned BY NAME)
  *   T3-2 46 value pins (PENINSULAR_LEAF_VALUE_SHA256) — one test per divergent leaf
- *   T3-3 the vosotros slot + ZERO voseo across all 126 es-ES leaves
+ *   T3-3 the vosotros slot + ZERO voseo across all 127 es-ES leaves
  *   T3-4 es-AR anti-leak direction (voseo retained, Peninsular forms absent)
  *   T3-5 legal register pins + pasted-English-fragment scan
  *
@@ -40,7 +40,84 @@ const detectorPath = join(root, 'src', 'i18n', 'detector.ts');
 
 const ALL_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR'];
 const FULL_LOCALES = ['en', 'es-419', 'pt-BR'];
+/** Every shipped locale, including the sparse pt-PT override. */
+const SHIPPED_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT'];
+
+/**
+ * Per-locale fallback chain for the `settingsLanguage` label, kept local to
+ * this harness so the resolved-label assertion does not depend on the runtime
+ * config import. Mirrors `FALLBACK_CHAIN` in `src/i18n/detector.ts` /
+ * `FALLBACK_LNG` in `config.ts` for this one namespace.
+ */
+const SETTINGS_LANGUAGE_FALLBACK = {
+  en: [],
+  'es-419': ['en'],
+  'es-AR': ['es-419', 'en'],
+  'es-ES': ['es-419', 'en'],
+  'pt-BR': ['en'],
+  'pt-PT': ['pt-BR', 'en'],
+};
+
+/**
+ * The `settingsLanguage:pt-PT` label each active locale must RESOLVE to,
+ * honouring the sparse-override inheritance (es-AR/es-ES via es-419,
+ * pt-PT via pt-BR first but pt-PT ships its own label).
+ */
+const PT_PT_LABEL_BY_LOCALE = {
+  en: 'Portuguese (Portugal)',
+  'es-419': 'Portugués (Portugal)',
+  'es-AR': 'Portugués (Portugal)',
+  'es-ES': 'Portugués (Portugal)',
+  'pt-BR': 'Português (Portugal)',
+  'pt-PT': 'Português (Portugal)',
+};
 const EMPTY_FILES = new Set(['a11y', 'bootSplash', 'categories', 'common', 'currency', 'date', 'tabs']);
+
+/**
+ * `pt-PT` is a SPARSE override of the full `pt-BR` base — it is NOT a full
+ * catalog. For the 17 non-legal namespaces it carries only the leaves whose
+ * European-Portuguese wording genuinely diverges (the 7 namespaces below
+ * carry zero divergent leaves and ship `{}`). The 18th namespace, `legal`,
+ * is the documented exception: it is a complete, fully translated
+ * Portugal / EU-GDPR document, not a sparse diff of `pt-BR/legal.json`.
+ *
+ * `settingsLanguage` is a forward-declared label: the `pt-PT` row label
+ * lives physically in `pt-PT/settingsLanguage.json` while the base catalogs
+ * gain the same key in the picker/labels slice. It is therefore exempt from
+ * the strict `pt-BR` orphan check and pinned by value instead.
+ */
+const PT_PT_LOCALE = 'pt-PT';
+const PT_BASE_LOCALE = 'pt-BR';
+const PT_PT_EMPTY_NAMESPACES = new Set([
+  'a11y',
+  'bootSplash',
+  'categories',
+  'common',
+  'currency',
+  'date',
+  'tabs',
+]);
+
+/**
+ * The 9 non-legal pt-PT namespaces that DO carry European-Portuguese
+ * divergence. They are `localeFiles('pt-PT')` minus `legal`, minus
+ * `settingsLanguage`, minus the pinned empty set — pinned BY NAME so an
+ * accidentally-emptied namespace fails a non-empty assertion instead of
+ * passing the orphan/subset loop vacuously (a sparse override that carries
+ * zero leaves is not a real override).
+ */
+const PT_PT_DIVERGENT_NAMESPACES = [
+  'analytics',
+  'auth',
+  'errors',
+  'household',
+  'onboarding',
+  'pro',
+  'receipts',
+  'settings',
+  'tickets',
+];
+const PT_PT_LABEL = 'Português (Portugal)';
 
 /**
  * The 7 namespaces es-ES deliberately leaves empty. Each is pinned BY NAME
@@ -230,18 +307,31 @@ function fullLeafMap(locale) {
   return map;
 }
 
+/**
+ * Resolve one `settingsLanguage` leaf for a locale, walking its sparse-override
+ * fallback chain (self, then inherited bases). Returns `undefined` if no locale
+ * in the chain carries the leaf — i.e. the key would render raw.
+ */
+function resolveSettingsLanguageLabel(locale, key) {
+  for (const step of [locale, ...SETTINGS_LANGUAGE_FALLBACK[locale]]) {
+    const value = leafMap(step, 'settingsLanguage').get(key);
+    if (typeof value === 'string') return value;
+  }
+  return undefined;
+}
+
 const sha256 = (value) => createHash('sha256').update(value, 'utf8').digest('hex');
 
 async function run() {
   console.log('\n[i18n-parity] five-locale catalog hierarchy\n');
 
   // ── R-1: full completeness ────────────────────────────────────────────
-  await test('R-1 full completeness: en / es-419 / pt-BR each ship 18 files / 971 leaves', () => {
+  await test('R-1 full completeness: en / es-419 / pt-BR each ship 18 files / 972 leaves', () => {
     for (const locale of FULL_LOCALES) {
       const files = localeFiles(locale);
       assert.equal(files.length, 18, `${locale} must ship 18 namespace files`);
       const leaves = fullLeafMap(locale);
-      assert.equal(leaves.size, 971, `${locale} must ship exactly 971 leaves`);
+      assert.equal(leaves.size, 972, `${locale} must ship exactly 972 leaves`);
     }
   });
 
@@ -398,8 +488,11 @@ async function run() {
       const node = readJson('es-ES', ns);
       assert.deepEqual(node, {}, `es-ES/${ns}.json must be {} (${PENINSULAR_EMPTY_NAMESPACES[ns]})`);
     }
-    // settingsLanguage is a full 7-leaf copy byte-identical to the base, not a divergence.
-    assert.equal(leafMap('es-ES', 'settingsLanguage').size, 7, 'settingsLanguage must keep 7 leaves');
+    // settingsLanguage is a full 8-leaf copy on es-ES that carries the pt-PT
+    // label PHYSICALLY (design intent). The value equals the es-419 base, so
+    // it is NOT a divergent leaf — the 46 divergence-key/SHA pins for es-ES
+    // stay untouched while the full-leaf count grows by exactly this one key.
+    assert.equal(leafMap('es-ES', 'settingsLanguage').size, 8, 'settingsLanguage must ship 8 leaves');
   });
 
   // ── T3-2: 46 value pins, one test each ────────────────────────────────
@@ -425,7 +518,7 @@ async function run() {
       'detector.ts must declare PLURAL_SECOND_PERSON es-ES = " (vosotros)"',
     );
     const esLeaves = fullLeafMap('es-ES');
-    assert.equal(esLeaves.size, 126, 'es-ES must ship exactly 126 leaves');
+    assert.equal(esLeaves.size, 127, 'es-ES must ship exactly 127 leaves');
     const voseo = [];
     for (const [key, value] of esLeaves) {
       if (typeof value === 'string' && VOSEO_REGEX.test(value)) voseo.push(`${key} = ${value}`);
@@ -506,6 +599,138 @@ async function run() {
           !value.toLowerCase().includes(fragment),
           `pasted English fragment "${fragment}" found in es-ES/legal.json ${path}`,
         );
+      }
+    }
+  });
+
+  // ── pt-PT: sparse override of pt-BR + full legal + label ──────────────
+  await test('pt-PT ships exactly 18 namespace files', () => {
+    const files = localeFiles(PT_PT_LOCALE);
+    assert.equal(files.length, 18, 'pt-PT must ship 18 namespace files');
+  });
+
+  await test('pt-PT non-legal namespaces are orphan-free subsets of pt-BR', () => {
+    const namespaces = localeFiles(PT_PT_LOCALE).filter(
+      (ns) => ns !== 'legal' && ns !== 'settingsLanguage',
+    );
+    assert.equal(
+      namespaces.length,
+      16,
+      'pt-PT must expose 16 strict-subset non-legal namespaces (legal + settingsLanguage handled separately)',
+    );
+    for (const ns of namespaces) {
+      const base = leafMap(PT_BASE_LOCALE, ns);
+      for (const [path, value] of leafMap(PT_PT_LOCALE, ns)) {
+        assert.ok(
+          base.has(path),
+          `${PT_PT_LOCALE}.${ns}.${path} is an orphan key absent from ${PT_BASE_LOCALE}`,
+        );
+        assert.notEqual(
+          value,
+          base.get(path),
+          `${PT_PT_LOCALE}.${ns}.${path} duplicates the ${PT_BASE_LOCALE} leaf byte-for-byte; a sparse override must only carry divergent leaves`,
+        );
+      }
+    }
+  });
+
+  await test('pt-PT divergent namespaces are non-empty and pinned by name', () => {
+    // Non-vacuity guard: the orphan/subset loop above is satisfied by an EMPTY
+    // namespace, so a divergent namespace accidentally emptied to `{}` would
+    // pass silently. Derive the 9 from disk and require each to match the
+    // pinned list AND carry at least one leaf.
+    const derived = localeFiles(PT_PT_LOCALE)
+      .filter((ns) => ns !== 'legal' && ns !== 'settingsLanguage')
+      .filter((ns) => !PT_PT_EMPTY_NAMESPACES.has(ns))
+      .sort();
+    assert.deepEqual(
+      derived,
+      [...PT_PT_DIVERGENT_NAMESPACES].sort(),
+      'the divergent pt-PT namespace set drifted from the pinned 9',
+    );
+    assert.equal(PT_PT_DIVERGENT_NAMESPACES.length, 9, 'exactly 9 divergent pt-PT namespaces');
+    for (const ns of PT_PT_DIVERGENT_NAMESPACES) {
+      assert.ok(
+        leafMap(PT_PT_LOCALE, ns).size > 0,
+        `${PT_PT_LOCALE}/${ns}.json must carry at least one divergent leaf (an empty file passes the subset loop vacuously)`,
+      );
+    }
+  });
+
+  await test('pt-PT pinned empty namespaces are {}', () => {
+    for (const ns of PT_PT_EMPTY_NAMESPACES) {
+      const node = readJson(PT_PT_LOCALE, ns);
+      assert.deepEqual(
+        node,
+        {},
+        `${PT_PT_LOCALE}/${ns}.json must be {} (no genuine European-Portuguese divergence)`,
+      );
+    }
+  });
+
+  await test('pt-PT settingsLanguage carries the pt-PT label', () => {
+    assert.equal(
+      leafMap(PT_PT_LOCALE, 'settingsLanguage').get('pt-PT'),
+      PT_PT_LABEL,
+      `pt-PT/settingsLanguage.json must carry the "${PT_PT_LABEL}" label`,
+    );
+  });
+
+  await test('resolved settingsLanguage:pt-PT label is non-raw for all six locales', () => {
+    for (const locale of SHIPPED_LOCALES) {
+      const value = resolveSettingsLanguageLabel(locale, 'pt-PT');
+      assert.notEqual(
+        value,
+        undefined,
+        `${locale} resolves no settingsLanguage:pt-PT label (would render a raw key)`,
+      );
+      assert.notEqual(value, 'pt-PT', `${locale} renders the raw pt-PT key`);
+      assert.equal(
+        value,
+        PT_PT_LABEL_BY_LOCALE[locale],
+        `${locale} settingsLanguage:pt-PT resolved label drifted`,
+      );
+    }
+  });
+
+  await test('pt-PT legal is a complete, fully translated 73-leaf document', () => {
+    const base = leafMap(PT_BASE_LOCALE, 'legal');
+    const pt = leafMap(PT_PT_LOCALE, 'legal');
+    assert.equal(pt.size, 73, 'pt-PT/legal.json must ship all 73 leaves');
+    assert.deepEqual(
+      [...pt.keys()].sort(),
+      [...base.keys()].sort(),
+      'pt-PT/legal.json must mirror the pt-BR legal key tree exactly (no missing / invented leaves)',
+    );
+    for (const [path, value] of pt) {
+      assert.equal(
+        typeof value,
+        'string',
+        `pt-PT/legal.json ${path} must be a string leaf`,
+      );
+      assert.ok(
+        value.trim().length > 0,
+        `pt-PT/legal.json ${path} must be a non-empty translation`,
+      );
+    }
+  });
+
+  await test('pt-PT sparse overrides keep every interpolation variable of the pt-BR base', () => {
+    const namespaces = localeFiles(PT_PT_LOCALE).filter(
+      (ns) => ns !== 'legal' && ns !== 'settingsLanguage',
+    );
+    for (const ns of namespaces) {
+      const base = leafMap(PT_BASE_LOCALE, ns);
+      for (const [path, value] of leafMap(PT_PT_LOCALE, ns)) {
+        if (typeof value !== 'string') continue;
+        const baseValue = base.get(path);
+        if (typeof baseValue !== 'string') continue;
+        for (const token of interpolationTokens(baseValue)) {
+          assert.ok(
+            interpolationTokens(value).has(token),
+            `${PT_PT_LOCALE}.${ns}.${path} drops {{${token}}} from the pt-BR base`,
+          );
+        }
       }
     }
   });

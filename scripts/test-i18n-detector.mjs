@@ -87,8 +87,28 @@ async function run() {
     assert.equal(mod.detectLocale('pt-BR'), 'pt-BR');
   });
 
-  await test('pt-PT → pt-BR (any Portuguese tag maps to pt-BR)', () => {
-    assert.equal(mod.detectLocale('pt-PT'), 'pt-BR');
+  await test('pt-PT → pt-PT (European Portuguese override)', () => {
+    assert.equal(mod.detectLocale('pt-PT'), 'pt-PT');
+  });
+
+  await test('pt_PT (underscore) → pt-PT', () => {
+    assert.equal(mod.detectLocale('pt_PT'), 'pt-PT');
+  });
+
+  await test('bare pt → pt-BR (Portuguese base)', () => {
+    assert.equal(mod.detectLocale('pt'), 'pt-BR');
+  });
+
+  await test('pt-AO → pt-BR (non-PT Portuguese region falls to base)', () => {
+    assert.equal(mod.detectLocale('pt-AO'), 'pt-BR');
+  });
+
+  await test('explicit regionCode PT wins for bare pt tag', () => {
+    assert.equal(mod.detectLocale('pt', 'PT'), 'pt-PT');
+  });
+
+  await test('explicit regionCode BR keeps bare pt on pt-BR base', () => {
+    assert.equal(mod.detectLocale('pt', 'BR'), 'pt-BR');
   });
 
   await test('en-US → en (any English tag maps to en)', () => {
@@ -127,6 +147,17 @@ async function run() {
 
   await test('DEFAULT_LOCALE export is en (mirrors fallbackLng in config.ts)', () => {
     assert.equal(mod.DEFAULT_LOCALE, 'en');
+  });
+
+  await test('PORTUGUESE_BASE export is pt-BR', () => {
+    assert.equal(mod.PORTUGUESE_BASE, 'pt-BR');
+  });
+
+  await test('PORTUGUESE_LOCALES export is exactly [pt-BR, pt-PT]', () => {
+    assert.deepEqual([...mod.PORTUGUESE_LOCALES], ['pt-BR', 'pt-PT']);
+    assert.equal(mod.PORTUGUESE_LOCALES.length, 2);
+    assert.ok(mod.PORTUGUESE_LOCALES.includes('pt-BR'), 'must include the base pt-BR');
+    assert.ok(mod.PORTUGUESE_LOCALES.includes('pt-PT'), 'must include the pt-PT override');
   });
 
   console.log(`\n[tests] ${passed} passed, ${failed} failed`);

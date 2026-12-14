@@ -36,4 +36,4 @@ Estos términos se rigen por la legislación de la República Argentina. Cualqui
 
 ## 9. Contacto
 
-Para consultas sobre estos términos, escríbenos a [contacto@ticketify.app].
+Para consultas sobre estos términos, escríbenos a tickettify@gmail.com.

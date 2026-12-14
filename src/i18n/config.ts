@@ -8,10 +8,11 @@
  *      (which has already read the secure-store override + device
  *      locale by the time the provider mounts).
  *   2. Bundles the namespaces for each of `en` / `es-419` / `es-AR` /
- *      `es-ES` / `pt-BR` from the JSON files. Metro packs the JSON via
- *      `resolveJsonModule` so there is no network fetch at boot (NFR-6).
+ *      `es-ES` / `pt-BR` (and `pt-PT` when its catalog is added) from the
+ *      JSON files. Metro packs the JSON via `resolveJsonModule` so there is
+ *      no network fetch at boot (NFR-6).
  *   3. Configures the PER-LANGUAGE `fallbackLng` map (REQ-1) and
- *      `supportedLngs` matching the five catalogs.
+ *      `supportedLngs` matching the six catalogs.
  *
  * `react.useSuspense: false` is mandatory: Expo's runtime does not
  * suspend at this layer and would otherwise throw on first render. The
@@ -115,6 +116,24 @@ import ptBRLegal from './locales/pt-BR/legal.json';
 import ptBROnboarding from './locales/pt-BR/onboarding.json';
 import ptBRBootSplash from './locales/pt-BR/bootSplash.json';
 import ptBRCategories from './locales/pt-BR/categories.json';
+import ptPTCommon from './locales/pt-PT/common.json';
+import ptPTTabs from './locales/pt-PT/tabs.json';
+import ptPTSettingsLanguage from './locales/pt-PT/settingsLanguage.json';
+import ptPTAuth from './locales/pt-PT/auth.json';
+import ptPTSettings from './locales/pt-PT/settings.json';
+import ptPTTickets from './locales/pt-PT/tickets.json';
+import ptPTReceipts from './locales/pt-PT/receipts.json';
+import ptPTHousehold from './locales/pt-PT/household.json';
+import ptPTAnalytics from './locales/pt-PT/analytics.json';
+import ptPTErrors from './locales/pt-PT/errors.json';
+import ptPTA11y from './locales/pt-PT/a11y.json';
+import ptPTCurrency from './locales/pt-PT/currency.json';
+import ptPTDate from './locales/pt-PT/date.json';
+import ptPTPro from './locales/pt-PT/pro.json';
+import ptPTLegal from './locales/pt-PT/legal.json';
+import ptPTOnboarding from './locales/pt-PT/onboarding.json';
+import ptPTBootSplash from './locales/pt-PT/bootSplash.json';
+import ptPTCategories from './locales/pt-PT/categories.json';
 import { useLocaleStore } from './stores/useLocaleStore';
 
 /** Every locale the catalog ships, in `lng` form (matches JSON folder names). */
@@ -124,6 +143,7 @@ export const SUPPORTED_LOCALE_TAGS = [
   'es-AR',
   'es-ES',
   'pt-BR',
+  'pt-PT',
 ] as const;
 export type SupportedLocaleTag = (typeof SUPPORTED_LOCALE_TAGS)[number];
 
@@ -187,6 +207,7 @@ export type Namespace = (typeof NAMESPACES)[number];
  * legitimately omits still reads as neutral Spanish instead of English.
  * `es-AR` and `es-ES` are sparse overrides and are EXPECTED to be
  * missing most keys — that is the design, not a defect.
+ * `pt-PT` inherits the Portuguese base (`pt-BR`) before `en`.
  *
  * Mirrored in `detector.ts` as `FALLBACK_CHAIN`; the init harness
  * pins the two against each other.
@@ -198,6 +219,7 @@ export const FALLBACK_LNG: Readonly<Record<SupportedLocaleTag, readonly string[]
     'es-AR': ['es-419', 'en'],
     'es-ES': ['es-419', 'en'],
     'pt-BR': ['en'],
+    'pt-PT': ['pt-BR', 'en'],
   } as const;
 
 /** Bundled resources — keyed by locale then namespace. */
@@ -301,6 +323,26 @@ export const RESOURCES = {
     onboarding: ptBROnboarding,
     bootSplash: ptBRBootSplash,
     categories: ptBRCategories,
+  },
+  'pt-PT': {
+    common: ptPTCommon,
+    tabs: ptPTTabs,
+    settingsLanguage: ptPTSettingsLanguage,
+    auth: ptPTAuth,
+    settings: ptPTSettings,
+    tickets: ptPTTickets,
+    receipts: ptPTReceipts,
+    household: ptPTHousehold,
+    analytics: ptPTAnalytics,
+    errors: ptPTErrors,
+    a11y: ptPTA11y,
+    currency: ptPTCurrency,
+    date: ptPTDate,
+    pro: ptPTPro,
+    legal: ptPTLegal,
+    onboarding: ptPTOnboarding,
+    bootSplash: ptPTBootSplash,
+    categories: ptPTCategories,
   },
 } as const;
 

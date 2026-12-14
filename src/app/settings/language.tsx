@@ -11,11 +11,11 @@ import {
 import { colors, spacing, typography } from '@/theme';
 
 /**
- * The four override values offered in the selector, in fixed order
- * (REQ-3: `Automático (es-AR)`, English, Español (Argentina),
- * Português (Brasil)). The `auto` option always defers to the device
- * locale; the other three pin the UI language regardless of device
- * locale or override.
+ * The seven override values offered in the selector, in fixed order
+ * (REQ-3: `Automático`, English, Español (Latinoamérica), Español
+ * (Argentina), Español (España), Português (Brasil), Português
+ * (Portugal)). The `auto` option always defers to the device locale; the
+ * other six pin the UI language regardless of device locale or override.
  *
  * Each row's label is rendered from the `settingsLanguage.*` namespace
  * via `t()` so the selector is fully localized from day 1 (no hardcoded
@@ -34,15 +34,21 @@ type Option = {
   labelKey:
     | 'settingsLanguage:auto'
     | 'settingsLanguage:en'
+    | 'settingsLanguage:es-419'
     | 'settingsLanguage:es-AR'
-    | 'settingsLanguage:pt-BR';
+    | 'settingsLanguage:es-ES'
+    | 'settingsLanguage:pt-BR'
+    | 'settingsLanguage:pt-PT';
 };
 
 const OPTIONS: readonly Option[] = [
   { value: 'auto', labelKey: 'settingsLanguage:auto' },
   { value: 'en', labelKey: 'settingsLanguage:en' },
+  { value: 'es-419', labelKey: 'settingsLanguage:es-419' },
   { value: 'es-AR', labelKey: 'settingsLanguage:es-AR' },
+  { value: 'es-ES', labelKey: 'settingsLanguage:es-ES' },
   { value: 'pt-BR', labelKey: 'settingsLanguage:pt-BR' },
+  { value: 'pt-PT', labelKey: 'settingsLanguage:pt-PT' },
 ];
 
 /**
