@@ -143,9 +143,9 @@ test('status keys are semantic, not positional (each value reflects its key in e
   // should not accidentally re-use the old positional values. Each key's
   // value should carry its semantics (`financial` / `tickets` / `ready`).
   const CASES = [
-    ['statusLoadingFinancial', ['financial', 'financiero', 'financeiro', 'finan', 'carregando', 'cargando', 'loading']],
-    ['statusSyncingTickets', ['ticket', 'sincronizando', 'syncing']],
-    ['statusReadyToScan', ['ready', 'pronto', 'listo']],
+    ['statusLoadingFinancial', ['financial', 'financiero', 'financeiro', 'finan', 'carregando', 'cargando', 'loading', 'chargement', 'espace']],
+    ['statusSyncingTickets', ['ticket', 'sincronizando', 'syncing', 'synchronisation']],
+    ['statusReadyToScan', ['ready', 'pronto', 'listo', 'prêt']],
   ];
   for (const locale of LOCALES) {
     const catalog = readCatalog(locale, 'bootSplash');

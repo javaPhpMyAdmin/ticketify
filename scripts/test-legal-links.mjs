@@ -437,7 +437,7 @@ async function run() {
   };
 
   for (const namespace of ['settings', 'auth']) {
-    await test(`${namespace}.json key sets are identical across all five locales`, () => {
+    await test(`${namespace}.json key sets are identical across all shipped locales`, () => {
       const reference = keySet(readCatalog('en', namespace));
       for (const locale of LOCALE_TAGS) {
         assert.equal(
@@ -449,7 +449,7 @@ async function run() {
     });
   }
 
-  await test('every legal key exists as a non-empty string in all five locales', () => {
+  await test('every legal key exists as a non-empty string in all shipped locales', () => {
     for (const locale of LOCALE_TAGS) {
       const catalogs = {
         settings: readCatalog(locale, 'settings'),
@@ -502,6 +502,11 @@ async function run() {
       privacyPolicy: 'Política de privacidade',
       termsConditions: 'Termos e condições',
     },
+    'fr-FR': {
+      legalSectionTitle: 'LÉGAL',
+      privacyPolicy: 'Politique de confidentialité',
+      termsConditions: 'Conditions générales',
+    },
   };
   // `es-419` is the tú-form BASE. `es-ES` resolves its connectors from that
   // base (Peninsular Spanish has no voseo, so the tú form is correct there);
@@ -527,6 +532,10 @@ async function run() {
     'pt-BR': {
       signUpLegalPrefix: 'Ao se cadastrar você aceita a ',
       signUpLegalAnd: ' e os ',
+    },
+    'fr-FR': {
+      signUpLegalPrefix: 'En continuant, tu acceptes la ',
+      signUpLegalAnd: ' et les ',
     },
   };
 

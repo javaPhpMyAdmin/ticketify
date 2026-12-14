@@ -38,10 +38,10 @@ const root = join(__dirname, '..');
 const localesDir = join(root, 'src', 'i18n', 'locales');
 const detectorPath = join(root, 'src', 'i18n', 'detector.ts');
 
-const ALL_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR'];
-const FULL_LOCALES = ['en', 'es-419', 'pt-BR'];
-/** Every shipped locale, including the sparse pt-PT override. */
-const SHIPPED_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT'];
+const ALL_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'fr-FR'];
+const FULL_LOCALES = ['en', 'es-419', 'pt-BR', 'fr-FR'];
+/** Every shipped locale, including sparse/override locales. (it-IT deferred to next slice) */
+const SHIPPED_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT', 'fr-FR'];
 
 /**
  * Per-locale fallback chain for the `settingsLanguage` label, kept local to
@@ -56,6 +56,7 @@ const SETTINGS_LANGUAGE_FALLBACK = {
   'es-ES': ['es-419', 'en'],
   'pt-BR': ['en'],
   'pt-PT': ['pt-BR', 'en'],
+  'fr-FR': ['en'],
 };
 
 /**
@@ -70,6 +71,21 @@ const PT_PT_LABEL_BY_LOCALE = {
   'es-ES': 'Portugués (Portugal)',
   'pt-BR': 'Português (Portugal)',
   'pt-PT': 'Português (Portugal)',
+  'fr-FR': 'Portugais (Portugal)',
+};
+
+/**
+ * The `settingsLanguage:fr-FR` label each active locale must RESOLVE to.
+ * es-AR inherits via es-419; pt-PT carries its own label.
+ */
+const FR_FR_LABEL_BY_LOCALE = {
+  en: 'French (France)',
+  'es-419': 'Francés (Francia)',
+  'es-AR': 'Francés (Francia)',
+  'es-ES': 'Francés (Francia)',
+  'pt-BR': 'Francês (França)',
+  'pt-PT': 'Francês (França)',
+  'fr-FR': 'Français (France)',
 };
 const EMPTY_FILES = new Set(['a11y', 'bootSplash', 'categories', 'common', 'currency', 'date', 'tabs']);
 
@@ -326,20 +342,33 @@ async function run() {
   console.log('\n[i18n-parity] five-locale catalog hierarchy\n');
 
   // ── R-1: full completeness ────────────────────────────────────────────
-  await test('R-1 full completeness: en / es-419 / pt-BR each ship 18 files / 972 leaves', () => {
+  await test('R-1 full completeness: en / es-419 / pt-BR / fr-FR each ship 18 files / 973 leaves', () => {
     for (const locale of FULL_LOCALES) {
       const files = localeFiles(locale);
       assert.equal(files.length, 18, `${locale} must ship 18 namespace files`);
       const leaves = fullLeafMap(locale);
-      assert.equal(leaves.size, 972, `${locale} must ship exactly 972 leaves`);
+      // fr-FR is an interim draft deck: +2 draftNotice leaves (privacy/terms).
+      const expected = locale === 'fr-FR' ? 975 : 973;
+      assert.equal(leaves.size, expected, `${locale} must ship exactly ${expected} leaves`);
     }
   });
 
-  await test('R-1 identical key sets across en / es-419 / pt-BR', () => {
-    const [en, base, pt] = FULL_LOCALES.map((l) => fullLeafMap(l));
-    const baseKeys = [...base.keys()].sort();
-    assert.deepEqual([...en.keys()].sort(), baseKeys, 'en key set must equal es-419');
-    assert.deepEqual([...pt.keys()].sort(), baseKeys, 'pt-BR key set must equal es-419');
+  await test('R-1 identical key sets across full locales', () => {
+    const maps = FULL_LOCALES.map((l) => [l, fullLeafMap(l)]);
+    const baseKeys = [...maps.find(([l]) => l === 'es-419')[1].keys()].sort();
+    for (const [locale, m] of maps) {
+      const keys = [...m.keys()].sort();
+      if (locale === 'fr-FR') {
+        // fr-FR is an interim draft deck: it carries the full base key set plus
+        // two draftNotice leaves (privacy/terms). The draftNotice keys are removed
+        // when FR legal review clears the draft (same as other locales' final state).
+        for (const k of baseKeys) assert.ok(m.has(k), `fr-FR missing base key ${k}`);
+        const extras = keys.filter((k) => !baseKeys.includes(k));
+        assert.deepEqual(extras, ['legal.privacy.draftNotice', 'legal.terms.draftNotice'], 'fr-FR may only add draftNotice keys over base');
+      } else {
+        assert.deepEqual(keys, baseKeys, `${locale} key set must equal es-419`);
+      }
+    }
   });
 
   await test('store comparison status ships localized copy in all full locales', () => {
@@ -355,6 +384,10 @@ async function run() {
       'pt-BR': {
         comparisonLoading: 'Carregando comparação…',
         comparisonUnavailable: 'Comparação indisponível',
+      },
+      'fr-FR': {
+        comparisonLoading: 'Chargement de la comparaison…',
+        comparisonUnavailable: 'Comparaison indisponible',
       },
     };
     for (const locale of FULL_LOCALES) {
@@ -374,6 +407,7 @@ async function run() {
       en: 'Could not sign out. Try again.',
       'es-419': 'No se pudo cerrar la sesión. Inténtalo de nuevo.',
       'pt-BR': 'Não foi possível encerrar a sessão. Tente novamente.',
+      'fr-FR': 'Impossible de te déconnecter. Réessaie.',
     };
     for (const locale of FULL_LOCALES) {
       assert.equal(
@@ -488,11 +522,11 @@ async function run() {
       const node = readJson('es-ES', ns);
       assert.deepEqual(node, {}, `es-ES/${ns}.json must be {} (${PENINSULAR_EMPTY_NAMESPACES[ns]})`);
     }
-    // settingsLanguage is a full 8-leaf copy on es-ES that carries the pt-PT
-    // label PHYSICALLY (design intent). The value equals the es-419 base, so
-    // it is NOT a divergent leaf — the 46 divergence-key/SHA pins for es-ES
-    // stay untouched while the full-leaf count grows by exactly this one key.
-    assert.equal(leafMap('es-ES', 'settingsLanguage').size, 8, 'settingsLanguage must ship 8 leaves');
+    // settingsLanguage is a full 9-leaf copy on es-ES that carries the pt-PT
+    // and fr-FR labels PHYSICALLY. These equal the es-419 base values, so they
+    // are NOT divergent leaves — the 46 divergence-key/SHA pins for es-ES stay
+    // untouched while the full-leaf count grows by exactly these label keys.
+    assert.equal(leafMap('es-ES', 'settingsLanguage').size, 9, 'settingsLanguage must ship 9 leaves');
   });
 
   // ── T3-2: 46 value pins, one test each ────────────────────────────────
@@ -518,7 +552,7 @@ async function run() {
       'detector.ts must declare PLURAL_SECOND_PERSON es-ES = " (vosotros)"',
     );
     const esLeaves = fullLeafMap('es-ES');
-    assert.equal(esLeaves.size, 127, 'es-ES must ship exactly 127 leaves');
+    assert.equal(esLeaves.size, 128, 'es-ES must ship exactly 128 leaves');
     const voseo = [];
     for (const [key, value] of esLeaves) {
       if (typeof value === 'string' && VOSEO_REGEX.test(value)) voseo.push(`${key} = ${value}`);
@@ -668,28 +702,46 @@ async function run() {
     }
   });
 
-  await test('pt-PT settingsLanguage carries the pt-PT label', () => {
-    assert.equal(
-      leafMap(PT_PT_LOCALE, 'settingsLanguage').get('pt-PT'),
-      PT_PT_LABEL,
-      `pt-PT/settingsLanguage.json must carry the "${PT_PT_LABEL}" label`,
-    );
+  await test('pt-PT settingsLanguage carries the pt-PT and fr-FR labels', () => {
+    const ptPT = leafMap(PT_PT_LOCALE, 'settingsLanguage');
+    assert.equal(ptPT.get('pt-PT'), PT_PT_LABEL, `pt-PT/settingsLanguage.json must carry the "${PT_PT_LABEL}" label`);
+    assert.equal(ptPT.get('fr-FR'), FR_FR_LABEL_BY_LOCALE['pt-PT'], 'pt-PT/settingsLanguage.json must carry the fr-FR label');
   });
 
-  await test('resolved settingsLanguage:pt-PT label is non-raw for all six locales', () => {
+  await test('resolved settingsLanguage:pt-PT label is non-raw for all shipped locales', () => {
     for (const locale of SHIPPED_LOCALES) {
       const value = resolveSettingsLanguageLabel(locale, 'pt-PT');
-      assert.notEqual(
-        value,
-        undefined,
-        `${locale} resolves no settingsLanguage:pt-PT label (would render a raw key)`,
-      );
+      assert.notEqual(value, undefined, `${locale} resolves no settingsLanguage:pt-PT label (would render a raw key)`);
       assert.notEqual(value, 'pt-PT', `${locale} renders the raw pt-PT key`);
-      assert.equal(
-        value,
-        PT_PT_LABEL_BY_LOCALE[locale],
-        `${locale} settingsLanguage:pt-PT resolved label drifted`,
-      );
+      assert.equal(value, PT_PT_LABEL_BY_LOCALE[locale], `${locale} settingsLanguage:pt-PT resolved label drifted`);
+    }
+  });
+
+  await test('resolved settingsLanguage:fr-FR label is non-raw for all shipped locales', () => {
+    for (const locale of SHIPPED_LOCALES) {
+      const value = resolveSettingsLanguageLabel(locale, 'fr-FR');
+      assert.notEqual(value, undefined, `${locale} resolves no settingsLanguage:fr-FR label (would render a raw key)`);
+      assert.notEqual(value, 'fr-FR', `${locale} renders the raw fr-FR key`);
+      assert.equal(value, FR_FR_LABEL_BY_LOCALE[locale], `${locale} settingsLanguage:fr-FR resolved label drifted`);
+    }
+  });
+
+  await test('fr-FR legal is a complete, fully translated 73-leaf document (draft)', () => {
+    const base = leafMap('en', 'legal');
+    const fr = leafMap('fr-FR', 'legal');
+    const frJson = readJson('fr-FR', 'legal');
+    // Draft deck: 73 content leaves (same as en) + draftNotice on privacy and terms.
+    assert.equal(fr.size, 75, 'fr-FR/legal.json must ship 73 content leaves + 2 draftNotice leaves');
+    for (const key of base.keys()) {
+      assert.ok(fr.has(key), `fr-FR/legal.json missing key ${key}`);
+    }
+    assert.equal(typeof frJson.privacy?.draftNotice, 'string', 'fr-FR legal must carry a privacy draftNotice (draft deck)');
+    assert.ok(frJson.privacy.draftNotice.trim().length > 0, 'fr-FR privacy.draftNotice must be non-empty');
+    assert.equal(typeof frJson.terms?.draftNotice, 'string', 'fr-FR legal must carry a terms draftNotice (draft deck)');
+    assert.ok(frJson.terms.draftNotice.trim().length > 0, 'fr-FR terms.draftNotice must be non-empty');
+    for (const [path, value] of fr) {
+      assert.equal(typeof value, 'string', `fr-FR/legal.json ${path} must be a string leaf`);
+      assert.ok(value.trim().length > 0, `fr-FR/legal.json ${path} must be a non-empty translation`);
     }
   });
 

@@ -327,7 +327,7 @@ async function run() {
     },
   );
 
-  console.log('\n[tests] locale override — seven values (Phase 3)\n');
+  console.log('\n[tests] locale override — eight values (Phase 3 + fr-FR slice)\n');
 
   await test(
     'secure-store ALLOWED accepts pt-PT and rejects a tampered value',
@@ -367,8 +367,20 @@ async function run() {
     },
   );
 
+  await test('store.setOverride("fr-FR") makes fr-FR active and persists it', async () => {
+    const storeMod = await load('src/i18n/stores/useLocaleStore.js');
+    const storageMod = await load('src/i18n/storage/localeSecureStore.js');
+    await storeMod.useLocaleStore.getState().setOverride('fr-FR');
+    const state = storeMod.useLocaleStore.getState();
+    assert.equal(state.override, 'fr-FR', 'override must be fr-FR');
+    assert.equal(state.activeLocale, 'fr-FR', 'active locale must be fr-FR');
+    assert.equal(await storageMod.getStoredOverride(), 'fr-FR', 'fr-FR override must persist to secure-store');
+    assert.equal(i18next.language, 'fr-FR', 'changeLanguage must run for fr-FR');
+    await storeMod.useLocaleStore.getState().setOverride('auto');
+  });
+
   await test(
-    'language picker lists the seven override values in fixed order with label keys',
+    'language picker lists the eight override values in fixed order with label keys',
     () => {
       const langSrc = readFileSync(
         join(root, 'src', 'app', 'settings', 'language.tsx'),
@@ -383,13 +395,14 @@ async function run() {
       );
       assert.deepEqual(
         values,
-        ['auto', 'en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT'],
-        'the picker must offer exactly the seven override values in fixed order',
+        ['auto', 'en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT', 'fr-FR'],
+        'the picker must offer exactly the eight override values in fixed order (it-IT deferred)',
       );
       for (const key of [
         'settingsLanguage:es-419',
         'settingsLanguage:es-ES',
         'settingsLanguage:pt-PT',
+        'settingsLanguage:fr-FR',
       ]) {
         assert.ok(
           langSrc.includes(`'${key}'`),
@@ -409,6 +422,7 @@ async function run() {
         'es-ES': 'Portugués (Portugal)', // inherits via es-419
         'pt-BR': 'Português (Portugal)',
         'pt-PT': 'Português (Portugal)',
+        'fr-FR': 'Portugais (Portugal)',
       };
       for (const [locale, copy] of Object.entries(expected)) {
         await i18next.changeLanguage(locale);
@@ -418,6 +432,24 @@ async function run() {
       }
     },
   );
+
+  await test('settingsLanguage:fr-FR label resolves to non-raw copy in every shipped locale', async () => {
+    const expected = {
+      en: 'French (France)',
+      'es-419': 'Francés (Francia)',
+      'es-AR': 'Francés (Francia)',
+      'es-ES': 'Francés (Francia)',
+      'pt-BR': 'Francês (França)',
+      'pt-PT': 'Francês (França)',
+      'fr-FR': 'Français (France)',
+    };
+    for (const [locale, copy] of Object.entries(expected)) {
+      await i18next.changeLanguage(locale);
+      const value = i18next.t('settingsLanguage:fr-FR');
+      assert.notEqual(value, 'settingsLanguage:fr-FR', `${locale} rendered a raw key`);
+      assert.equal(value, copy, `${locale} fr-FR label must resolve to "${copy}"`);
+    }
+  });
 
   console.log(`\n[tests] ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);

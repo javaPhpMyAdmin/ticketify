@@ -23,8 +23,9 @@
  *      parties Supabase/RevenueCat, retention, account deletion, rights,
  *      contact; terms: acceptance, service description, subscriptions,
  *      liability, changes, governing law, contact), each with a non-empty
- *      title and body; and — since the 2026-09-26 bump made the decks
- *      FINAL — NO catalog still carries a draft notice (R-3 inverted).
+ *      title and body. Draft-status consistency: if `draftNotice` exists
+ *      the mirror must carry the DRAFT banner; if absent, the mirror must
+ *      be FINAL. (fr-FR ships as draft in this interim slice.)
  *   3. Screen rendering — the `/legal/{privacy,terms}` routes render the
  *      CURRENT locale's document through `LegalScreen` (AD-1 static RG
  *      Text, no runtime fetch): document title, every section title +
@@ -378,20 +379,22 @@ async function run() {
     }
   });
 
-  // R-3 was "every draft MUST be visibly marked". The 2026-09-26 bump
-  // promoted both decks to FINAL, so the contract INVERTS: a shipped
-  // document may not carry a draft banner. Asserting the banner is present
-  // would pin the app back to draft copy forever; asserting it is ABSENT is
-  // what stops a re-drafted legal text from shipping unmarked.
-  await test('no shipped document carries a draft notice in any of the five locales (R-3 inverted, 2026-09-26 final decks)', () => {
+  // Draft-status consistency: some locales ship FINAL decks (no draftNotice),
+  // others (fr-FR interim) ship DRAFT decks (draftNotice present). Both are
+  // valid as long as the catalog and mirror agree (mirrors asserted in §4).
+  const EXPECTED_DRAFT_LOCALES = new Set(['fr-FR']);
+
+  await test('draftNotice presence matches expected draft/final status per locale', () => {
     for (const locale of LOCALE_TAGS) {
       for (const doc of DOCUMENTS) {
         const notice = catalogs[locale][doc].draftNotice;
-        assert.equal(
-          notice,
-          undefined,
-          `${locale}/legal.json ${doc}.draftNotice must be gone — the deck is final`,
-        );
+        const shouldBeDraft = EXPECTED_DRAFT_LOCALES.has(locale);
+        if (shouldBeDraft) {
+          assert.equal(typeof notice, 'string', `${locale}/legal.json ${doc}.draftNotice must exist (draft deck)`);
+          assert.ok(notice.trim().length > 0, `${locale}/legal.json ${doc}.draftNotice must be non-empty`);
+        } else {
+          assert.equal(notice, undefined, `${locale}/legal.json ${doc}.draftNotice must be absent (final deck)`);
+        }
       }
     }
   });
@@ -809,31 +812,19 @@ async function run() {
       for (const doc of MIRROR_DOCS) {
         const mirror = readFileSync(mirrorPath(locale, doc), 'utf8');
         const catalogDoc = catalogs[locale][doc];
-        // The mirror must declare the version and status a hosted consumer
-        // will rely on. FINAL is asserted explicitly: a mirror that silently
-        // reverted to DRAFT status while the catalog says final is the exact
-        // drift this byte-mirror exists to prevent.
-        assert.ok(
-          mirror.includes(LEGAL_VERSION),
-          `${locale}/${doc}: mirror must declare ISO version ${LEGAL_VERSION}`,
-        );
-        assert.ok(
-          mirror.includes('FINAL status'),
-          `${locale}/${doc}: mirror must declare FINAL status`,
-        );
-        assert.ok(
-          !mirror.includes('DRAFT status'),
-          `${locale}/${doc}: mirror must not claim DRAFT status`,
-        );
+        assert.ok(mirror.includes(LEGAL_VERSION), `${locale}/${doc}: mirror must declare ISO version ${LEGAL_VERSION}`);
+        const isDraft = typeof catalogDoc.draftNotice === 'string' && catalogDoc.draftNotice.length > 0;
+        if (isDraft) {
+          assert.ok(mirror.includes('DRAFT status'), `${locale}/${doc}: draft deck mirror must declare DRAFT status`);
+          assert.ok(mirror.includes(catalogDoc.draftNotice), `${locale}/${doc}: draft notice must appear in mirror`);
+          assert.ok(!mirror.includes('FINAL status'), `${locale}/${doc}: draft mirror must not claim FINAL status`);
+        } else {
+          assert.ok(mirror.includes('FINAL status'), `${locale}/${doc}: mirror must declare FINAL status`);
+          assert.ok(!mirror.includes('DRAFT status'), `${locale}/${doc}: mirror must not claim DRAFT status`);
+        }
         for (const section of catalogDoc.sections) {
-          assert.ok(
-            mirror.includes(section.title),
-            `${locale}/${doc}: section title '${section.title}' must appear in the mirror`,
-          );
-          assert.ok(
-            mirror.includes(section.body),
-            `${locale}/${doc}: section body must appear in the mirror`,
-          );
+          assert.ok(mirror.includes(section.title), `${locale}/${doc}: section title '${section.title}' must appear in the mirror`);
+          assert.ok(mirror.includes(section.body), `${locale}/${doc}: section body must appear in the mirror`);
         }
       }
     }

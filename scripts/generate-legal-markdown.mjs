@@ -37,11 +37,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolveNamespace } from './lib/i18n-chain.mjs';
 
-// Five locales. `es-AR` and `es-ES` are SPARSE regional overrides, so their
+// Six locales. `es-AR` and `es-ES` are SPARSE regional overrides, so their
 // mirrors are emitted from the RESOLVED catalog (`locale → chain → en`) —
 // which is what a hosted reader would be shown. Emitting the raw file would
 // produce an empty document for every key the region legitimately inherits.
-const MIRROR_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR'];
+// fr-FR is included (interim); it-IT is added in the next slice.
+const MIRROR_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'fr-FR'];
 const MIRROR_DOCS = ['privacy', 'terms'];
 const DOC_LABELS = { privacy: 'Privacy', terms: 'Terms' };
 
@@ -72,8 +73,9 @@ export async function __emitLegalMirrors({ root, outRoot }) {
       // shipping a document that claims to be reviewed while reading like
       // a proposal.
       if (leaf.draftNotice) lines.push(`> ${leaf.draftNotice}`, '');
+      const status = leaf.draftNotice ? 'DRAFT' : 'FINAL';
       lines.push(
-        `_ISO version ${LEGAL_VERSION} · FINAL status · source: src/i18n/locales/${locale}/legal.json · regenerate: \`node scripts/generate-legal-markdown.mjs\`_`,
+        `_ISO version ${LEGAL_VERSION} · ${status} status · source: src/i18n/locales/${locale}/legal.json · regenerate: \`node scripts/generate-legal-markdown.mjs\`_`,
         '',
       );
       for (const section of leaf.sections) {
