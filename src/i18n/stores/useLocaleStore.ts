@@ -55,7 +55,8 @@ export type LocaleOverride =
   | 'es-AR'
   | 'es-ES'
   | 'pt-BR'
-  | 'pt-PT';
+  | 'pt-PT'
+  | 'fr-FR';
 
 interface LocaleState {
   /** User's manual override; `'auto'` defers to the device locale. */

@@ -47,11 +47,12 @@ const ALLOWED: ReadonlySet<LocaleOverride> = new Set([
   'es-ES',
   'pt-BR',
   'pt-PT',
+  'fr-FR',
 ]);
 
 /**
  * Read the persisted override, or `null` when no value is stored or the
- * stored value is not one of the legal seven. The adapter never throws —
+ * stored value is not one of the legal override values. The adapter never throws —
  * callers can rely on `null` meaning "use the detected locale" and treat
  * any thrown error from the native module as a separate failure (logged
  * by `useLocaleStore.hydrate`).
