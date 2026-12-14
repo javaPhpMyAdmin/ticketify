@@ -1,0 +1,125 @@
+{
+    "privacy": {
+        "title": "Política de privacidade",
+        "sections": [
+            {
+                "id": "intro",
+                "title": "1. Introdução",
+                "body": "Esta Política de privacidade explica que dados recolhemos quando usas o Ticketify, para que os usamos, com quem os partilhamos e que direitos tens sobre eles. Não vendemos os teus dados pessoais a terceiros."
+            },
+            {
+                "id": "dataCollected",
+                "title": "2. Dados que recolhemos",
+                "body": "Recolhemos os dados que nos forneces diretamente: o teu e-mail e o teu nome. Se iniciares sessão com a Google ou a Apple, recebemos desse fornecedor o teu e-mail e o nome associado à tua conta. Para digitalizar recibos, tiras fotografias com a câmara do dispositivo ou escolhes imagens da tua galeria; essas fotografias ficam armazenadas na tua conta. Também podes registar recibos manualmente com valor, loja e categoria. Com a utilização são gerados dados adicionais: categorias personalizadas, orçamentos, famílias partilhadas e preferências da aplicação. Se subscreveres o Pro, a loja de aplicações confirma-nos a compra."
+            },
+            {
+                "id": "purposes",
+                "title": "3. Finalidades do tratamento",
+                "body": "Usamos os teus dados para prestar o serviço: sincronizar os teus recibos entre dispositivos, calcular os teus orçamentos e estatísticas e gerir a tua conta. Se ativares a autenticação biométrica, os dados biométricos são processados localmente no teu dispositivo e nunca saem dele. Também usamos dados agregados e anónimos para melhorar a aplicação. Os registos de aceitação de documentos legais são mantidos para cumprir as nossas obrigações de auditoria."
+            },
+            {
+                "id": "thirdParties",
+                "title": "4. Terceiros",
+                "body": "Para operar o serviço trabalhamos com fornecedores de confiança: a Supabase aloja a base de dados e gere a autenticação; a RevenueCat gere as subscrições na aplicação; a Apple App Store e a Google Play processam os pagamentos da subscrição; e, quando inicias sessão com uma conta externa, a Google ou a Apple atua como fornecedor de identidade. Esses fornecedores processam os teus dados apenas para prestarem os seus serviços e sob as nossas instruções."
+            },
+            {
+                "id": "retention",
+                "title": "5. Retenção de dados",
+                "body": "Mantemos os dados da tua conta enquanto esta estiver ativa e durante 30 dias após o teu pedido de eliminação, findos os quais são apagados definitivamente, exceto quando precisemos de os manter por obrigação legal. Os registos de aceitação de documentos legais são mantidos de forma imutável para fins de auditoria, sem prazo de retenção."
+            },
+            {
+                "id": "accountDeletion",
+                "title": "6. Eliminação da conta",
+                "body": "Podes eliminar a tua conta em qualquer momento nas Configurações da aplicação. Se criaste uma família, todos os membros são desvinculados e os dados da família são apagados juntamente com a tua conta. Se apenas participas na família de outra pessoa, o teu perfil é desvinculado, mas a família mantém-se para os restantes membros. Em todos os casos, os teus recibos, orçamentos e dados pessoais são apagados. O cancelamento da subscrição paga é feito separadamente na loja de aplicações."
+            },
+            {
+                "id": "rights",
+                "title": "7. Os teus direitos",
+                "body": "Tens direito a aceder, corrigir, exportar e eliminar os teus dados pessoais, e a opor-te ou limitar o seu tratamento. Podes exportar os teus dados através da aplicação ou escrever-nos pelo canal de contacto indicado abaixo para exerceres qualquer um destes direitos."
+            },
+            {
+                "id": "security",
+                "title": "8. Como protegemos os teus dados",
+                "body": "Os dados circulam encriptados por HTTPS/TLS entre o teu dispositivo e os nossos servidores. No teu dispositivo, os tokens de sessão e os dados sensíveis são armazenados encriptados via SecureStore (AES pelo Android Keystore e iOS Keychain). Nos nossos servidores, a Supabase gere a encriptação em repouso e políticas de acesso rigorosas. Realizamos auditorias periódicas às nossas práticas de segurança. Se encontrares uma vulnerabilidade, podes comunicá-la para [security@ticketify.app]."
+            },
+            {
+                "id": "transfers",
+                "title": "9. Transferências internacionais",
+                "body": "Os teus dados podem ser transferidos e processados em servidores fora do teu país de residência onde operam a Supabase ou os nossos outros fornecedores. Quando efetuamos essas transferências, usamos cláusulas contratuais-tipo ou mecanismos equivalentes que garantem um nível adequado de proteção em conformidade com o RGPD e as demais normas aplicáveis."
+            },
+            {
+                "id": "minors",
+                "title": "10. Menores",
+                "body": "O Ticketify não se destina a menores de 13 anos. Não recolhemos conscientemente dados pessoais de menores. Se um pai ou responsável descobrir que um menor nos forneceu dados sem o seu consentimento, pode escrever-nos pelo canal de contacto abaixo para pedir a eliminação."
+            },
+            {
+                "id": "policyChanges",
+                "title": "11. Alterações a esta política",
+                "body": "Podemos atualizar esta política quando necessário. Quando houver uma alteração material, avisar-te-emos na aplicação e pediremos que aceites a versão atualizada. Se continuares a usar o Ticketify após o aviso, considera-se que aceitaste a nova versão."
+            },
+            {
+                "id": "contact",
+                "title": "12. Contacto",
+                "body": "Se tiveres dúvidas sobre esta política ou sobre o tratamento dos teus dados, escreve para [contato@ticketify.app]. Lembra-te de que este é um texto de rascunho: a versão final será publicada após revisão jurídica."
+            }
+        ]
+    },
+    "terms": {
+        "title": "Termos e condições",
+        "sections": [
+            {
+                "id": "acceptance",
+                "title": "1. Aceitação dos termos",
+                "body": "Ao criares uma conta ou ao usares o Ticketify aceitas estes Termos e condições. Se não concordares, não uses a aplicação."
+            },
+            {
+                "id": "serviceDescription",
+                "title": "2. Descrição do serviço",
+                "body": "O Ticketify permite guardar as tuas compras digitalizando recibos com a câmara ou carregando-os manualmente, criar orçamentos mensais por categoria, consultar estatísticas dos teus gastos (totais mensais, tendências por categoria, por loja, médias diárias) e exportar os teus recibos para um ficheiro. A subscrição Pro acrescenta funcionalidades como alertas de preço e estatísticas avançadas. Se criares ou entrares numa família, os teus dados são partilhados com os membros dessa família."
+            },
+            {
+                "id": "account",
+                "title": "3. A tua conta",
+                "body": "És responsável por manter a confidencialidade da tua conta e pela atividade que nela ocorrer. Não é permitido usar a aplicação para atividades ilegais nem carregar informações falsas ou dados de terceiros sem a autorização destes. Também não é permitido fazer engenharia inversa, recolha automatizada (scraping) ou revender o acesso às funcionalidades Pro."
+            },
+            {
+                "id": "subscriptions",
+                "title": "4. Subscrições e pagamentos",
+                "body": "A subscrição Pro é cobrada pela loja de aplicações e renova automaticamente até que a canceles. O preço atual e os planos disponíveis aparecem no ecrã de subscrição dentro da aplicação. Podemos oferecer um período de teste gratuito; a duração aparece no ecrã de subscrição quando o inicias e, no final, se não tiveres cancelado antes, renova automaticamente pelo preço do plano escolhido. Podes cancelar a qualquer momento pela loja de aplicações (Apple App Store ou Google Play, conforme a tua plataforma); o acesso às funcionalidades Pro mantém-se até ao fim do período pago. As políticas de reembolso são as de cada loja."
+            },
+            {
+                "id": "license",
+                "title": "5. Licença de utilização",
+                "body": "Concedemos-te uma licença limitada, não exclusiva e intransmissível para usar a aplicação de acordo com estes termos. Mantém os direitos sobre o conteúdo que carregas (fotografias de recibos, dados de gastos); ao carregares, concedes-nos uma licença limitada para o armazenarmos e processarmos com o único fim de te prestar o serviço. Não podes copiar, modificar, distribuir nem explorar comercialmente a aplicação ou o seu conteúdo."
+            },
+            {
+                "id": "liability",
+                "title": "6. Limitação de responsabilidade",
+                "body": "A aplicação é fornecida 'tal como está' e 'conforme disponibilidade'. Não garantimos qualquer nível de serviço específico nem tempo de atividade determinado; podemos realizar manutenções, atualizações ou sofrer indisponibilidades sem aviso prévio. Na máxima medida permitida por lei, não somos responsáveis por danos indiretos ou consequentes decorrentes da tua utilização. Os recibos e orçamentos são introduzidos por ti: verifica os teus dados antes de tomares decisões com base neles."
+            },
+            {
+                "id": "changes",
+                "title": "7. Alterações a estes termos",
+                "body": "Podemos atualizar estes termos quando necessário. As alterações são comunicadas na aplicação e produzem efeitos a partir da data da nova versão. Se continuares a usar a aplicação após uma alteração, considera-se que aceitaste a nova versão."
+            },
+            {
+                "id": "governingLaw",
+                "title": "8. Legislação aplicável",
+                "body": "Estes termos regem-se pela legislação da República Portuguesa. Qualquer controvérsia decorrente da sua utilização é submetida aos tribunais competentes de Lisboa."
+            },
+            {
+                "id": "contact",
+                "title": "9. Contacto",
+                "body": "Para dúvidas sobre estes termos, escreve para [contato@ticketify.app]. Este texto é um rascunho pendente de revisão jurídica."
+            }
+        ]
+    },
+    "consentGateTitle": "Aceita os nossos documentos legais",
+    "consentGateBody": "Para continuares a usar o Ticketify tens de aceitar a Política de privacidade e os Termos e condições atualizados.",
+    "consentGateAccept": "Aceitar",
+    "consentGateSignOut": "Terminar sessão",
+    "signUpConsentRequired": "Tens de aceitar a Política de privacidade e os Termos e condições para continuares.",
+    "acceptanceErrorMessage": "Não foi possível registar a tua aceitação. Tenta novamente.",
+    "legalScreenSignIn": "Iniciar sessão",
+    "legalScreenSignInHint": "Volta ao ecrã inicial para iniciares sessão ou criares uma conta."
+}

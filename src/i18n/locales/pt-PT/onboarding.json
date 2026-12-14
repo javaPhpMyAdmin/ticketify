@@ -1,0 +1,25 @@
+{
+  "skip": "Saltar",
+  "hasAccountPrompt": "Já tens uma conta?",
+  "signInLink": "Iniciar sessão",
+  "legalPrefix": "Ao continuares aceitas os nossos",
+  "step1": {
+    "headline": "Digitaliza os teus gastos instantaneamente",
+    "body": "Tira uma foto de qualquer recibo ou fatura. A nossa IA deteta valores, datas e conceitos automaticamente sem erros manuais.",
+    "aiSyncBadge": "IA Sync Detetado",
+    "item1": "2x Abacate Hass Biológico",
+    "item3": "Azeite Virgem Extra 1L"
+  },
+  "step2": {
+    "headline": "O teu orçamento sempre sob controlo",
+    "body": "Classifica automaticamente cada gasto em categorias personalizadas. Define limites mensais e recebe alertas antes de esgotar.",
+    "catHomeLabel": "Habitação",
+    "autoCatSubtitle": "Recibo digitalizado → 🛒 Compras"
+  },
+  "step3": {
+    "headline": "Descobre onde gastas e poupa mais",
+    "body": "Visualiza relatórios semanais, comparações mensais e recomendações inteligentes para fazeres os teus rendimentos crescerem dia após dia.",
+    "milestone": "Gastaste $108 menos este mês 👏",
+    "perfValue": "+28% Poupança média"
+  }
+}
