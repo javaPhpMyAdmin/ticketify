@@ -102,3 +102,63 @@
 
 ## Next Slice
 - PR3 / Phase 3: add `pt-PT` to `useLocaleStore`/`localeSecureStore`/`language.tsx` picker (7 options), add the `pt-PT` label to en/es-419/es-ES/pt-BR `settingsLanguage.json` (es-AR stays `{}`), and extend init/parity label tests (tasks 3.1–3.6).
+
+---
+
+# Apply Progress: add-pt-pt-locale (PR3 / Phase 3)
+
+## Status
+- Phase: 3 (override / picker / labels) — COMPLETE
+- Change: add-pt-pt-locale
+- Slice: PR3 (feature-branch-chain, child of PR2 / `feat/pt-pt-locale-catalog`)
+- Branch: feat/pt-pt-locale-picker
+
+## Completed Tasks
+- [x] 3.1 `src/i18n/stores/useLocaleStore.ts` — `LocaleOverride` union += `'pt-PT'`; refreshed lifecycle + union doc comments (seven override values / six bundled catalogs). No behavior change (hydrate/setOverride pass the value through).
+- [x] 3.2 `src/i18n/storage/localeSecureStore.ts` — `ALLOWED` set += `'pt-PT'`; comments updated six→seven.
+- [x] 3.3 `src/app/settings/language.tsx` — `OPTIONS` grown 4 → 7 in fixed order `auto, en, es-419, es-AR, es-ES, pt-BR, pt-PT`; `labelKey` literal union extended with `settingsLanguage:es-419|es-ES|pt-PT`; stale "four override values" comment corrected to seven.
+- [x] 3.4 `settingsLanguage.json` — added only `"pt-PT"` to `en` ("Portuguese (Portugal)"), `es-419` ("Portugués (Portugal)"), `pt-BR` ("Português (Portugal)"). `es-AR` (`{}`), `es-ES`, and `pt-PT` catalogs untouched.
+- [x] 3.5 RED+GREEN: `scripts/test-i18n-init.mjs` — 4 new tests: (a) ALLOWED accepts `pt-PT` round-trip + rejects tampered `de-DE`→null; (b) `setOverride('pt-PT')` sets override/active + persists + `changeLanguage` runs; (c) picker source-pin lists the seven values in fixed order + new label keys; (d) `settingsLanguage:pt-PT` resolves non-raw in every shipped locale.
+- [x] 3.6 `scripts/test-i18n-catalog-parity.mjs` — added resolved-label test (non-raw for all six; es-AR/es-ES via es-419) using a local fallback-chain map; full-locale leaf pin recomputed 971 → **972**.
+
+## Files Changed (Phase 3)
+| File | Action | Notes |
+|------|--------|-------|
+| `src/i18n/stores/useLocaleStore.ts` | Modified | `LocaleOverride` += `pt-PT`; seven/six comment refresh |
+| `src/i18n/storage/localeSecureStore.ts` | Modified | `ALLOWED` += `pt-PT`; six→seven comments |
+| `src/app/settings/language.tsx` | Modified | 7 `OPTIONS` in fixed order; `labelKey` union + comment |
+| `src/i18n/locales/en/settingsLanguage.json` | Modified | `pt-PT` label (English) |
+| `src/i18n/locales/es-419/settingsLanguage.json` | Modified | `pt-PT` label (Spanish) |
+| `src/i18n/locales/pt-BR/settingsLanguage.json` | Modified | `pt-PT` label (Portuguese) |
+| `scripts/test-i18n-init.mjs` | Modified | 4 new override/picker/label tests |
+| `scripts/test-i18n-catalog-parity.mjs` | Modified | resolved-label test + leaf pin 971→972 + comment fixes |
+
+## TDD Cycle Evidence (strict)
+
+| Task | Test File | Layer | Safety Net | RED | GREEN | TRIANGULATE | REFACTOR |
+|------|-----------|-------|------------|-----|-------|-------------|----------|
+| 3.1 / 3.2 | `scripts/test-i18n-init.mjs` | Integration (compiled store + adapter) | ✅ 7/7 pre-existing | ✅ Written (`pt-PT` → null because ALLOWED lacked it) | ✅ Passed | ✅ pt-PT round-trip + tampered `de-DE`→null + setOverride persists/active | ➖ None needed |
+| 3.3 | `scripts/test-i18n-init.mjs` | Source-pin | ✅ | ✅ Written (4 options, no new keys) | ✅ Passed | ✅ fixed-order deepEqual + 3 new label keys | ➖ None needed |
+| 3.4 | `scripts/test-i18n-catalog-parity.mjs` | Integration (catalog data) | ✅ 66/66 pre-existing | ✅ Written (resolved label undefined for en/es-419/pt-BR) | ✅ Passed (67/67) | ✅ 6 locales incl. es-AR/es-ES fallback resolution | ✅ Comment accuracy fixes |
+| 3.5 / 3.6 | `scripts/test-i18n-init.mjs`, `scripts/test-i18n-catalog-parity.mjs` | Integration | ✅ | ✅ Written | ✅ Passed | ✅ label resolves non-raw per locale | ➖ None needed |
+
+### Test Summary
+- **Total tests written**: 5 (4 in init, 1 in parity) + 1 numeric pin recalibration
+- **Total tests passing**: init 11/11; parity 67/67; full `pnpm test` exit 0
+- **Layers used**: Integration (5) — compiled store/adapter + bundled JSON catalogs + source-pin
+- **Approval tests** (refactoring): None — no refactoring tasks
+- **Pure functions created**: 0
+
+## Gates (Phase 3)
+- `pnpm test` — PASS (exit 0; full suite)
+- `pnpm typecheck` — PASS (exit 0)
+- `pnpm lint` — PASS (0 errors, 64 pre-existing warnings)
+- `git diff --check` — PASS
+
+## Notes / Deviations (Phase 3)
+- **Leaf pin 971 → 972, not 974**: the pin is per-locale (`leaves.size` for each of en/es-419/pt-BR). Adding one `pt-PT` key to each full locale's `settingsLanguage` adds exactly 1 leaf per locale, so 971 → 972. The "×3 = 974" from the brief is a cross-locale sum and does not match the per-locale assertion; recomputed from the actual counts per strict-TDD's "do not guess".
+- **`es-ES` NOT edited** (design.md said add physically there): the scope brief overrides — `es-ES/settingsLanguage.json` stays at its 7-leaf full copy so the pinned es-ES divergence/SHA assertions and `size === 7` stay untouched. The `pt-PT` label still resolves in es-ES through the `es-419` fallback (covered by the resolved-label test). `es-AR` inherits via `es-419` as designed.
+- Guard honored: did NOT touch `config.ts`, `locales/pt-PT/**`, `scripts/lib/i18n-chain.mjs`, `docs/legal`, `generate-legal-markdown.mjs`, `src/lib/legal-urls.ts`, `src/lib/format.ts`, DB. `FULL_LOCALES` unchanged; es-ES divergent-key + SHA-256 pins unchanged; pt-PT sparse-subset assertions unchanged.
+
+## Next Slice
+- Phase 4: run the full gate set (already green here), native-speaker QA of pt-PT copy + human legal review of the Portugal/EU-GDPR `legal` deck, and draft the release note (pt-PT devices move from pt-BR → pt-PT; rollback = revert the PR set, no data migration).

@@ -5,13 +5,13 @@
  * Pins the shape of the Spanish locale family that
  * `i18n-spanish-regionalization` introduced:
  *
- *   en / pt-BR          full catalogs (971 leaves, 18 namespaces)
+ *   en / pt-BR          full catalogs (972 leaves, 18 namespaces)
  *   es-419              the Spanish BASE — full catalog, source of truth
  *   es-AR               sparse Rioplatense override (voseo)
  *   es-ES               sparse Peninsular override (perfect compounds + lexicon)
  *
  * 51 tests, composed as:
- *   R-1  full completeness (18 files / 971 leaves across en / es-419 / pt-BR)
+ *   R-1  full completeness (18 files / 972 leaves across en / es-419 / pt-BR)
  *   R-1  identical key sets across en / es-419 / pt-BR
  *   R-4  es-ES and es-AR key sets are subsets of es-419 (no invented keys)
  *   T3-1 sparse shape + PENINSULAR_EMPTY_NAMESPACES (7 namespaces pinned BY NAME)
@@ -40,6 +40,37 @@ const detectorPath = join(root, 'src', 'i18n', 'detector.ts');
 
 const ALL_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR'];
 const FULL_LOCALES = ['en', 'es-419', 'pt-BR'];
+/** Every shipped locale, including the sparse pt-PT override. */
+const SHIPPED_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT'];
+
+/**
+ * Per-locale fallback chain for the `settingsLanguage` label, kept local to
+ * this harness so the resolved-label assertion does not depend on the runtime
+ * config import. Mirrors `FALLBACK_CHAIN` in `src/i18n/detector.ts` /
+ * `FALLBACK_LNG` in `config.ts` for this one namespace.
+ */
+const SETTINGS_LANGUAGE_FALLBACK = {
+  en: [],
+  'es-419': ['en'],
+  'es-AR': ['es-419', 'en'],
+  'es-ES': ['es-419', 'en'],
+  'pt-BR': ['en'],
+  'pt-PT': ['pt-BR', 'en'],
+};
+
+/**
+ * The `settingsLanguage:pt-PT` label each active locale must RESOLVE to,
+ * honouring the sparse-override inheritance (es-AR/es-ES via es-419,
+ * pt-PT via pt-BR first but pt-PT ships its own label).
+ */
+const PT_PT_LABEL_BY_LOCALE = {
+  en: 'Portuguese (Portugal)',
+  'es-419': 'Portugués (Portugal)',
+  'es-AR': 'Portugués (Portugal)',
+  'es-ES': 'Portugués (Portugal)',
+  'pt-BR': 'Português (Portugal)',
+  'pt-PT': 'Português (Portugal)',
+};
 const EMPTY_FILES = new Set(['a11y', 'bootSplash', 'categories', 'common', 'currency', 'date', 'tabs']);
 
 /**
@@ -256,18 +287,31 @@ function fullLeafMap(locale) {
   return map;
 }
 
+/**
+ * Resolve one `settingsLanguage` leaf for a locale, walking its sparse-override
+ * fallback chain (self, then inherited bases). Returns `undefined` if no locale
+ * in the chain carries the leaf — i.e. the key would render raw.
+ */
+function resolveSettingsLanguageLabel(locale, key) {
+  for (const step of [locale, ...SETTINGS_LANGUAGE_FALLBACK[locale]]) {
+    const value = leafMap(step, 'settingsLanguage').get(key);
+    if (typeof value === 'string') return value;
+  }
+  return undefined;
+}
+
 const sha256 = (value) => createHash('sha256').update(value, 'utf8').digest('hex');
 
 async function run() {
   console.log('\n[i18n-parity] five-locale catalog hierarchy\n');
 
   // ── R-1: full completeness ────────────────────────────────────────────
-  await test('R-1 full completeness: en / es-419 / pt-BR each ship 18 files / 971 leaves', () => {
+  await test('R-1 full completeness: en / es-419 / pt-BR each ship 18 files / 972 leaves', () => {
     for (const locale of FULL_LOCALES) {
       const files = localeFiles(locale);
       assert.equal(files.length, 18, `${locale} must ship 18 namespace files`);
       const leaves = fullLeafMap(locale);
-      assert.equal(leaves.size, 971, `${locale} must ship exactly 971 leaves`);
+      assert.equal(leaves.size, 972, `${locale} must ship exactly 972 leaves`);
     }
   });
 
@@ -424,7 +468,10 @@ async function run() {
       const node = readJson('es-ES', ns);
       assert.deepEqual(node, {}, `es-ES/${ns}.json must be {} (${PENINSULAR_EMPTY_NAMESPACES[ns]})`);
     }
-    // settingsLanguage is a full 7-leaf copy byte-identical to the base, not a divergence.
+    // settingsLanguage is a full 7-leaf copy on es-ES; the new pt-PT label
+    // is NOT duplicated here — es-ES resolves it through the es-419 fallback
+    // (asserted by the resolved-label test below). Still 7 leaves, so the
+    // divergence-key/SHA pins for es-ES stay untouched.
     assert.equal(leafMap('es-ES', 'settingsLanguage').size, 7, 'settingsLanguage must keep 7 leaves');
   });
 
@@ -584,6 +631,23 @@ async function run() {
       PT_PT_LABEL,
       `pt-PT/settingsLanguage.json must carry the "${PT_PT_LABEL}" label`,
     );
+  });
+
+  await test('resolved settingsLanguage:pt-PT label is non-raw for all six locales', () => {
+    for (const locale of SHIPPED_LOCALES) {
+      const value = resolveSettingsLanguageLabel(locale, 'pt-PT');
+      assert.notEqual(
+        value,
+        undefined,
+        `${locale} resolves no settingsLanguage:pt-PT label (would render a raw key)`,
+      );
+      assert.notEqual(value, 'pt-PT', `${locale} renders the raw pt-PT key`);
+      assert.equal(
+        value,
+        PT_PT_LABEL_BY_LOCALE[locale],
+        `${locale} settingsLanguage:pt-PT resolved label drifted`,
+      );
+    }
   });
 
   await test('pt-PT legal is a complete, fully translated 73-leaf document', () => {
