@@ -380,9 +380,9 @@ async function run() {
   });
 
   // Draft-status consistency: some locales ship FINAL decks (no draftNotice),
-  // others (fr-FR interim) ship DRAFT decks (draftNotice present). Both are
+  // others (fr-FR/it-IT interim) ship DRAFT decks (draftNotice present). Both are
   // valid as long as the catalog and mirror agree (mirrors asserted in §4).
-  const EXPECTED_DRAFT_LOCALES = new Set(['fr-FR']);
+  const EXPECTED_DRAFT_LOCALES = new Set(['fr-FR', 'it-IT']);
 
   await test('draftNotice presence matches expected draft/final status per locale', () => {
     for (const locale of LOCALE_TAGS) {
@@ -396,6 +396,33 @@ async function run() {
           assert.equal(notice, undefined, `${locale}/legal.json ${doc}.draftNotice must be absent (final deck)`);
         }
       }
+    }
+  });
+
+  await test('it-IT legal ships 73 content leaves and all required section ids', () => {
+    const it = catalogs['it-IT'];
+    const countLeaves = (node) => {
+      if (node === null || typeof node !== 'object') return 1;
+      if (Array.isArray(node)) return node.reduce((sum, item) => sum + countLeaves(item), 0);
+      return Object.values(node).reduce((sum, value) => sum + countLeaves(value), 0);
+    };
+    const allLeaves = countLeaves(it);
+    assert.equal(allLeaves, 75, 'it-IT/legal.json must ship 73 content leaves + 2 draftNotice leaves');
+    const notices = [it.privacy.draftNotice, it.terms.draftNotice].filter(
+      (notice) => typeof notice === 'string' && notice.length > 0,
+    ).length;
+    assert.equal(allLeaves - notices, 73, 'it-IT/legal.json must ship exactly 73 content leaves');
+    for (const required of REQUIRED_PRIVACY_SECTIONS) {
+      assert.ok(
+        sectionIds(it, 'privacy').includes(required),
+        `it-IT/legal.json privacy missing required section '${required}'`,
+      );
+    }
+    for (const required of REQUIRED_TERMS_SECTIONS) {
+      assert.ok(
+        sectionIds(it, 'terms').includes(required),
+        `it-IT/legal.json terms missing required section '${required}'`,
+      );
     }
   });
 

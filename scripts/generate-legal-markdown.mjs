@@ -37,12 +37,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolveNamespace } from './lib/i18n-chain.mjs';
 
-// Six locales. `es-AR` and `es-ES` are SPARSE regional overrides, so their
+// Seven locales. `es-AR` and `es-ES` are SPARSE regional overrides, so their
 // mirrors are emitted from the RESOLVED catalog (`locale → chain → en`) —
 // which is what a hosted reader would be shown. Emitting the raw file would
 // produce an empty document for every key the region legitimately inherits.
-// fr-FR is included (interim); it-IT is added in the next slice.
-const MIRROR_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'fr-FR'];
+// Seven locales ship hosted mirrors; pt-PT intentionally resolves to `en`.
+const MIRROR_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'fr-FR', 'it-IT'];
 const MIRROR_DOCS = ['privacy', 'terms'];
 const DOC_LABELS = { privacy: 'Privacy', terms: 'Terms' };
 

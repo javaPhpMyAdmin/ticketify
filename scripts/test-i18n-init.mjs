@@ -184,6 +184,11 @@ async function run() {
     assert.equal(i18next.language, 'es-AR');
   });
 
+  await test('i18n.changeLanguage("it-IT") — Italian locale is selectable', async () => {
+    await i18next.changeLanguage('it-IT');
+    assert.equal(i18next.language, 'it-IT');
+  });
+
   console.log('\n[tests] boot integrity (REQ-6)\n');
 
   await test(
@@ -263,6 +268,7 @@ async function run() {
       en: 'Skip',
       'es-AR': 'Saltar',
       'pt-BR': 'Pular',
+      'it-IT': 'Salta',
     };
     for (const [locale, expected] of Object.entries(samples)) {
       await i18next.changeLanguage(locale);
@@ -327,7 +333,7 @@ async function run() {
     },
   );
 
-  console.log('\n[tests] locale override — eight values (Phase 3 + fr-FR slice)\n');
+  console.log('\n[tests] locale override — nine values (Phase 3 + fr-FR/it-IT slices)\n');
 
   await test(
     'secure-store ALLOWED accepts pt-PT and rejects a tampered value',
@@ -379,8 +385,20 @@ async function run() {
     await storeMod.useLocaleStore.getState().setOverride('auto');
   });
 
+  await test('store.setOverride("it-IT") makes it-IT active and persists it', async () => {
+    const storeMod = await load('src/i18n/stores/useLocaleStore.js');
+    const storageMod = await load('src/i18n/storage/localeSecureStore.js');
+    await storeMod.useLocaleStore.getState().setOverride('it-IT');
+    const state = storeMod.useLocaleStore.getState();
+    assert.equal(state.override, 'it-IT', 'override must be it-IT');
+    assert.equal(state.activeLocale, 'it-IT', 'active locale must be it-IT');
+    assert.equal(await storageMod.getStoredOverride(), 'it-IT', 'it-IT override must persist to secure-store');
+    assert.equal(i18next.language, 'it-IT', 'changeLanguage must run for it-IT');
+    await storeMod.useLocaleStore.getState().setOverride('auto');
+  });
+
   await test(
-    'language picker lists the eight override values in fixed order with label keys',
+    'language picker lists the nine override values in fixed order with label keys',
     () => {
       const langSrc = readFileSync(
         join(root, 'src', 'app', 'settings', 'language.tsx'),
@@ -395,14 +413,15 @@ async function run() {
       );
       assert.deepEqual(
         values,
-        ['auto', 'en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT', 'fr-FR'],
-        'the picker must offer exactly the eight override values in fixed order (it-IT deferred)',
+        ['auto', 'en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT', 'fr-FR', 'it-IT'],
+        'the picker must offer exactly the nine override values in fixed order',
       );
       for (const key of [
         'settingsLanguage:es-419',
         'settingsLanguage:es-ES',
         'settingsLanguage:pt-PT',
         'settingsLanguage:fr-FR',
+        'settingsLanguage:it-IT',
       ]) {
         assert.ok(
           langSrc.includes(`'${key}'`),
@@ -423,6 +442,7 @@ async function run() {
         'pt-BR': 'Português (Portugal)',
         'pt-PT': 'Português (Portugal)',
         'fr-FR': 'Portugais (Portugal)',
+        'it-IT': 'Portoghese (Portogallo)',
       };
       for (const [locale, copy] of Object.entries(expected)) {
         await i18next.changeLanguage(locale);
@@ -442,12 +462,47 @@ async function run() {
       'pt-BR': 'Francês (França)',
       'pt-PT': 'Francês (França)',
       'fr-FR': 'Français (France)',
+      'it-IT': 'Francese (Francia)',
     };
     for (const [locale, copy] of Object.entries(expected)) {
       await i18next.changeLanguage(locale);
       const value = i18next.t('settingsLanguage:fr-FR');
       assert.notEqual(value, 'settingsLanguage:fr-FR', `${locale} rendered a raw key`);
       assert.equal(value, copy, `${locale} fr-FR label must resolve to "${copy}"`);
+    }
+  });
+
+  await test('settingsLanguage:it-IT label resolves to non-raw copy in every shipped locale', async () => {
+    const expected = {
+      en: 'Italian (Italy)',
+      'es-419': 'Italiano (Italia)',
+      'es-AR': 'Italiano (Italia)',
+      'es-ES': 'Italiano (Italia)',
+      'pt-BR': 'Italiano (Itália)',
+      'pt-PT': 'Italiano (Itália)',
+      'fr-FR': 'Italien (Italie)',
+      'it-IT': 'Italiano (Italia)',
+    };
+    for (const [locale, copy] of Object.entries(expected)) {
+      await i18next.changeLanguage(locale);
+      const value = i18next.t('settingsLanguage:it-IT');
+      assert.notEqual(value, 'settingsLanguage:it-IT', `${locale} rendered a raw key`);
+      assert.equal(value, copy, `${locale} it-IT label must resolve to "${copy}"`);
+    }
+  });
+
+  await test('it-IT resolves a missing local key through the en fallback', async () => {
+    await i18next.changeLanguage('it-IT');
+    const probeNamespace = '__i18nFallbackProbeNs__';
+    i18next.addResource('en', probeNamespace, 'probe', 'English fallback');
+    try {
+      assert.equal(
+        i18next.t(`${probeNamespace}:probe`),
+        'English fallback',
+        'a key absent from it-IT must resolve through its FALLBACK_LNG entry to en',
+      );
+    } finally {
+      i18next.removeResourceBundle('en', probeNamespace);
     }
   });
 

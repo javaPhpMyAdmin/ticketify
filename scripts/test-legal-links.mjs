@@ -507,6 +507,11 @@ async function run() {
       privacyPolicy: 'Politique de confidentialité',
       termsConditions: 'Conditions générales',
     },
+    'it-IT': {
+      legalSectionTitle: 'LEGALE',
+      privacyPolicy: 'Informativa sulla privacy',
+      termsConditions: 'Termini e condizioni',
+    },
   };
   // `es-419` is the tú-form BASE. `es-ES` resolves its connectors from that
   // base (Peninsular Spanish has no voseo, so the tú form is correct there);
@@ -536,6 +541,10 @@ async function run() {
     'fr-FR': {
       signUpLegalPrefix: 'En continuant, tu acceptes la ',
       signUpLegalAnd: ' et les ',
+    },
+    'it-IT': {
+      signUpLegalPrefix: "Continuando accetti l' ",
+      signUpLegalAnd: ' e i ',
     },
   };
 

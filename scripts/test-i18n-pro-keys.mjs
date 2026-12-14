@@ -237,6 +237,7 @@ test('planAnnualTrialChip is the literal "14 DÍAS GRATIS" shape per locale (no 
     en: '14 DAYS FREE',
     'pt-BR': '14 DIAS GRÁTIS',
     'fr-FR': '14 JOURS GRATUITS',
+    'it-IT': '14 GIORNI GRATUITI',
   };
   for (const locale of LOCALES) {
     const catalog = readCatalog(locale, 'pro');
@@ -260,6 +261,7 @@ test('planMonthlyTrialChip is the literal "7 DÍAS GRATIS" shape per locale (no 
     en: '7 DAYS FREE',
     'pt-BR': '7 DIAS GRÁTIS',
     'fr-FR': '7 JOURS GRATUITS',
+    'it-IT': '7 GIORNI GRATUITI',
   };
   for (const locale of LOCALES) {
     const catalog = readCatalog(locale, 'pro');
@@ -283,6 +285,7 @@ test('planAnnualBillCaption is a literal with the hardcoded 14-day count (NO {{t
     en: '14-day free trial',
     'pt-BR': '14 dias de teste grátis',
     'fr-FR': "14 jours d'essai gratuit",
+    'it-IT': '14 giorni di prova gratuita',
   };
   for (const locale of LOCALES) {
     const catalog = readCatalog(locale, 'pro');
@@ -306,6 +309,7 @@ test('planMonthlyTrialCaption keeps {{price}} interpolation, hardcodes "7 días"
     en: '7-day',
     'pt-BR': '7 dias',
     'fr-FR': '7 jours',
+    'it-IT': '7 giorni',
   };
   for (const locale of LOCALES) {
     const catalog = readCatalog(locale, 'pro');

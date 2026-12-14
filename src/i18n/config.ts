@@ -8,11 +8,11 @@
  *      (which has already read the secure-store override + device
  *      locale by the time the provider mounts).
  *   2. Bundles the namespaces for each of `en` / `es-419` / `es-AR` /
- *      `es-ES` / `pt-BR` (and `pt-PT` when its catalog is added) from the
- *      JSON files. Metro packs the JSON via `resolveJsonModule` so there is
+ *      `es-ES` / `pt-BR` / `pt-PT` / `fr-FR` / `it-IT` from the JSON
+ *      files. Metro packs the JSON via `resolveJsonModule` so there is
  *      no network fetch at boot (NFR-6).
  *   3. Configures the PER-LANGUAGE `fallbackLng` map (REQ-1) and
- *      `supportedLngs` matching the six catalogs.
+ *      `supportedLngs` matching the eight catalogs.
  *
  * `react.useSuspense: false` is mandatory: Expo's runtime does not
  * suspend at this layer and would otherwise throw on first render. The
@@ -152,6 +152,24 @@ import frFRLegal from './locales/fr-FR/legal.json';
 import frFROnboarding from './locales/fr-FR/onboarding.json';
 import frFRBootSplash from './locales/fr-FR/bootSplash.json';
 import frFRCategories from './locales/fr-FR/categories.json';
+import itITCommon from './locales/it-IT/common.json';
+import itITTabs from './locales/it-IT/tabs.json';
+import itITSettingsLanguage from './locales/it-IT/settingsLanguage.json';
+import itITAuth from './locales/it-IT/auth.json';
+import itITSettings from './locales/it-IT/settings.json';
+import itITTickets from './locales/it-IT/tickets.json';
+import itITReceipts from './locales/it-IT/receipts.json';
+import itITHousehold from './locales/it-IT/household.json';
+import itITAnalytics from './locales/it-IT/analytics.json';
+import itITErrors from './locales/it-IT/errors.json';
+import itITA11y from './locales/it-IT/a11y.json';
+import itITCurrency from './locales/it-IT/currency.json';
+import itITDate from './locales/it-IT/date.json';
+import itITPro from './locales/it-IT/pro.json';
+import itITLegal from './locales/it-IT/legal.json';
+import itITOnboarding from './locales/it-IT/onboarding.json';
+import itITBootSplash from './locales/it-IT/bootSplash.json';
+import itITCategories from './locales/it-IT/categories.json';
 import { useLocaleStore } from './stores/useLocaleStore';
 
 /** Every locale the catalog ships, in `lng` form (matches JSON folder names). */
@@ -163,6 +181,7 @@ export const SUPPORTED_LOCALE_TAGS = [
   'pt-BR',
   'pt-PT',
   'fr-FR',
+  'it-IT',
 ] as const;
 export type SupportedLocaleTag = (typeof SUPPORTED_LOCALE_TAGS)[number];
 
@@ -240,6 +259,7 @@ export const FALLBACK_LNG: Readonly<Record<SupportedLocaleTag, readonly string[]
     'pt-BR': ['en'],
     'pt-PT': ['pt-BR', 'en'],
     'fr-FR': ['en'],
+    'it-IT': ['en'],
   } as const;
 
 /** Bundled resources — keyed by locale then namespace. */
@@ -383,6 +403,26 @@ export const RESOURCES = {
     onboarding: frFROnboarding,
     bootSplash: frFRBootSplash,
     categories: frFRCategories,
+  },
+  'it-IT': {
+    common: itITCommon,
+    tabs: itITTabs,
+    settingsLanguage: itITSettingsLanguage,
+    auth: itITAuth,
+    settings: itITSettings,
+    tickets: itITTickets,
+    receipts: itITReceipts,
+    household: itITHousehold,
+    analytics: itITAnalytics,
+    errors: itITErrors,
+    a11y: itITA11y,
+    currency: itITCurrency,
+    date: itITDate,
+    pro: itITPro,
+    legal: itITLegal,
+    onboarding: itITOnboarding,
+    bootSplash: itITBootSplash,
+    categories: itITCategories,
   },
 } as const;
 

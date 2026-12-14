@@ -1,0 +1,15 @@
+{
+  "bebidas": "Bevande",
+  "refrescos": "Bevande analcoliche",
+  "lacteos": "Latticini",
+  "panaderia": "Panetteria",
+  "snacks": "Snack",
+  "alimentos": "Generi alimentari",
+  "higiene": "Cura personale",
+  "limpieza": "Pulizie",
+  "carnes": "Macellaio",
+  "frutas-verduras": "Frutta e verdura",
+  "farmacia": "Farmacia",
+  "servicios": "Servizi",
+  "otros": "Altro"
+}

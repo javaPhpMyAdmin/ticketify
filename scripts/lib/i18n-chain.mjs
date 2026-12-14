@@ -44,7 +44,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /** Locale codes in the order the harnesses report them. */
-export const LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'fr-FR'];
+export const LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'fr-FR', 'it-IT'];
 
 /** Per-language fallback chain. Must match `src/i18n/detector.ts`. */
 export const FALLBACK_CHAIN = {
@@ -54,6 +54,7 @@ export const FALLBACK_CHAIN = {
   'es-ES': ['es-419', 'en'],
   'pt-BR': ['en'],
   'fr-FR': ['en'],
+  'it-IT': ['en'],
 };
 
 /** Locales whose catalog is allowed to be sparse. */

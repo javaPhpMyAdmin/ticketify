@@ -1,0 +1,14 @@
+{
+  "previous": "Precedente",
+  "next": "Prossimo",
+  "close": "Chiudi",
+  "selectDate": "Seleziona data",
+  "dayPrefix": "Giorno",
+  "futureBlocked": "Non puoi scegliere una data futura",
+  "maxToday": "Oggi max",
+  "buyDate": "DATA DI ACQUISTO",
+  "categoryOfItem": "Categoria di",
+  "renameItem": "Modifica nome prodotto",
+  "renameHint": "Tocca per cambiare il nome",
+  "openAnalytics": "Apri Analisi"
+}
