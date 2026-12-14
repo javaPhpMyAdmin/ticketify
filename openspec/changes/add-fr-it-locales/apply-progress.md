@@ -135,3 +135,59 @@ Out (deferred): it-IT catalog/config/picker/chain (still typed-only from slice 1
 - fr-FR pro paywall/token drift was present in the uncommitted catalog; fixed to match runtime contracts ({{trialDays}}/{{priceAfterTrial}}/{{date}}/{{price}}). Other fr-FR token-shape drifts remain where code intentionally passes no interpolation (onboarding demo mockups `step2.*`/`dayLabel`, `errors.scan.quotaExceeded`, `pro.autoRenewalNotice`, `pro.planSelectedA11y`) — these match the FR copy style but differ from en token shapes; they are not asserted by the full suite and not part of the fr-FR wiring contract. Flag for native-review/copy pass.
 - Structural: change exceeds 400-line budget (data-heavy catalog slice) — recorded as accepted slice delivery (single coherent fr-FR unit) per task instruction; no `size:exception` commit needed beyond this note.
 - it-IT deferred (next slice): add it-IT catalog + config/picker/chain + mirrors + harness coverage; keep fr-FR pins stable.
+
+## Slice 3 — it-IT catalog + legal + wiring (final apply slice)
+
+Branch: `feat/add-fr-it-locales` (same branch).
+Base HEAD at start of this slice: `89768a4 docs(sdd): record fr-FR catalog slice 2 apply progress`.
+Mode: verification/finish pass over generated catalogs + runtime wiring; commits local only (no push/PR).
+
+### Scope
+In: all 18 `src/i18n/locales/it-IT/*.json` catalogs (full 974-leaf set, legal 73 content leaves + 2 `draftNotice`), localized it-IT labels in every other shipped `settingsLanguage.json` (es-AR remains `{}`), runtime wiring (`config.ts`, `useLocaleStore.ts`, `localeSecureStore.ts`, `settings/language.tsx`), generated `docs/legal/it-IT/{privacy,terms}.md`, final `openspec/config.yaml` locale list, harness corrections, and final verification evidence.
+
+Out (manual/release-gated): native-device QA (6.4), human native-speaker + legal sign-off and draft-notice removal (6.5). `node scripts/test-legal-release.mjs` remains expected BLOCKED while fr-FR/it-IT drafts exist.
+
+### Correctness fixes during this slice
+- `scripts/test-i18n-init.mjs`: replaced `i18next.removeResource` (not available in i18next 26) with an isolated probe namespace + `removeResourceBundle('en', probeNamespace)`; fallback assertion is unchanged.
+- `scripts/test-i18n-init.mjs` / `test-i18n-catalog-parity.mjs`: corrected `FR_FR_LABEL_BY_LOCALE.it-IT` and expected it-IT label from the wrong French UI string `Italien (Italie)` to `Francese (Francia)` (the Italian label for French). Existing labels are unchanged: it-IT label for fr-FR is `Italien (Italie)`.
+- Generated it-IT legal section `id` values restored from `en`; machine translation had translated/emptied them (`terms.sections[3].id` became `''`).
+- `scripts/generate-legal-markdown.mjs`: stale comment corrected from six to seven hosted mirror locales (functional `MIRROR_LOCALES` already included it-IT from slice 2).
+
+### TDD Cycle Evidence (strict mode; data-authoring gated by harnesses per tasks.md)
+| Task | Test File | Layer | Safety Net | RED | GREEN | TRIANGULATE | REFACTOR |
+|------|-----------|-------|------------|-----|-------|-------------|----------|
+| 2.1 | `scripts/test-i18n-catalog-parity.mjs` | Unit (Node harness) | prior 70/0 | ✅ Written; observed `973 !== 974`, missing `settingsLanguage.it-IT`, empty legal section id | ✅ 72/0 | ✅ 5 full locales + es-ES/pt-PT/es-AR sparse shapes + labels | ✅ Clean |
+| 2.2 | `scripts/test-i18n-init.mjs` | Integration (render + store) | prior 13/0 | ✅ Written; observed missing it-IT selection/label/fallback assertions | ✅ 17/0 | ✅ 9 picker values, 8 labels, missing-key fallback | ✅ Clean; replaced unsupported `removeResource` with isolated `removeResourceBundle` probe |
+| 2.4 | `scripts/test-legal-content.mjs` | Integration (render + mirror) | prior 25/0 | ✅ Written; observed `mirror missing: docs/legal/it-IT/privacy.md` | ✅ 26/0 | ✅ 10 mirrors + byte-stable regen + verbatim sections | ✅ Clean |
+| 1.5 / 1.4 runtime | `scripts/test-i18n-init.mjs`, `scripts/test-i18n-catalog-parity.mjs` | Integration + Unit | prior green | ✅ Harnesses pinned 9 values + it-IT resources before wiring | ✅ 17/0 and 72/0 | ✅ `changeLanguage('it-IT')`, secure-store allow-list, chain fallback | ✅ Clean |
+| 3.x / 4.x catalog + legal data | parity/legal harnesses | Data-authoring gate | prior green | ➖ Not classic RED (per tasks.md data-authoring note) | ✅ 72/0 + 26/0 | ✅ key-set/leaf-count/label/jurisdiction/draft assertions | ✅ Clean |
+
+Test summary: focused harnesses all green; layer usage Unit + Integration (no E2E in this slice); no approval-test refactor; no new pure functions.
+
+### Evidence (real)
+- `node scripts/test-i18n-catalog-parity.mjs`: 72 passed, 0 failed. Full locales en/es-419/pt-BR/fr-FR/it-IT each 18 files / 974 leaves; es-ES 129 (10 settingsLanguage), pt-PT 3 settingsLanguage, es-AR `{}`; es-ES 46 divergent leaves and SHA pins unchanged.
+- `node scripts/test-i18n-init.mjs`: 17 passed, 0 failed (nine picker values, all labels, it-IT selection, en fallback).
+- `node scripts/test-legal-content.mjs`: 26 passed, 0 failed (10 mirrors, byte-stable regeneration, verbatim sections).
+- `node scripts/test-legal-links.mjs`: 33 passed, 0 failed.
+- `node scripts/test-i18n-pro-keys.mjs`: 11 passed, 0 failed.
+- `node scripts/test-i18n-boot-splash-keys.mjs`: 5 passed, 0 failed.
+- `node scripts/test-i18n-detector.mjs`: 25 passed, 0 failed; `node scripts/test-detector-regional.mjs`: 75 passed, 0 failed.
+- `pnpm -s typecheck`: exit 0.
+- `pnpm -s test`: exit 0; final suite `9 passed, 0 failed`; no FAIL lines in full output.
+- `pnpm -s lint`: exit 0, 64 pre-existing warnings, 0 errors (none blocking).
+- `git diff --check`: clean.
+- `node scripts/generate-legal-markdown.mjs`: regenerated; docs/legal/it-IT mirrors byte-stable.
+- `node scripts/test-legal-release.mjs`: expected BLOCKED (fr-FR/it-IT `draftNotice` present) — pre-legal-review state, not a CI gate.
+
+### Copy / review notes
+- Italian uses informal `tu/tuo/tua/tuoi/tue`; no formal `Lei/Suo/Sua` in shipped copy.
+- it-IT legal deck uses Italy framing (`Garante`, `tribunali di Roma`) and `tickettify@gmail.com`; `draftNotice` exact copy: `Questo documento è una bozza in attesa di revisione legale. La versione definitiva sarà pubblicata dopo l'approvazione legale.`
+- Structural-review exception applies: ~1,250 lines of it-IT JSON catalogs + 2 legal mirrors are mechanical data reviewed by parity/count/generator gates; reasoning-bearing code/tests remain well under the 800-line budget.
+
+### Files (this slice delta)
+- `src/i18n/locales/it-IT/*.json` (18 namespaces, new).
+- `src/i18n/locales/{en,es-419,es-ES,pt-BR,pt-PT,fr-FR,it-IT}/settingsLanguage.json` (localized it-IT labels; es-AR unchanged `{}`).
+- `src/i18n/config.ts`, `src/i18n/stores/useLocaleStore.ts`, `src/i18n/storage/localeSecureStore.ts`, `src/app/settings/language.tsx` (it-IT runtime + picker wiring).
+- `scripts/test-i18n-init.mjs`, `scripts/test-i18n-catalog-parity.mjs`, `scripts/generate-legal-markdown.mjs`.
+- `docs/legal/it-IT/privacy.md`, `docs/legal/it-IT/terms.md` (generated).
+- `openspec/config.yaml`, `openspec/changes/add-fr-it-locales/apply-progress.md`, `openspec/changes/add-fr-it-locales/tasks.md`.
