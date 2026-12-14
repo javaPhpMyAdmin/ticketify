@@ -1,0 +1,37 @@
+{
+  "featureAccess": {
+    "generic": "Impossible de terminer cette action pour le moment.",
+    "createHouseholdFallback": "Impossible de créer le foyer pour le moment.",
+    "createHouseholdProRequired": "Passe à Pro pour créer un foyer.",
+    "alreadyInHousehold": "Tu fais déjà partie d'un foyer.",
+    "tooManyInviteCodes": "Trop de codes d'invitation générés. Réessaie plus tard.",
+    "inviteProRequired": "Passe à Pro pour inviter des membres.",
+    "inviteOwnerOnly": "Seuls les administrateurs du foyer peuvent inviter des membres.",
+    "inviteHouseholdFull": "Ce foyer a déjà atteint la limite de membres.",
+    "joinAlreadyInHousehold": "Tu fais déjà partie d'un foyer.",
+    "joinInvalidCode": "Ce code n'est pas valide. Vérifie-le et réessaie."
+  },
+  "manualForm": {
+    "store_required": "Saisis le nom du magasin",
+    "date_required": "Saisis une date",
+    "items_required": "Ajoute au moins un article",
+    "quantity_invalid": "Saisis une quantité valide",
+    "price_invalid": "Saisis un prix valide",
+    "total_invalid": "Saisis un total valide"
+  },
+  "scan": {
+    "readImage": "Impossible de lire l'image du ticket.",
+    "connection": "Vérifie ta connexion et réessaie.",
+    "unavailable": "Le scan de ticket n'est pas disponible pour le moment.",
+    "generic": "Impossible de scanner ce ticket. Réessaie.",
+    "imageTooLarge": "L'image est trop lourde. Essaie avec une photo plus légère.",
+    "timeout": "Le scan a pris trop de temps. Réessaie.",
+    "quotaExceeded": "Tu as utilisé tes scans gratuits ce mois-ci. Passe à Pro pour continuer.",
+    "unauthenticated": "Ta session a expiré. Reconnecte-toi puis réessaie.",
+    "badRequest": "Impossible de traiter cette image. Essaie avec une autre photo.",
+    "parseFailed": "Impossible de lire ce ticket. Essaie avec une photo plus nette.",
+    "internal": "Un problème est survenu lors du scan. Réessaie.",
+    "providerOverloaded": "Le service de scan est occupé. Réessaie dans un instant.",
+    "rateLimited": "Trop de tentatives. Attends un instant puis réessaie."
+  }
+}
