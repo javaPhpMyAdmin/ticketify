@@ -96,3 +96,42 @@ unrelated files), `git diff --check` clean.
   catalog keys are still pending.
 - Reconcile `format.ts` literal FR/IT date tables with the future `date` catalog
   namespace (consistent with the existing dependency-free design).
+## Slice 2 — fr-FR catalog + legal + wiring (this session)
+
+Branch: `feat/add-fr-it-locales` (same branch).
+Base HEAD at start of this slice: `b48d5be docs(sdd): record fr/it detection slice 1 apply progress`.
+Mode: verification/finish pass on existing uncommitted implementation (no re-scaffold). Commits local only (no push/PR).
+
+### Scope
+In: fr-FR full catalog (18 namespaces incl. legal.json 73 content leaves + 2 draftNotice leaves = 75; draftNotice present on privacy+terms), fr-FR label in en/es-419/es-ES/pt-BR/pt-PT settingsLanguage (es-AR stays `{}`), wiring (config.ts 18 fr-FR imports + RESOURCES + SUPPORTED_LOCALE_TAGS + FALLBACK_LNG `fr-FR:['en']`; useLocaleStore LocaleOverride union; localeSecureStore ALLOWED; settings/language.tsx picker union/order), harness updates (i18n-chain LOCALES/FALLBACK_CHAIN, generate-legal-markdown includes fr-FR, test-i18n-catalog-parity, test-i18n-init, test-legal-content, test-legal-links fr-FR expectations), generated `docs/legal/fr-FR/{privacy,terms}.md`.
+
+Out (deferred): it-IT catalog/config/picker/chain (still typed-only from slice 1; NO it-IT catalog/config/picker/chain entries added). es-ES 46-divergence map and SHA-256 pins untouched. pt-PT remains sparse override.
+
+### Fixes applied during verification (minimal, correctness-only)
+- `src/i18n/locales/fr-FR/pro.json`: restored required interpolation tokens / hardcoded day markers dropped by draft copy (`planIntroCaption` {{trialDays}}/{{priceAfterTrial}}, `trialPill` {{date}}, `planAnnualBillCaption` 14-day marker, `planMonthlyTrialCaption` {{price}}+7-day marker, `planAnnualTrialChip`/`planMonthlyTrialChip` literal shapes, `ctaStartTrialWithDays` {{trialDays}} token). Without this, pro paywall/trial pill rendered broken placeholders.
+- `scripts/test-i18n-pro-keys.mjs`: added fr-FR to the per-locale literal/trial-marker expectation maps (harness now covers fr-FR via shared LOCALES chain, per design).
+- `scripts/test-i18n-boot-splash-keys.mjs`: added French semantic terms (`chargement/espace`, `synchronisation`, `prêt`) to the semantic status-key guard so the real fr-FR copy is accepted (assertion strengthened to cover shipped locale, not weakened).
+
+### Evidence (real)
+- `pnpm -s test` (full): EXIT 0 (final run `/tmp/ticketify_test_full4.txt` ended with `9 passed, 0 failed` for the last suite `test-budget-currency-mismatch`; no FAIL lines; only pre-existing expected stderr/log noise from some harnesses). Prior run confirmed the only real RED was `test-i18n-pro-keys` (6 failures) caused by fr-FR token drift; fixed, then `test-i18n-boot-splash-keys` 1 semantic-guard failure for FR term; fixed; full suite green.
+- `pnpm -s typecheck`: exit 0.
+- `pnpm -s lint`: exit 0 errors, 64 warnings (all pre-existing; none in touched fr-FR files).
+- `git diff --check`: clean.
+- Focused harnesses (all pass): `node scripts/test-i18n-catalog-parity.mjs` → 70 passed, 0 failed; `node scripts/test-i18n-init.mjs` → 13 passed, 0 failed; `node scripts/test-legal-content.mjs` → 25 passed, 0 failed; `node scripts/test-legal-links.mjs` → 33 passed, 0 failed; `node scripts/test-i18n-detector.mjs` → 25 passed, 0 failed; `node scripts/test-detector-regional.mjs` → 75 passed, 0 failed.
+- Mirrors byte-stable: `node scripts/generate-legal-markdown.mjs` regenerated; `git diff --name-only -- docs/legal/fr-FR` empty.
+- Interim pins confirmed: full-locale TOTAL 973 (en/es-419/pt-BR) / fr-FR 975 (973 base + 2 draftNotice) = 18 namespaces; fr-FR legal 75 leaves (73 content + 2 draftNotice), draftNotice present on privacy+terms; es-ES 67 total / settingsLanguage 9; pt-PT settingsLanguage 2; es-AR settingsLanguage `{}`; es-ES 46 divergent leaves + SHA-256 pins unchanged (parity harness green). it-IT STILL typed-only: no it-IT catalog/config/picker/chain entries; legal-urls + test-legal-links keep the slice-1 it-IT URL entries.
+- fr-FR voice: informal "tu/ton/ta/tes" present; no "vous/votre/vos" (scripted check). Legal deck carries France markers (RGPD/CNIL, Paris) and draftNotice.
+
+### Files (this slice delta)
+- `src/i18n/locales/fr-FR/*.json` (18 namespaces, new)
+- `src/i18n/config.ts`, `src/i18n/stores/useLocaleStore.ts`, `src/i18n/storage/localeSecureStore.ts`, `src/app/settings/language.tsx` (fr-FR wiring)
+- `src/i18n/locales/en|es-419|es-ES|pt-BR|pt-PT/settingsLanguage.json` (fr-FR label; es-AR unchanged `{}`)
+- `scripts/lib/i18n-chain.mjs`, `scripts/generate-legal-markdown.mjs`, `scripts/test-i18n-catalog-parity.mjs`, `scripts/test-i18n-init.mjs`, `scripts/test-legal-content.mjs`, `scripts/test-legal-links.mjs`, `scripts/test-i18n-pro-keys.mjs`, `scripts/test-i18n-boot-splash-keys.mjs`
+- `docs/legal/fr-FR/privacy.md`, `docs/legal/fr-FR/terms.md` (generated)
+- `openspec/config.yaml` (fr-FR listed; it-IT noted next)
+- `openspec/changes/add-fr-it-locales/apply-progress.md` (this record)
+
+### Risks / follow-ups
+- fr-FR pro paywall/token drift was present in the uncommitted catalog; fixed to match runtime contracts ({{trialDays}}/{{priceAfterTrial}}/{{date}}/{{price}}). Other fr-FR token-shape drifts remain where code intentionally passes no interpolation (onboarding demo mockups `step2.*`/`dayLabel`, `errors.scan.quotaExceeded`, `pro.autoRenewalNotice`, `pro.planSelectedA11y`) — these match the FR copy style but differ from en token shapes; they are not asserted by the full suite and not part of the fr-FR wiring contract. Flag for native-review/copy pass.
+- Structural: change exceeds 400-line budget (data-heavy catalog slice) — recorded as accepted slice delivery (single coherent fr-FR unit) per task instruction; no `size:exception` commit needed beyond this note.
+- it-IT deferred (next slice): add it-IT catalog + config/picker/chain + mirrors + harness coverage; keep fr-FR pins stable.
