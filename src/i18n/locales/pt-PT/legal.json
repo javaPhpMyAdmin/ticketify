@@ -40,7 +40,7 @@
             {
                 "id": "security",
                 "title": "8. Como protegemos os teus dados",
-                "body": "Os dados circulam encriptados por HTTPS/TLS entre o teu dispositivo e os nossos servidores. No teu dispositivo, os tokens de sessão e os dados sensíveis são armazenados encriptados via SecureStore (AES pelo Android Keystore e iOS Keychain). Nos nossos servidores, a Supabase gere a encriptação em repouso e políticas de acesso rigorosas. Realizamos auditorias periódicas às nossas práticas de segurança. Se encontrares uma vulnerabilidade, podes comunicá-la para [security@ticketify.app]."
+                "body": "Os dados circulam encriptados por HTTPS/TLS entre o teu dispositivo e os nossos servidores. No teu dispositivo, os tokens de sessão e os dados sensíveis são armazenados encriptados via SecureStore (AES pelo Android Keystore e iOS Keychain). Nos nossos servidores, a Supabase gere a encriptação em repouso e políticas de acesso rigorosas. Realizamos auditorias periódicas às nossas práticas de segurança. Se encontrares uma vulnerabilidade, podes comunicá-la para tickettify@gmail.com."
             },
             {
                 "id": "transfers",
@@ -60,7 +60,7 @@
             {
                 "id": "contact",
                 "title": "12. Contacto",
-                "body": "Se tiveres dúvidas sobre esta política ou sobre o tratamento dos teus dados, escreve para [contato@ticketify.app]. Lembra-te de que este é um texto de rascunho: a versão final será publicada após revisão jurídica."
+                "body": "Se tiveres dúvidas sobre esta política ou sobre o tratamento dos teus dados, escreve para tickettify@gmail.com. Lembra-te de que este é um texto de rascunho: a versão final será publicada após revisão jurídica."
             }
         ]
     },
@@ -110,7 +110,7 @@
             {
                 "id": "contact",
                 "title": "9. Contacto",
-                "body": "Para dúvidas sobre estes termos, escreve para [contato@ticketify.app]. Este texto é um rascunho pendente de revisão jurídica."
+                "body": "Para dúvidas sobre estes termos, escreve para tickettify@gmail.com. Este texto é um rascunho pendente de revisão jurídica."
             }
         ]
     },
