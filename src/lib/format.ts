@@ -22,7 +22,9 @@ export type FormatDateLocale =
   | 'es-AR'
   | 'es-ES'
   | 'pt-BR'
-  | 'pt-PT';
+  | 'pt-PT'
+  | 'fr-FR'
+  | 'it-IT';
 
 /** Optional knobs for `formatDate` / `formatRelativeDay`. The
  *  `todayISO` argument is what makes "Hoy" / "Today" / "Hoje" work:
@@ -537,6 +539,70 @@ export const MONTHS_FULL_PT_BR = [
   'dezembro',
 ];
 
+/** French (fr-FR) short month names. */
+export const MONTHS_SHORT_FR: readonly string[] = [
+  'janv',
+  'févr',
+  'mars',
+  'avr',
+  'mai',
+  'juin',
+  'juil',
+  'août',
+  'sept',
+  'oct',
+  'nov',
+  'déc',
+];
+
+/** French (fr-FR) full month names (lowercase, the standard for `fr`). */
+export const MONTHS_FULL_FR: readonly string[] = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+];
+
+/** Italian (it-IT) short month names. */
+export const MONTHS_SHORT_IT: readonly string[] = [
+  'gen',
+  'feb',
+  'mar',
+  'apr',
+  'mag',
+  'giu',
+  'lug',
+  'ago',
+  'set',
+  'ott',
+  'nov',
+  'dic',
+];
+
+/** Italian (it-IT) full month names (lowercase, the standard for `it`). */
+export const MONTHS_FULL_IT: readonly string[] = [
+  'gennaio',
+  'febbraio',
+  'marzo',
+  'aprile',
+  'maggio',
+  'giugno',
+  'luglio',
+  'agosto',
+  'settembre',
+  'ottobre',
+  'novembre',
+  'dicembre',
+];
+
 /** Localized full-month lookup keyed by locale. */
 const MONTHS_FULL_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   en: MONTHS_FULL_EN,
@@ -545,6 +611,8 @@ const MONTHS_FULL_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   'es-ES': MONTHS_FULL_ES,
   'pt-BR': MONTHS_FULL_PT_BR,
   'pt-PT': MONTHS_FULL_PT_BR,
+  'fr-FR': MONTHS_FULL_FR,
+  'it-IT': MONTHS_FULL_IT,
 };
 
 /** Localized short-month lookup keyed by locale. */
@@ -555,6 +623,8 @@ const MONTHS_SHORT_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   'es-ES': MONTHS_SHORT_ES,
   'pt-BR': MONTHS_SHORT_PT_BR,
   'pt-PT': MONTHS_SHORT_PT_BR,
+  'fr-FR': MONTHS_SHORT_FR,
+  'it-IT': MONTHS_SHORT_IT,
 };
 
 // ---------------------------------------------------------------------------
@@ -669,6 +739,72 @@ export const WEEKDAYS_SHORT_PT_BR: readonly string[] = [
   'Sáb',
 ];
 
+/** Full weekday names, Sun-first (0 = Sunday). French (fr-FR). */
+export const WEEKDAYS_FULL_FR: readonly string[] = [
+  'Dimanche',
+  'Lundi',
+  'Mardi',
+  'Mercredi',
+  'Jeudi',
+  'Vendredi',
+  'Samedi',
+];
+
+/** Single-letter weekday initials, Sun-first (0 = Sunday). French (fr-FR). */
+export const WEEKDAYS_INITIAL_FR: readonly string[] = [
+  'D', // 0 Sunday
+  'L', // 1 Monday
+  'M', // 2 Tuesday
+  'M', // 3 Wednesday
+  'J', // 4 Thursday
+  'V', // 5 Friday
+  'S', // 6 Saturday
+];
+
+/** Short weekday labels, Sun-first (0 = Sunday). French (fr-FR). */
+export const WEEKDAYS_SHORT_FR: readonly string[] = [
+  'Dim',
+  'Lun',
+  'Mar',
+  'Mer',
+  'Jeu',
+  'Ven',
+  'Sam',
+];
+
+/** Full weekday names, Sun-first (0 = Sunday). Italian (it-IT). */
+export const WEEKDAYS_FULL_IT: readonly string[] = [
+  'Domenica',
+  'Lunedì',
+  'Martedì',
+  'Mercoledì',
+  'Giovedì',
+  'Venerdì',
+  'Sabato',
+];
+
+/** Single-letter weekday initials, Sun-first (0 = Sunday). Italian (it-IT). */
+export const WEEKDAYS_INITIAL_IT: readonly string[] = [
+  'D', // 0 Sunday
+  'L', // 1 Monday
+  'M', // 2 Tuesday
+  'M', // 3 Wednesday
+  'G', // 4 Thursday
+  'V', // 5 Friday
+  'S', // 6 Saturday
+];
+
+/** Short weekday labels, Sun-first (0 = Sunday). Italian (it-IT). */
+export const WEEKDAYS_SHORT_IT: readonly string[] = [
+  'Dom',
+  'Lun',
+  'Mar',
+  'Mer',
+  'Gio',
+  'Ven',
+  'Sab',
+];
+
 /** Localized full-weekday lookup keyed by locale (Sun-first / JS-day order). */
 const WEEKDAYS_FULL_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   en: WEEKDAYS_FULL_EN,
@@ -677,6 +813,8 @@ const WEEKDAYS_FULL_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   'es-ES': WEEKDAYS_FULL_ES,
   'pt-BR': WEEKDAYS_FULL_PT_BR,
   'pt-PT': WEEKDAYS_FULL_PT_BR,
+  'fr-FR': WEEKDAYS_FULL_FR,
+  'it-IT': WEEKDAYS_FULL_IT,
 };
 
 /** Localized weekday-initial lookup keyed by locale (Sun-first / JS-day order). */
@@ -688,6 +826,8 @@ const WEEKDAYS_INITIAL_BY_LOCALE: Record<FormatDateLocale, readonly string[]> =
     'es-ES': WEEKDAYS_INITIAL_ES,
     'pt-BR': WEEKDAYS_INITIAL_PT_BR,
     'pt-PT': WEEKDAYS_INITIAL_PT_BR,
+    'fr-FR': WEEKDAYS_INITIAL_FR,
+    'it-IT': WEEKDAYS_INITIAL_IT,
   };
 
 /** Localized short-weekday lookup keyed by locale (Sun-first / JS-day order). */
@@ -698,6 +838,8 @@ const WEEKDAYS_SHORT_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   'es-ES': WEEKDAYS_SHORT_ES,
   'pt-BR': WEEKDAYS_SHORT_PT_BR,
   'pt-PT': WEEKDAYS_SHORT_PT_BR,
+  'fr-FR': WEEKDAYS_SHORT_FR,
+  'it-IT': WEEKDAYS_SHORT_IT,
 };
 
 /** Localized full weekday name for a JS day index (0 = Sunday); '' when out of range. */
@@ -760,6 +902,8 @@ const FULL_MONTH_YEAR_CONNECTOR: Record<FormatDateLocale, string> = {
   'es-ES': ' de ',
   'pt-BR': ' de ',
   'pt-PT': ' de ',
+  'fr-FR': ' ',
+  'it-IT': ' ',
 };
 
 /**
@@ -945,6 +1089,8 @@ const RELATIVE_TODAY: Record<FormatDateLocale, string> = {
   'es-ES': 'Hoy',
   'pt-BR': 'Hoje',
   'pt-PT': 'Hoje',
+  'fr-FR': "Aujourd'hui",
+  'it-IT': 'Oggi',
 };
 
 /** Locale-keyed "yesterday" label. */
@@ -955,6 +1101,8 @@ const RELATIVE_YESTERDAY: Record<FormatDateLocale, string> = {
   'es-ES': 'Ayer',
   'pt-BR': 'Ontem',
   'pt-PT': 'Ontem',
+  'fr-FR': 'Hier',
+  'it-IT': 'Ieri',
 };
 
 /**
@@ -974,7 +1122,10 @@ export function formatDayMonth(locale: FormatDateLocale, iso: string): string {
   if (locale === 'en') {
     return `${month.charAt(0).toUpperCase()}${month.slice(1)} ${day}`;
   }
-  return `${day} de ${month}`;
+  // Spanish/Portuguese read "3 de agosto"; French/Italian drop the connector
+  // and read "3 août" / "3 agosto".
+  const connector = locale === 'fr-FR' || locale === 'it-IT' ? ' ' : ' de ';
+  return `${day}${connector}${month}`;
 }
 
 /**

@@ -66,6 +66,7 @@
     "test:android-manifest": "node scripts/test-android-manifest.mjs",
     "test:legal-content": "node scripts/test-legal-content.mjs",
     "test:legal-consent": "node scripts/test-legal-consent.mjs",
+    "test:legal-release": "node scripts/test-legal-release.mjs",
     "generate:legal-docs": "node scripts/generate-legal-markdown.mjs",
     "generate:currency-catalog": "node scripts/generate-currency-catalog.mjs",
     "check:currency-catalog": "node scripts/generate-currency-catalog.mjs --check",

@@ -1,0 +1,66 @@
+{
+  "monthFull": {
+    "0": "janvier",
+    "1": "février",
+    "2": "mars",
+    "3": "avril",
+    "4": "mai",
+    "5": "juin",
+    "6": "juillet",
+    "7": "août",
+    "8": "septembre",
+    "9": "octobre",
+    "10": "novembre",
+    "11": "décembre"
+  },
+  "monthAbbr": {
+    "0": "janv.",
+    "1": "févr.",
+    "2": "mars",
+    "3": "avr.",
+    "4": "mai",
+    "5": "juin",
+    "6": "juil.",
+    "7": "août",
+    "8": "sept.",
+    "9": "oct.",
+    "10": "nov.",
+    "11": "déc."
+  },
+  "weekdayMonFirst": {
+    "0": "L",
+    "1": "M",
+    "2": "M",
+    "3": "J",
+    "4": "V",
+    "5": "S",
+    "6": "D"
+  },
+  "weekdaySunFirst": {
+    "0": "D",
+    "1": "L",
+    "2": "M",
+    "3": "M",
+    "4": "J",
+    "5": "V",
+    "6": "S"
+  },
+  "weekdayMonFirstFull": {
+    "0": "Lundi",
+    "1": "Mardi",
+    "2": "Mercredi",
+    "3": "Jeudi",
+    "4": "Vendredi",
+    "5": "Samedi",
+    "6": "Dimanche"
+  },
+  "weekdaySunFirstFull": {
+    "0": "Dimanche",
+    "1": "Lundi",
+    "2": "Mardi",
+    "3": "Mercredi",
+    "4": "Jeudi",
+    "5": "Vendredi",
+    "6": "Samedi"
+  }
+}

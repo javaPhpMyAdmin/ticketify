@@ -1,0 +1,127 @@
+{
+    "privacy": {
+        "title": "Politique de confidentialité",
+        "sections": [
+            {
+                "id": "intro",
+                "title": "1. Introduction",
+                "body": "Cette politique de confidentialité explique quelles données nous collectons lorsque tu utilises Ticketify, comment nous les utilisons, avec qui nous les partageons et quels droits tu as sur elles. Nous ne vendons pas tes données personnelles à des tiers."
+            },
+            {
+                "id": "dataCollected",
+                "title": "2. Données que nous collectons",
+                "body": "Nous collectons les données que tu nous fournis directement : ton adresse e-mail et ton nom. Si tu te connectes avec Google ou Apple, nous recevons ton e-mail et le nom de ton compte de la part de ce fournisseur. Pour scanner des tickets, tu captures des photos avec l'appareil photo de ton appareil ou tu choisis des images depuis ta photothèque ; ces photos sont stockées sur ton compte. Tu peux aussi saisir des tickets manuellement avec leur montant, le magasin et la catégorie. L'utilisation de l'application génère des données supplémentaires : catégories personnalisées, budgets, foyers partagés et préférences de l'application. Si tu achètes l'abonnement Pro, la boutique d'applications nous confirme l'achat."
+            },
+            {
+                "id": "purposes",
+                "title": "3. Finalités du traitement",
+                "body": "Nous utilisons tes données pour fournir le service : synchroniser tes tickets entre appareils, calculer tes budgets et statistiques, et gérer ton compte. Si tu actives l'authentification biométrique, les données biométriques sont traitées localement sur ton appareil et ne le quittent jamais. Nous utilisons aussi des données agrégées et anonymes pour améliorer l'application. Les enregistrements d'acceptation des documents juridiques sont conservés pour répondre à nos obligations d'audit."
+            },
+            {
+                "id": "thirdParties",
+                "title": "4. Tiers",
+                "body": "Pour faire fonctionner le service, nous travaillons avec des prestataires de confiance : Supabase héberge la base de données et gère l'authentification ; RevenueCat gère les abonnements intégrés ; Apple App Store et Google Play traitent les paiements d'abonnement ; et, lorsque tu te connectes avec un compte externe, Google ou Apple agissent comme fournisseurs d'identité. Ces prestataires traitent tes données uniquement pour fournir leurs services et selon nos instructions."
+            },
+            {
+                "id": "retention",
+                "title": "5. Conservation des données",
+                "body": "Nous conservons les données de ton compte tant que ton compte est actif et pendant 30 jours après ta demande de suppression, après quoi elles sont définitivement effacées, sauf lorsque nous devons les conserver en vertu de la loi. Les enregistrements d'acceptation des documents juridiques sont conservés de manière immuable à des fins d'audit, sans limite de conservation."
+            },
+            {
+                "id": "accountDeletion",
+                "title": "6. Suppression du compte",
+                "body": "Tu peux supprimer ton compte à tout moment depuis Réglages dans l'application. Si tu as créé un foyer, tous les membres sont dissociés et les données du foyer sont supprimées avec ton compte. Si tu as rejoint le foyer de quelqu'un d'autre, ton profil est dissocié mais le foyer reste pour ses autres membres. Dans tous les cas, tes tickets, budgets et données personnelles sont supprimés. L'annulation de ton abonnement payant se gère séparément depuis la boutique d'applications."
+            },
+            {
+                "id": "rights",
+                "title": "7. Tes droits",
+                "body": "Conformément au RGPD, tu disposes d'un droit d'accès, de rectification, d'effacement, de portabilité de tes données, ainsi que du droit de t'opposer au traitement ou d'en demander la limitation. Tu peux exporter tes données depuis l'application ou nous contacter via le canal indiqué ci-dessous pour exercer l'un de ces droits. Tu peux aussi introduire une réclamation auprès de la CNIL (Commission Nationale de l'Informatique et des Libertés)."
+            },
+            {
+                "id": "security",
+                "title": "8. Comment nous protégeons tes données",
+                "body": "Les données sont chiffrées en transit via HTTPS/TLS entre ton appareil et nos serveurs. Sur ton appareil, les jetons de session et les données sensibles sont stockés de manière chiffrée via SecureStore (AES via Android Keystore et iOS Keychain). Sur nos serveurs, Supabase gère le chiffrement au repos et des politiques d'accès strictes. Nous auditons périodiquement nos pratiques de sécurité. Si tu découvres une vulnérabilité, merci de la signaler à tickettify@gmail.com."
+            },
+            {
+                "id": "transfers",
+                "title": "9. Transferts internationaux",
+                "body": "Tes données peuvent être transférées et traitées sur des serveurs situés en dehors de ton pays de résidence, là où Supabase ou nos autres prestataires opèrent. Lorsque nous effectuons ces transferts, nous le faisons sur la base de clauses contractuelles types ou de mécanismes équivalents qui garantissent un niveau de protection adéquat, conformément au RGPD et aux autres réglementations applicables."
+            },
+            {
+                "id": "minors",
+                "title": "10. Mineurs",
+                "body": "Ticketify ne s'adresse pas aux enfants de moins de 13 ans. Nous ne collectons pas sciemment de données personnelles auprès de mineurs. Si un parent ou un responsable légal découvre qu'un mineur nous a fourni des données sans son consentement, il peut nous contacter via le canal indiqué ci-dessous pour en demander la suppression."
+            },
+            {
+                "id": "policyChanges",
+                "title": "11. Modifications de cette politique",
+                "body": "Nous pouvons mettre à jour cette politique lorsque c'est nécessaire. En cas de changement important, nous t'en informerons dans l'application et te demanderons d'accepter la version mise à jour. Si tu continues à utiliser Ticketify après la notification, tu seras considéré comme ayant accepté la nouvelle version."
+            },
+            {
+                "id": "contact",
+                "title": "12. Contact",
+                "body": "Si tu as des questions sur cette politique ou sur la manière dont nous traitons tes données, écris-nous à tickettify@gmail.com. Merci de noter qu'il s'agit d'un brouillon : la version définitive sera publiée après révision juridique."
+            }
+        ],
+        "draftNotice": "Ce document est un brouillon en attente de révision juridique. La version définitive sera publiée après validation légale."
+    },
+    "terms": {
+        "title": "Conditions générales",
+        "sections": [
+            {
+                "id": "acceptance",
+                "title": "1. Acceptation des conditions",
+                "body": "En créant un compte ou en utilisant Ticketify, tu acceptes ces conditions générales. Si tu n'es pas d'accord, n'utilise pas l'application."
+            },
+            {
+                "id": "serviceDescription",
+                "title": "2. Description du service",
+                "body": "Ticketify te permet d'enregistrer tes achats en scannant des tickets avec ton appareil photo ou en les ajoutant manuellement, de définir des budgets mensuels par catégorie, de consulter des statistiques sur tes dépenses (totaux mensuels, tendances par catégorie et par magasin, moyennes quotidiennes) et d'exporter tes tickets sous forme de fichier téléchargeable. L'abonnement Pro ajoute des fonctionnalités comme les alertes de prix et des statistiques avancées. Si tu crées ou rejoins un foyer, tes données sont partagées avec les membres de ce foyer."
+            },
+            {
+                "id": "account",
+                "title": "3. Ton compte",
+                "body": "Tu es responsable de la confidentialité des identifiants de ton compte et de l'activité qui s'y déroule. Tu ne peux pas utiliser l'application pour des activités illégales ni pour télécharger de fausses informations ou des données de tiers sans leur autorisation. Tu ne peux pas effectuer d'ingénierie inverse, d'extraction automatisée, ni revendre l'accès aux fonctionnalités Pro."
+            },
+            {
+                "id": "subscriptions",
+                "title": "4. Abonnements et paiements",
+                "body": "L'abonnement Pro est facturé via la boutique d'applications et se renouvelle automatiquement jusqu'à ce que tu l'annules. Le prix actuel et les forfaits disponibles sont affichés dans l'écran d'abonnement de l'application. Nous pouvons proposer une période d'essai gratuite ; sa durée est indiquée dans l'écran d'abonnement lorsque tu la démarres, et à la fin de l'essai, si tu n'as pas annulé, l'abonnement se renouvelle automatiquement au prix du forfait choisi. Tu peux annuler à tout moment depuis la boutique d'applications (Apple App Store ou Google Play, selon ta plateforme) ; l'accès aux fonctionnalités Pro continue jusqu'à la fin de la période payée. Les politiques de remboursement sont celles qui s'appliquent sur chaque boutique."
+            },
+            {
+                "id": "license",
+                "title": "5. Licence d'utilisation",
+                "body": "Nous t'accordons une licence limitée, non exclusive et non transférable pour utiliser l'application conformément à ces conditions. Tu conserves tous les droits sur le contenu que tu télécharges (photos de tickets, données de dépenses) ; en le téléchargeant, tu nous accordes une licence limitée pour le stocker et le traiter dans le seul but de te fournir le service. Tu ne peux pas copier, modifier, distribuer ni exploiter commercialement l'application ou son contenu."
+            },
+            {
+                "id": "liability",
+                "title": "6. Limitation de responsabilité",
+                "body": "L'application est fournie « en l'état » et « selon disponibilité ». Nous ne garantissons aucun niveau de service ni disponibilité spécifique ; nous pouvons effectuer des maintenances, des mises à jour ou subir des interruptions sans préavis. Dans la mesure maximale permise par la loi, nous ne sommes pas responsables des dommages indirects ou consécutifs découlant de son utilisation. Tu saisis tes propres tickets et budgets : vérifie tes données avant de prendre des décisions sur cette base."
+            },
+            {
+                "id": "changes",
+                "title": "7. Modifications de ces conditions",
+                "body": "Nous pouvons mettre à jour ces conditions lorsque c'est nécessaire. Les modifications sont annoncées dans l'application et prennent effet à la date de la nouvelle version. Si tu continues à utiliser l'application après une modification, tu seras considéré comme ayant accepté la nouvelle version."
+            },
+            {
+                "id": "governingLaw",
+                "title": "8. Droit applicable",
+                "body": "Ces conditions sont régies par le droit français. Tout litige découlant de leur utilisation est soumis aux tribunaux compétents de Paris, sous réserve des règles impératives de protection du consommateur applicables dans ton pays de résidence."
+            },
+            {
+                "id": "contact",
+                "title": "9. Contact",
+                "body": "Pour toute question concernant ces conditions, écris-nous à tickettify@gmail.com. Ce texte est un brouillon en attente de révision juridique."
+            }
+        ],
+        "draftNotice": "Ce document est un brouillon en attente de révision juridique. La version définitive sera publiée après validation légale."
+    },
+    "consentGateTitle": "Accepte nos documents juridiques",
+    "consentGateBody": "Pour continuer à utiliser Ticketify, tu dois accepter la politique de confidentialité et les conditions générales mises à jour.",
+    "consentGateAccept": "Accepter",
+    "consentGateSignOut": "Se déconnecter",
+    "signUpConsentRequired": "Tu dois accepter la politique de confidentialité et les conditions générales pour continuer.",
+    "acceptanceErrorMessage": "Nous n'avons pas pu enregistrer ton acceptation. Réessaie.",
+    "legalScreenSignIn": "Se connecter",
+    "legalScreenSignInHint": "Reviens à la connexion ou crée un compte."
+}

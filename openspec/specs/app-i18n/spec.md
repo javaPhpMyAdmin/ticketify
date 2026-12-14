@@ -10,151 +10,115 @@ Out of scope (recap): grammatical-gender selectors; backend strings (none exist)
 
 ### REQ-1: Locale catalog and namespace structure
 
-The system SHALL ship six locales — `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT` — declared in i18next as `supportedLngs`. `es-419` SHALL be the Spanish base and the runtime default active locale on first launch (with `override: 'auto'`), and the per-language `fallbackLng` map SHALL route `es-AR`/`es-ES` through `es-419` before `en` for any missing key and SHALL route `pt-PT` through `pt-BR` before `en` for any missing key (see `locale-catalog-hierarchy` REQ-3). Locale files SHALL live under `src/i18n/locales/{en,es-419,es-AR,es-ES,pt-BR,pt-PT}/` as nested JSON organized by namespace, **18** namespaces per locale: `common`, `tabs`, `settingsLanguage`, `auth`, `settings`, `tickets`, `receipts`, `household`, `analytics`, `errors`, `a11y`, `currency`, `date`, `pro`, `legal`, `onboarding`, `bootSplash`, and `categories`. Key naming SHALL be namespace-scoped and dotted (e.g. `tabs.home`, `errors.network`). Plural keys SHALL follow the i18next CLDR suffix convention (`key_one`, `key_other`); `_zero` SHALL NOT be used.
+The system SHALL ship **eight** locales — `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT`, `fr-FR`, `it-IT` — declared as `supportedLngs`. `es-419` SHALL remain the Spanish base and the first-launch default. The per-language `fallbackLng` map SHALL route `es-AR`/`es-ES` through `es-419`, `pt-PT` through `pt-BR`, and `fr-FR`/`it-IT` directly through `en` before the global `en` default. Locale files SHALL live under `src/i18n/locales/{tag}/` with **18** namespaces each: `common`, `tabs`, `settingsLanguage`, `auth`, `settings`, `tickets`, `receipts`, `household`, `analytics`, `errors`, `a11y`, `currency`, `date`, `pro`, `legal`, `onboarding`, `bootSplash`, `categories`. Key naming stays namespace-scoped and dotted; plurals stay `_one`/`_other`.
+(Previously: Six locales, no French/Italian directories, and the fallback map covered only Spanish and Portuguese regional routing.)
 
-(Previously: The system shipped five locales (`en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`), the fallback map covered only Spanish regional routing, and locale files lived under the five-locale directory set.)
+#### Scenario: Eight locale directories exist
 
-#### Scenario: Fresh install defaults to es-419
+- GIVEN the repository at rest
+- WHEN `src/i18n/locales/` is listed
+- THEN it contains exactly `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT`, `fr-FR`, `it-IT`
 
-- GIVEN a fresh install with `override === 'auto'` on a device whose Spanish tag is `es-MX`
+#### Scenario: Fresh install still defaults to es-419
+
+- GIVEN a fresh install with `override === 'auto'` on an `es-MX` device
 - WHEN the app boots
-- THEN the active language is `es-419` (the Spanish base and runtime default)
+- THEN the active language is `es-419`
 
-#### Scenario: es-ES missing key falls back through es-419 before en
+#### Scenario: fr-FR falls back through en only
 
-- GIVEN `i18n.init()` runs the per-language `fallbackLng` map and a key is missing in `es-ES`
+- GIVEN the active locale is `fr-FR` and a key is missing
 - WHEN `t(key)` is called
-- THEN i18next walks `es-419` before `en` and does not throw
+- THEN i18next walks `en` and does not throw
 
-#### Scenario: pt-PT missing key falls back through pt-BR before en
+#### Scenario: it-IT falls back through en only
 
-- GIVEN `i18n.init()` runs the per-language `fallbackLng` map and a key is missing in `pt-PT`
+- GIVEN the active locale is `it-IT` and a key is missing
 - WHEN `t(key)` is called
-- THEN i18next walks `pt-BR` before `en` and does not throw
+- THEN i18next walks `en` and does not throw
 
-#### Scenario: Key resolves by namespace-scoped dotted name
+#### Scenario: Each locale ships the same 18 namespaces
 
-- GIVEN a request for `t('tabs.home')`
-- WHEN the call runs
-- THEN i18next resolves to the value defined under `tabs.home` in the active locale file
-
-#### Scenario: Six locale directories each contain the same 18 namespace files
-
-- GIVEN the six locale directories `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT`
-- WHEN each is listed
+- GIVEN each of the eight locale directories
+- WHEN it is listed
 - THEN it contains the same 18 namespace files
+
 ### REQ-2: Device locale detection and fallback mapping
 
-The system SHALL detect the device locale on first launch via `expo-localization.getLocales()[0].languageTag` (and its `regionCode` when present). The detector MUST map English tags `en-*` (any English tag) to `en`. For Spanish tags `es-*` it SHALL resolve region `AR` to `es-AR`, region `ES` to `es-ES`, and **every other Spanish tag** — `es-419`, any other Latin-American region, a bare `es`, or an unknown region — to the `es-419` base. For Portuguese tags `pt-*` it SHALL resolve region `PT` (including Apple underscore form `pt_PT`) to `pt-PT`, and **every other Portuguese tag** — a bare `pt`, `pt-BR`, `pt-AO`, or any other/unknown Portuguese region — to `pt-BR`. Any unsupported language tag — including but not limited to `fr-FR`, `de-DE`, `it-IT`, an empty string, or a missing locale array — SHALL fall back to `en`. The full mapping contract lives in `spanish-regional-detection`; the detector SHALL be a pure function exported from `src/i18n/detector.ts` and unit-testable independent of React.
+The pure detector `detectLocale(languageTag, regionCode?)` SHALL return one of the eight supported locales. English `en-*` → `en`; Spanish `es-AR` → `es-AR`, `es-ES` → `es-ES`, every other `es-*` → `es-419`; Portuguese region `PT` → `pt-PT`, every other `pt-*` → `pt-BR`. **Any `fr-*` tag SHALL resolve to `fr-FR`** and **any `it-*` tag SHALL resolve to `it-IT`**, regardless of region (`fr-CA`, `fr-BE`, `it-CH` all collapse to the single shipped variant). Any other language, an empty tag, or a missing locale array SHALL fall back to `en`.
+(Previously: `fr-FR`, `it-IT`, and all `fr-*`/`it-*` tags fell back to `en`.)
 
-(Previously: Every `pt-*` tag mapped to `pt-BR` with no Portuguese region resolution, and the detector supported five locales.)
+#### Scenario: fr-FR resolves to fr-FR
 
-#### Scenario: es-AR device resolves to es-AR
+- GIVEN `languageTag = 'fr-FR'`
+- WHEN `detectLocale` runs
+- THEN it returns `'fr-FR'`
 
-- GIVEN the device language tag is `es-AR`
-- WHEN `detectLocale()` runs
-- THEN it returns `'es-AR'`
+#### Scenario: Any French region resolves to fr-FR
 
-#### Scenario: pt-PT device resolves to pt-PT
+- GIVEN `languageTag = 'fr-CA'` (or `fr-BE`, `fr_CH`, bare `fr`)
+- WHEN `detectLocale` runs
+- THEN it returns `'fr-FR'`
 
-- GIVEN the device language tag is `pt-PT`
-- WHEN `detectLocale()` runs
-- THEN it returns `'pt-PT'`
+#### Scenario: it-IT resolves to it-IT
 
-#### Scenario: Apple underscore pt_PT resolves to pt-PT
+- GIVEN `languageTag = 'it-IT'`
+- WHEN `detectLocale` runs
+- THEN it returns `'it-IT'`
 
-- GIVEN the device language tag is `pt_PT` (or `languageTag` is `pt` with `regionCode` `PT`)
-- WHEN `detectLocale()` runs
-- THEN it returns `'pt-PT'`
+#### Scenario: Any Italian region resolves to it-IT
 
-#### Scenario: pt-BR device remains pt-BR
+- GIVEN `languageTag = 'it-CH'` (or bare `it`)
+- WHEN `detectLocale` runs
+- THEN it returns `'it-IT'`
 
-- GIVEN the device language tag is `pt-BR`
-- WHEN `detectLocale()` runs
-- THEN it returns `'pt-BR'`
+#### Scenario: Existing mappings are unchanged
 
-#### Scenario: Bare pt resolves to pt-BR
-
-- GIVEN the device language tag is `pt`
-- WHEN `detectLocale()` runs
-- THEN it returns `'pt-BR'`
-
-#### Scenario: Non-PT Portuguese region resolves to pt-BR
-
-- GIVEN the device language tag is `pt-AO` (or any other `pt-*` region that is not `PT`)
-- WHEN `detectLocale()` runs
-- THEN it returns `'pt-BR'`
-
-#### Scenario: English tag resolves to en
-
-- GIVEN the device language tag is `en-US` (or any `en-*`)
-- WHEN `detectLocale()` runs
-- THEN it returns `'en'`
-
-#### Scenario: es-ES device resolves to es-ES
-
-- GIVEN the device language tag is `es-ES`
-- WHEN `detectLocale()` runs
-- THEN it returns `'es-ES'`
-
-#### Scenario: Other Spanish tags resolve to es-419 base
-
-- GIVEN the device language tag is `es-MX` (or a bare `es`)
-- WHEN `detectLocale()` runs
-- THEN it returns `'es-419'` (the Spanish base)
+- GIVEN `es-AR`, `es-ES`, `es-MX`, `pt-PT`, `pt-BR`, `pt-AO`, `en-US`, bare `es`, or bare `pt`
+- WHEN `detectLocale` runs
+- THEN the result matches the pre-change mapping
 
 #### Scenario: Unsupported tag falls back to en
 
-- GIVEN the device language tag is `fr-FR` (or any non-supported tag)
-- WHEN `detectLocale()` runs
-- THEN it returns `'en'` (global fallback)
+- GIVEN `languageTag = 'de-DE'` (or `ja-JP`, empty, or undefined)
+- WHEN `detectLocale` runs
+- THEN it returns `'en'`
 
-#### Scenario: Empty locale list falls back to en
-
-- GIVEN `getLocales()` returns an empty array
-- WHEN `detectLocale()` runs
-- THEN it returns `'en'` (global fallback)
 ### REQ-3: Manual override, persistence, and active language resolution
 
-The system SHALL provide a Settings selector screen (`src/app/settings/language.tsx`, mirroring the shape of `src/app/settings/currency.tsx`) with exactly seven options in this fixed order: `Automático`, `English`, `Español (Latinoamérica)`, `Español (Argentina)`, `Español (España)`, `Português (Brasil)`, `Português (Portugal)`, sourced from `settingsLanguage` keys (`auto`, `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT`). The selection SHALL persist in `expo-secure-store` under key `ticketify.locale.override` with value `'auto' | 'en' | 'es-419' | 'es-AR' | 'es-ES' | 'pt-BR' | 'pt-PT'`. The active language SHALL resolve as: the override value when it is a concrete locale; otherwise the detected locale from REQ-2. A stored value outside that union SHALL read back as "no override" (`null`) so the device locale wins. Selecting a new value SHALL call `i18next.changeLanguage()` synchronously and re-render SHALL propagate through `useTranslation` subscribers without an app restart.
+The Settings language selector SHALL expose **nine** options in fixed order: `auto`, `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT`, `fr-FR`, `it-IT`, sourced from `settingsLanguage` keys of the same names. The override SHALL persist in `expo-secure-store` under `ticketify.locale.override` with value `'auto' |` the eight locale tags. A stored value outside that union SHALL read back as no override. Selecting a value SHALL call `i18next.changeLanguage()` and re-render live without restart. The `LocaleOverride` union and the secure-store allow-list SHALL each contain exactly those nine values.
+(Previously: Seven options and a seven-value union with no French/Italian.)
 
-(Previously: The selector exposed six options (no `pt-PT`), the persisted union excluded `pt-PT`, and the `settingsLanguage` catalog carried no `pt-PT` label key.)
+#### Scenario: User selects French (France)
 
-#### Scenario: Auto resolves to device detection
+- GIVEN the user is in `en` and picks `Français (France)`
+- WHEN selection commits
+- THEN `ticketify.locale.override === 'fr-FR'` persists and the UI switches to `fr-FR` live
 
-- GIVEN the user has `ticketify.locale.override === 'auto'`
-- WHEN the active language is resolved
-- THEN it equals the device-locale detection result
+#### Scenario: User selects Italian (Italy)
 
-#### Scenario: User selects Português (Portugal)
+- GIVEN the user picks `Italiano (Italia)`
+- WHEN selection commits
+- THEN `ticketify.locale.override === 'it-IT'` persists and the UI switches to `it-IT` live
 
-- GIVEN the user is in `pt-BR` (auto-detected) and picks `Português (Portugal)` in Settings
-- WHEN selection is committed
-- THEN `ticketify.locale.override === 'pt-PT'` is persisted and the active language becomes `pt-PT` live without app restart
+#### Scenario: fr-FR override survives cold start
 
-#### Scenario: User selects Español (España)
-
-- GIVEN the user picks `Español (España)`
-- WHEN selection is committed
-- THEN `ticketify.locale.override === 'es-ES'` is persisted and the active language becomes `es-ES` live
-
-#### Scenario: User reverts to Automático
-
-- GIVEN the user has a manual override and now picks `Automático`
-- WHEN selection is committed
-- THEN `ticketify.locale.override === 'auto'` is persisted and the active language reverts to the device locale
-
-#### Scenario: pt-PT override persists across cold start
-
-- GIVEN the user has `ticketify.locale.override === 'pt-PT'` and kills the app
+- GIVEN `ticketify.locale.override === 'fr-FR'` and the app is killed
 - WHEN the app cold-starts
-- THEN the active language is `pt-PT` (override persists across restarts)
+- THEN the active language is `fr-FR`
 
-#### Scenario: Tampered override value falls back to device locale
+#### Scenario: Tampered override falls back to device locale
 
-- GIVEN the stored override is a tampered value such as `'de-DE'`
+- GIVEN the stored override is `'de-DE'` (outside the union)
 - WHEN the store hydrates
-- THEN it reads back as no override and the device locale wins (no raw keys)
+- THEN it reads as no override and the device locale wins
+
+#### Scenario: Automático still resolves to detection
+
+- GIVEN `override === 'auto'`
+- WHEN the active language resolves
+- THEN it equals `detectLocale` output
+
 ### REQ-4: Locale-aware formatters (hybrid policy)
 
 The system SHALL expose locale-aware formatters operating per the hybrid policy: the **currency code** drives the number grouping, decimals, and symbol (LATAM currencies `ARS`/`UYU`/`BRL`/`MXN` always render with `.` thousands + `,` decimals; international currencies `USD`/`EUR`/`GBP` always render with `,` thousands + `.` decimals), while the **user's UI locale** drives string-based labels and any auxiliary text. The formatter surface SHALL include `formatDate`, `formatShortDate`, `formatMonthFull`, `formatMonthAbbr`, `formatWeekday`, `formatRelativeDay`, `formatTime`, `formatPercent`, and `formatCurrency`. `formatCurrency(value, currencyCode)` SHALL be independent of `i18next.language` — its signature takes the currency code as the formatting authority and reads the UI locale internally only for label choices. `formatRelativeDay` SHALL produce `Hoy` / `Today` / `Hoje` for today, `Ayer` / `Yesterday` / `Ontem` for yesterday, and `formatShortDate` output otherwise. `formatTime` SHALL use `a. m.` / `p. m.` meridiem in es-AR and 24-hour notation (`14:30`) in pt-BR and en. PR 2 SHALL ship these as wrappers that accept a `locale` argument and keep legacy es-AR behavior on no-locale call sites; PR 3 SHALL consolidate into a single locale-aware implementation.
@@ -311,27 +275,27 @@ The catalog-parity acceptance criteria SHALL cover the extended `currency.*` nam
 2. Given `es-AR/currency.json` and `es-ES/currency.json`, When they are read, Then both are `{}` and `currency` is still a named member of both the `EMPTY_FILES` set and the `PENINSULAR_EMPTY_NAMESPACES` map.
 3. Given the currency selector source, When it is read, Then no second currency-code array and no hand-written `as 'currency:…' | …` union exists.
 
-### REQ-15: pt-PT language label exists in every shipped catalog
+### REQ-15: fr-FR / it-IT language labels in every shipped catalog
 
-The `settingsLanguage` namespace SHALL include a `pt-PT` label key in every shipped locale catalog (`en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT`) so the Settings > Language row renders a localized, non-raw label regardless of the active UI locale. The label value SHALL identify European Portuguese (Portugal) in the active locale's language (for example, "Português (Portugal)" in Portuguese/Spanish catalogs and "Portuguese (Portugal)" in English).
+The `settingsLanguage` namespace SHALL carry `fr-FR` and `it-IT` label keys. Each **full locale** (`en`, `es-419`, `pt-BR`, `fr-FR`, `it-IT`) and each catalog that physically ships a complete `settingsLanguage` (`es-ES`, `pt-PT`) SHALL carry the labels; `es-AR` MAY stay `{}` and resolve them through `es-419`. Every one of the eight active locales SHALL resolve both labels to a non-empty, non-raw, localized string.
 
-#### Scenario: pt-PT label renders in English UI
+#### Scenario: Labels present in full catalogs
 
-- GIVEN the active locale is `en`
-- WHEN the language selector renders the `pt-PT` option
-- THEN it shows the localized label for European Portuguese and not a raw key
+- GIVEN `en`, `es-419`, `pt-BR`, `fr-FR`, `it-IT` `settingsLanguage`
+- WHEN each is read
+- THEN it contains `fr-FR` and `it-IT` keys
 
-#### Scenario: pt-PT label renders in pt-BR UI
+#### Scenario: es-AR resolves labels through es-419
 
-- GIVEN the active locale is `pt-BR`
-- WHEN the language selector renders the `pt-PT` option
-- THEN it shows the localized label for European Portuguese (Portugal) and not a raw key
+- GIVEN `es-AR/settingsLanguage.json` is `{}`
+- WHEN the picker renders the French and Italian rows in `es-AR`
+- THEN both labels resolve from `es-419`, never a raw key
 
-#### Scenario: pt-PT label renders in es-ES UI
+#### Scenario: pt-PT carries its own label set
 
-- GIVEN the active locale is `es-ES`
-- WHEN the language selector renders the `pt-PT` option
-- THEN it shows the localized label for European Portuguese and not a raw key
+- GIVEN `pt-PT/settingsLanguage.json`
+- WHEN read
+- THEN it carries `pt-PT`, `fr-FR`, and `it-IT`
 
 ### REQ-16: Locale formatting reuses existing pt-PT Intl and region currency mapping
 
@@ -354,6 +318,31 @@ The system SHALL reuse the existing locale-aware formatter behavior for `pt-PT` 
 - GIVEN the active locale is `es-AR`, `es-ES`, `es-419`, `pt-BR`, or `en`
 - WHEN currency/date/time formatting runs after this change
 - THEN the formatted output is unchanged from pre-change behavior
+
+### Requirement: French / Italian register and EUR currency
+
+`fr-FR` and `it-IT` copy SHALL use the informal second-person singular (`tu`) register, matching `pt-PT`; formal `vous` / `Lei` SHALL NOT be used. Currency SHALL reuse the existing region map: regions `FR`, `BE`, `LU`, and `IT` already resolve to `EUR`, so no formatter or symbol change is required. Existing locales' formatting output SHALL remain unchanged.
+
+#### Scenario: French copy uses tu
+
+- GIVEN a `fr-FR` household or onboarding string
+- WHEN rendered
+- THEN it uses `tu`/`ton` forms, not `vous`
+
+#### Scenario: Italian copy uses tu
+
+- GIVEN an `it-IT` household or onboarding string
+- WHEN rendered
+- THEN it uses `tu`/`tuo` forms, not `Lei`
+
+#### Scenario: FR/BE/LU/IT default to EUR
+
+- GIVEN a device region of `FR`, `BE`, `LU`, or `IT`
+- WHEN the default currency is derived
+- THEN the code is `EUR` through the existing map
+
+---
+
 
 ## Non-Functional Requirements
 

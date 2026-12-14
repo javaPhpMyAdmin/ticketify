@@ -22,35 +22,29 @@ detection of which regional variant a device speaks belongs to
 
 ## Requirements
 
-### REQ-1: Five-locale catalog with `es-419` as the Spanish root
+### REQ-1: Eight-locale catalog with `es-419` as the Spanish root
 
-The system SHALL ship exactly six locales — `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT` — each as a directory under `src/i18n/locales/{tag}/` containing one JSON file per namespace. `es-419` SHALL be the source of truth for Spanish: every leaf that any Spanish variant is allowed to load SHALL exist in `es-419`, and the regional Spanish variants SHALL NOT introduce a key that is absent from the base. `pt-BR` SHALL be the source of truth for Portuguese: every leaf that the `pt-PT` regional override is allowed to load SHALL exist in `pt-BR`, and `pt-PT` SHALL NOT introduce a key that is absent from `pt-BR`. `en` and `pt-BR` SHALL each be full, self-contained catalogs.
+The system SHALL ship exactly eight locales. `en`, `es-419`, `pt-BR`, `fr-FR`, and `it-IT` SHALL each be **full, self-contained** catalogs. `es-AR` and `es-ES` SHALL stay sparse overrides of `es-419`; `pt-PT` SHALL stay a sparse override of `pt-BR` (with a complete `legal`). `fr-FR` and `it-IT` SHALL NOT be modeled as overrides of any base and SHALL introduce no key absent from the full-catalog key set. `SUPPORTED_LOCALE_TAGS` SHALL equal `['en','es-419','es-AR','es-ES','pt-BR','pt-PT','fr-FR','it-IT']`.
+(Previously: Six locales; `en`, `es-419`, and `pt-BR` were the only full catalogs.)
 
-(Previously: The catalog shipped exactly five locales (`en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`) and only the Spanish side had a base+override hierarchy; Portuguese was a single full `pt-BR` catalog with no regional override.)
+#### Scenario: Repository ships eight locale directories
 
-#### Scenario: Repository ships the six locale directories
+- GIVEN `src/i18n/locales/`
+- WHEN listed
+- THEN it contains exactly the eight supported tags
 
-- GIVEN the repository at rest
-- WHEN `src/i18n/locales/` is listed
-- THEN it contains exactly the six directories `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT`
+#### Scenario: fr-FR and it-IT are self-contained
 
-#### Scenario: Spanish regional catalogs add no keys the base lacks
+- GIVEN `fr-FR` or `it-IT`
+- WHEN its key set is compared to `en`
+- THEN it is a complete catalog with the same key set, not a sparse diff
 
-- GIVEN any leaf key present in `es-AR` or `es-ES`
-- WHEN `es-419` is inspected
-- THEN the same key exists there
+#### Scenario: Regional overrides add no invented keys
 
-#### Scenario: Portuguese regional catalog adds no keys the base lacks
+- GIVEN any key in `es-AR`, `es-ES`, or `pt-PT`
+- WHEN the base is inspected
+- THEN the key exists in the corresponding base
 
-- GIVEN any leaf key present in `pt-PT`
-- WHEN `pt-BR` is inspected
-- THEN the same key exists there
-
-#### Scenario: Supported locale tags declare the six locales
-
-- GIVEN `src/i18n/config.ts:SUPPORTED_LOCALE_TAGS`
-- WHEN it is read
-- THEN it equals `['en','es-419','es-AR','es-ES','pt-BR','pt-PT']` in that order
 ### REQ-2: Sparse override model
 
 `es-AR` and `es-ES` SHALL be **sparse**: a namespace MAY be an empty object `{}` when none of its leaves diverge from `es-419`, and the file SHALL contain only the leaves that differ. A regional Spanish file SHALL NOT be a full copy of the base. A leaf whose value is byte-identical to `es-419` SHALL NOT be duplicated into a regional Spanish file unless a later requirement explicitly carries it (e.g. `es-ES/settingsLanguage.json`, which is byte-identical by design so the language-picker row resolves without crossing a fallback boundary).
@@ -102,45 +96,33 @@ The system SHALL ship exactly six locales — `en`, `es-419`, `es-AR`, `es-ES`, 
 - THEN it contains the complete legal document tree (all sections, fields, and leaves present) fully translated to European Portuguese (Portugal / EU-GDPR register, informal "tu"), not a sparse diff
 ### REQ-3: Per-locale fallback chains
 
-The system SHALL configure a **per-language** `fallbackLng` map so that a missing leaf resolves through the correct inherited catalog before reaching English. The chains SHALL be exactly: `en → ['en']`, `es-419 → ['en']`, `es-AR → ['es-419','en']`, `es-ES → ['es-419','en']`, `pt-BR → ['en']`, `pt-PT → ['pt-BR','en']`. The detector's exported `FALLBACK_CHAIN` and `config.ts`'s `initI18n` map SHALL be identical.
+The `fallbackLng` map and `FALLBACK_CHAIN` SHALL be exactly: `en → ['en']`, `es-419 → ['en']`, `es-AR → ['es-419','en']`, `es-ES → ['es-419','en']`, `pt-BR → ['en']`, `pt-PT → ['pt-BR','en']`, `fr-FR → ['en']`, `it-IT → ['en']`. The detector and `initI18n` maps SHALL be deeply equal.
+(Previously: Six entries; no French/Italian.)
 
-(Previously: The map covered five locales and had no `pt-PT` entry; Portuguese resolved only `pt-BR → ['en']`.)
+#### Scenario: fr-FR falls back to en
 
-#### Scenario: es-ES falls back to es-419 before English
-
-- GIVEN the active locale is `es-ES` and a leaf exists only in `es-419`
-- WHEN `t(key)` runs
-- THEN it returns the `es-419` value — not the `en` value
-
-#### Scenario: es-AR falls back to en only when base lacks the leaf
-
-- GIVEN the active locale is `es-AR` and a leaf exists only in `en`
-- WHEN `t(key)` runs
+- GIVEN a leaf missing in `fr-FR` but present in `en`
+- WHEN `t(key)` runs in `fr-FR`
 - THEN it returns the `en` value
 
-#### Scenario: es-419 does not consult a fallback for its own leaves
+#### Scenario: it-IT falls back to en
 
-- GIVEN `es-419` has a leaf that `en` lacks
-- WHEN the active locale is `es-419`
-- THEN no fallback is consulted
-
-#### Scenario: pt-PT falls back to pt-BR before English
-
-- GIVEN the active locale is `pt-PT` and a non-divergent leaf exists in `pt-BR` but not in the sparse `pt-PT` file
-- WHEN `t(key)` runs
-- THEN it returns the `pt-BR` value — not the `en` value
-
-#### Scenario: pt-PT falls back to en only when pt-BR lacks the leaf
-
-- GIVEN the active locale is `pt-PT` and a leaf exists only in `en`
-- WHEN `t(key)` runs
+- GIVEN a leaf missing in `it-IT` but present in `en`
+- WHEN `t(key)` runs in `it-IT`
 - THEN it returns the `en` value
 
-#### Scenario: Detector and initI18n fallback maps are identical
+#### Scenario: Existing chains are unchanged
 
-- GIVEN `detectLocale`'s `FALLBACK_CHAIN`
-- WHEN it is compared to the map passed to `initI18n`
-- THEN the two objects are deeply equal
+- GIVEN `es-ES`, `es-AR`, or `pt-PT`
+- WHEN a missing leaf resolves
+- THEN it walks the same base-before-`en` chain as before
+
+#### Scenario: Detector and initI18n maps are identical
+
+- GIVEN `FALLBACK_CHAIN`
+- WHEN compared to `initI18n`'s map
+- THEN the objects are deeply equal
+
 ### REQ-4: Base completeness is enforced, not assumed
 
 A key SHALL be considered *shippable in Spanish* only if it exists in `es-419`. Adding a leaf to `en` SHALL NOT be treated as adding it to Spanish; the base MUST be updated in the same change. The parity harness SHALL assert that every key in `es-AR` and `es-ES` exists in `es-419` (zero orphans).
@@ -180,27 +162,20 @@ A key SHALL be considered *shippable in Portuguese* only if it exists in `pt-BR`
 - THEN neither is modeled as an override — each is a complete catalog
 ### REQ-5: Namespace set is uniform across locales
 
-All six locales SHALL ship the same namespace set. The system SHALL ship **eighteen** namespaces: `common`, `tabs`, `settingsLanguage`, `auth`, `settings`, `tickets`, `receipts`, `household`, `analytics`, `errors`, `a11y`, `currency`, `date`, `pro`, `legal`, `onboarding`, `bootSplash`, and `categories`. A namespace added to one locale SHALL be added to all six (an empty `{}` where it does not diverge, except `pt-PT/legal.json` which MUST be complete per the sparse-override exception), and the parity harness SHALL pin the count so drift fails loudly.
+All eight locales SHALL ship the same 18 namespaces. A namespace added to one locale SHALL be added to all eight (empty `{}` where a sparse override does not diverge, except `pt-PT/legal.json`, which stays complete). The parity harness SHALL pin the namespace count.
 
-(Previously: The uniform namespace set applied to five locales; `pt-PT` did not exist.)
+#### Scenario: Each locale ships 18 namespace files
 
-#### Scenario: Each locale ships exactly 18 namespace files
+- GIVEN each of the eight locale directories
+- WHEN listed
+- THEN each contains exactly 18 `.json` files
 
-- GIVEN the repository
-- WHEN each locale directory is listed
-- THEN each contains exactly 18 `.json` namespace files
+#### Scenario: Registered namespaces match disk files
 
-#### Scenario: Registered namespaces match on-disk files for all six locales
+- GIVEN `config.ts` namespace registration
+- WHEN compared to on-disk filenames
+- THEN all eight locales match
 
-- GIVEN the namespace list
-- WHEN `src/i18n/config.ts` is read
-- THEN the registered namespace names match the on-disk filenames for all six locales
-
-#### Scenario: categories namespace exists in all six locales
-
-- GIVEN `categories` (the 13 system category labels)
-- WHEN the locale directories are inspected
-- THEN all six locales contain a `categories.json` (full where needed, `{}` only when a sparse override is non-divergent)
 ### REQ-6: `returnObjects` containers are copied whole, never deep-merged
 
 Some namespaces contain **container** nodes whose children are objects and
@@ -253,58 +228,27 @@ Which locale inherits from which SHALL be declared as data (the `FALLBACK_CHAIN`
 - WHEN it runs
 - THEN zero matches exist
 
-### REQ-8: pt-PT is validated as a sparse override, not a full catalog
+### REQ-8: Full-catalog completeness pins 974 leaves
 
-The parity harness SHALL validate `pt-PT` as a sparse override of `pt-BR`, not as a full 971-leaf catalog. For non-legal namespaces the harness SHALL assert that every `pt-PT` key exists in `pt-BR` (subset/orphan check) and MAY assert that `pt-PT` carries no byte-identical duplicate of a `pt-BR` leaf. For `legal` the harness SHALL assert full completeness against `pt-BR/legal.json` (every leaf present). The harness SHALL NOT require `pt-PT` to have the same leaf count as `en`/`es-419`/`pt-BR` for non-legal namespaces.
+Each full locale (`en`, `es-419`, `pt-BR`, `fr-FR`, `it-IT`) SHALL ship exactly **974** leaves and the **same key set**. The two added leaves per full catalog are the `fr-FR` and `it-IT` `settingsLanguage` labels; no pre-existing leaf value may change.
 
-#### Scenario: Parity accepts a sparse pt-PT non-legal namespace
+#### Scenario: Full locales pin 974 leaves
 
-- GIVEN a `pt-PT` non-legal namespace that contains only a strict subset of divergent leaves from `pt-BR`
-- WHEN the parity harness runs
-- THEN it passes the pt-PT subset check for that namespace
+- GIVEN the five full locales
+- WHEN leaves are counted
+- THEN each has exactly 974
 
-#### Scenario: Parity rejects an orphan pt-PT key
+#### Scenario: Five full locales share one key set
 
-- GIVEN a key present in `pt-PT` but absent from `pt-BR`
-- WHEN the parity harness runs
-- THEN it fails with an orphan-key error for `pt-PT`
+- GIVEN `en`, `es-419`, `pt-BR`, `fr-FR`, `it-IT`
+- WHEN their keys are compared
+- THEN the sets are identical
 
-#### Scenario: Parity rejects an incomplete pt-PT legal namespace
+#### Scenario: Only the two labels were added
 
-- GIVEN `pt-PT/legal.json` missing a leaf that exists in `pt-BR/legal.json`
-- WHEN the parity harness runs
-- THEN it fails with a legal-completeness error for `pt-PT`
+- GIVEN the pre-change full catalog and the post-change full catalog
+- WHEN diffed
+- THEN only `settingsLanguage.fr-FR` and `settingsLanguage.it-IT` are new
 
-#### Scenario: Parity does not require full-locale leaf count for pt-PT
+---
 
-- GIVEN `pt-PT` non-legal namespaces are sparse
-- WHEN the parity harness compares leaf counts
-- THEN it does NOT fail `pt-PT` for having fewer leaves than `pt-BR`/`en`/`es-419`, while still requiring `en`, `es-419`, and `pt-BR` to remain full catalogs
-
-## Non-Functional Requirements
-
-### NFR-1: Payload budget of the sparse hierarchy
-
-The three Spanish catalogs together SHALL stay well under the budget a
-naive three-full-copies scheme would consume. Because `es-AR` and `es-ES`
-are sparse, the added Spanish weight over the base SHALL be at most the
-divergent leaf count (roughly 42 Peninsular + 65 Rioplatense leaves), not a
-second and third full catalog. The total i18n JSON payload SHALL remain
-within the bundle budget asserted by `app-i18n` NFR-1.
-
-### NFR-2: No orphaned or dangling namespace files
-
-A `.json` file in a locale directory SHALL correspond to a registered
-namespace, and a registered namespace SHALL correspond to a file in every
-locale. The parity harness SHALL fail on either an orphaned file or a
-missing file.
-
-## Acceptance Gates
-
-1. `scripts/test-i18n-catalog-parity.mjs` passes: six-locale file set, 18 namespaces each, zero orphans, fallback-chain equality, and the sparse invariants (including `pt-PT` subset + legal completeness).
-2. Every key in `es-AR` and `es-ES` resolves in `es-419` (R-4 subset, zero missing).
-3. `pnpm typecheck` passes with the `SupportedLocale` union of six members.
-4. A leaf present only in `es-419` resolves in both `es-AR` and `es-ES` without falling through to English.
-6. A leaf present only in `pt-BR` resolves in `pt-PT` without falling through to English.
-7. `pt-PT/legal.json` is a complete tree (every `pt-BR/legal.json` leaf present).
-5. The `categories` namespace exists in all five locales.

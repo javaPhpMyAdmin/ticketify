@@ -47,6 +47,10 @@ export const LEGAL_URLS: Record<LegalDocument, Record<SupportedLocale, string>> 
     // that would 404; the in-app legal screen still renders the bundled
     // pt-PT catalog. Revisit if hosted pt-PT mirrors are generated later.
     'pt-PT': `${LEGAL_PAGES_BASE}/en/privacy/`,
+    // French and Italian each ship their own hosted mirror (same layout as
+    // every other mirrored locale); their URL is the locale's own path.
+    'fr-FR': `${LEGAL_PAGES_BASE}/fr-FR/privacy/`,
+    'it-IT': `${LEGAL_PAGES_BASE}/it-IT/privacy/`,
   },
   terms: {
     'es-419': `${LEGAL_PAGES_BASE}/es-419/terms/`,
@@ -56,6 +60,9 @@ export const LEGAL_URLS: Record<LegalDocument, Record<SupportedLocale, string>> 
     'pt-BR': `${LEGAL_PAGES_BASE}/pt-BR/terms/`,
     // See the privacy note: pt-PT has no hosted mirror yet, so fall back to `en`.
     'pt-PT': `${LEGAL_PAGES_BASE}/en/terms/`,
+    // French and Italian point at their own hosted terms mirror.
+    'fr-FR': `${LEGAL_PAGES_BASE}/fr-FR/terms/`,
+    'it-IT': `${LEGAL_PAGES_BASE}/it-IT/terms/`,
   },
 };
 

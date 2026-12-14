@@ -365,6 +365,53 @@ async function run() {
     assert.equal(mod.detectLocale('en-US', 'AR'), 'en');
   });
 
+  console.log('\n[tests] French / Italian language-level routing (single shipped variant)\n');
+
+  // French and Italian are NOT regionalized the way Spanish is: there is one
+  // shipped variant per language (`fr-FR`, `it-IT`), so every region variant —
+  // and the bare tag — collapses to it. The point of these cases is the same
+  // as the Portuguese override: a French/Italian device must NEVER fall to
+  // `en` just because its region is Canada or Switzerland.
+  await test('fr-FR → fr-FR', () => {
+    assert.equal(mod.detectLocale('fr-FR'), 'fr-FR');
+  });
+
+  await test('fr-CA → fr-FR (no fr-CA locale; region collapses)', () => {
+    assert.equal(mod.detectLocale('fr-CA'), 'fr-FR');
+  });
+
+  await test('fr-BE → fr-FR', () => {
+    assert.equal(mod.detectLocale('fr-BE'), 'fr-FR');
+  });
+
+  await test('fr_CH (underscore) → fr-FR', () => {
+    assert.equal(mod.detectLocale('fr_CH'), 'fr-FR');
+  });
+
+  await test('bare fr → fr-FR', () => {
+    assert.equal(mod.detectLocale('fr'), 'fr-FR');
+  });
+
+  await test("fr + regionCode 'CA' → fr-FR (explicit region is region-agnostic)", () => {
+    assert.equal(mod.detectLocale('fr', 'CA'), 'fr-FR');
+  });
+
+  await test('it-IT → it-IT', () => {
+    assert.equal(mod.detectLocale('it-IT'), 'it-IT');
+  });
+
+  await test('it-CH → it-IT (no it-CH locale; region collapses)', () => {
+    assert.equal(mod.detectLocale('it-CH'), 'it-IT');
+  });
+
+  await test('bare it → it-IT', () => {
+    assert.equal(mod.detectLocale('it'), 'it-IT');
+  });
+
+  await test("it + regionCode 'CH' → it-IT (explicit region is region-agnostic)", () => {
+    assert.equal(mod.detectLocale('it', 'CH'), 'it-IT');
+  });
+
   console.log('\n[tests] fallback chain (every chain ends in `en`)\n');
 
   await test('es-AR inherits es-419 then en', () => {
@@ -381,6 +428,14 @@ async function run() {
 
   await test('pt-PT inherits pt-BR then en', () => {
     assert.deepEqual(mod.FALLBACK_CHAIN['pt-PT'], ['pt-BR', 'en']);
+  });
+
+  await test('fr-FR falls back only to en (no base language to inherit)', () => {
+    assert.deepEqual(mod.FALLBACK_CHAIN['fr-FR'], ['en']);
+  });
+
+  await test('it-IT falls back only to en (no base language to inherit)', () => {
+    assert.deepEqual(mod.FALLBACK_CHAIN['it-IT'], ['en']);
   });
 
   await test('every supported locale terminates in the global default', () => {

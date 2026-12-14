@@ -16,47 +16,29 @@ catalog carries is owned by `locale-catalog-hierarchy` (shape) and `app-i18n`
 
 ## Requirements
 
-### REQ-1: Detect one of five supported locales from a device tag
+### REQ-1: Detect one of eight supported locales from a device tag
 
-The system SHALL expose a pure function `detectLocale(languageTag, regionCode?)` returning exactly one of `'en' | 'es-419' | 'es-AR' | 'es-ES' | 'pt-BR' | 'pt-PT'`. It SHALL be exported from `src/i18n/detector.ts`, free of module-level state and of `Intl.*`, and unit-testable without React or the native bridge.
+`detectLocale(languageTag, regionCode?)` SHALL return exactly one of `'en' | 'es-419' | 'es-AR' | 'es-ES' | 'pt-BR' | 'pt-PT' | 'fr-FR' | 'it-IT'`. It SHALL stay pure, exported from `src/i18n/detector.ts`, free of `Intl.*`, and unit-testable without React.
+(Previously: Returned one of six locales and did not recognize French or Italian.)
 
-(Previously: `detectLocale` returned one of five locales and did not recognize `pt-PT`.)
+#### Scenario: fr-FR tag resolves to fr-FR
 
-#### Scenario: pt-BR tag resolves to pt-BR
-
-- GIVEN `languageTag = 'pt-BR'`
+- GIVEN `languageTag = 'fr-FR'`
 - WHEN `detectLocale` runs
-- THEN it returns `'pt-BR'`
+- THEN it returns `'fr-FR'`
 
-#### Scenario: pt-PT tag resolves to pt-PT
+#### Scenario: it-IT tag resolves to it-IT
 
-- GIVEN `languageTag = 'pt-PT'`
+- GIVEN `languageTag = 'it-IT'`
 - WHEN `detectLocale` runs
-- THEN it returns `'pt-PT'`
+- THEN it returns `'it-IT'`
 
-#### Scenario: en-US tag resolves to en
+#### Scenario: Existing tags keep their mapping
 
-- GIVEN `languageTag = 'en-US'`
+- GIVEN `pt-BR`, `pt-PT`, `en-US`, `es-419`, `es-AR`, or `es-ES`
 - WHEN `detectLocale` runs
-- THEN it returns `'en'`
+- THEN each returns its existing locale
 
-#### Scenario: es-419 tag resolves to es-419
-
-- GIVEN `languageTag = 'es-419'`
-- WHEN `detectLocale` runs
-- THEN it returns `'es-419'`
-
-#### Scenario: es-AR tag resolves to es-AR
-
-- GIVEN `languageTag = 'es-AR'`
-- WHEN `detectLocale` runs
-- THEN it returns `'es-AR'`
-
-#### Scenario: es-ES tag resolves to es-ES
-
-- GIVEN `languageTag = 'es-ES'`
-- WHEN `detectLocale` runs
-- THEN it returns `'es-ES'`
 ### REQ-2: Portuguese and English collapse to their single shipped variant
 
 The app ships one English (`en`) and two Portuguese locales (`pt-BR` base, `pt-PT` regional override). Every English tag SHALL map to `en`, regardless of region. Portuguese tags SHALL be region-aware: region `PT` SHALL map to `pt-PT`, and **every other Portuguese tag** — `pt-BR`, a bare `pt`, `pt-AO`, or any other/unknown Portuguese region — SHALL map to `pt-BR`.
@@ -98,41 +80,28 @@ The app ships one English (`en`) and two Portuguese locales (`pt-BR` base, `pt-P
 - GIVEN `languageTag = 'en'`
 - WHEN `detectLocale` runs
 - THEN it returns `'en'`
-### REQ-3: Spanish resolves by region against the `es-419` base
+### REQ-3: French and Italian resolve at language level, not region level
 
-For a Spanish tag, the system SHALL resolve `AR` to `es-AR`, `ES` to `es-ES`, and **everything else** — `419`, any other Latin-American region, an unknown region, or a bare `es` — to the `es-419` base. A device that speaks Spanish but not an overridden region SHALL get the neutral base, not a region it does not speak for. This Spanish behavior SHALL remain unchanged by Portuguese regional detection.
+The detector SHALL route **any** `fr-*` tag to `fr-FR` and **any** `it-*` tag to `it-IT`. Region variants SHALL NOT produce separate locales; `fr-CA`, `fr-BE`, `fr-CH`, `it-CH`, and bare `fr`/`it` all collapse to the single shipped variant. The detector MUST NOT route a French or Italian tag to `en`.
 
-(Previously: Same Spanish resolution rule; this delta restates it to assert no regression while Portuguese becomes region-aware.)
+#### Scenario: fr-CA collapses to fr-FR
 
-#### Scenario: es-MX resolves to es-419
-
-- GIVEN `languageTag = 'es-MX'`
+- GIVEN `languageTag = 'fr-CA'`
 - WHEN `detectLocale` runs
-- THEN it returns `'es-419'`
+- THEN it returns `'fr-FR'` (no `fr-CA` locale)
 
-#### Scenario: es-CO resolves to es-419
+#### Scenario: it-CH collapses to it-IT
 
-- GIVEN `languageTag = 'es-CO'`
+- GIVEN `languageTag = 'it-CH'`
 - WHEN `detectLocale` runs
-- THEN it returns `'es-419'`
+- THEN it returns `'it-IT'` (no `it-CH` locale)
 
-#### Scenario: es-US resolves to es-419
+#### Scenario: Explicit French regionCode is region-agnostic
 
-- GIVEN `languageTag = 'es-US'`
+- GIVEN `languageTag = 'fr'` and `regionCode = 'CA'`
 - WHEN `detectLocale` runs
-- THEN it returns `'es-419'`
+- THEN it returns `'fr-FR'`
 
-#### Scenario: Bare es resolves to es-419
-
-- GIVEN `languageTag = 'es'`
-- WHEN `detectLocale` runs
-- THEN it returns `'es-419'`
-
-#### Scenario: Unknown Spanish region resolves to es-419
-
-- GIVEN `languageTag = 'es-XX'` (unknown region)
-- WHEN `detectLocale` runs
-- THEN it returns `'es-419'`
 ### REQ-4: Apple underscore tags and a separate `regionCode` are honored
 
 The detector SHALL normalize underscores to hyphens and compare the region case-insensitively, so `es_ES` and `es-ES` behave identically and `pt_BR`/`pt_PT` behave like `pt-BR`/`pt-PT`. When `regionCode` is supplied (iOS surfaces it separately from the tag), it SHALL win over an inline region, so `detectLocale('es', 'ES')` resolves to `es-ES` rather than the bare-tag default, and `detectLocale('pt', 'PT')` resolves to `pt-PT`.
@@ -188,27 +157,7 @@ The detector SHALL normalize underscores to hyphens and compare the region case-
 - THEN it returns `'pt-BR'`
 ### REQ-5: Unknown and empty tags fall back to English
 
-A missing language tag, an empty string, a tag with no language segment, or any language the app does not ship SHALL resolve to `en`. This is the hard guarantee: an unclassifiable device paints English, never a regional variant the reader does not speak. This behavior SHALL remain unchanged.
-
-(Previously: Same guarantee; restated to confirm no regression.)
-
-#### Scenario: Undefined tag falls back to en
-
-- GIVEN `languageTag = undefined`
-- WHEN `detectLocale` runs
-- THEN it returns `'en'`
-
-#### Scenario: Empty tag falls back to en
-
-- GIVEN `languageTag = ''`
-- WHEN `detectLocale` runs
-- THEN it returns `'en'`
-
-#### Scenario: Unsupported fr-FR falls back to en
-
-- GIVEN `languageTag = 'fr-FR'`
-- WHEN `detectLocale` runs
-- THEN it returns `'en'`
+A missing tag, empty string, tag with no language segment, or any unsupported language SHALL resolve to `en`. French and Italian are now supported and SHALL NOT be used as fallback examples.
 
 #### Scenario: Unsupported de-DE falls back to en
 
@@ -216,11 +165,20 @@ A missing language tag, an empty string, a tag with no language segment, or any 
 - WHEN `detectLocale` runs
 - THEN it returns `'en'`
 
-#### Scenario: Tag with no language segment falls back to en
+#### Scenario: Empty and undefined fall back to en
 
-- GIVEN `languageTag = '-x-private'` (no language segment)
+- GIVEN `languageTag = ''` or `undefined`
 - WHEN `detectLocale` runs
 - THEN it returns `'en'`
+
+#### Scenario: No-language tag falls back to en
+
+- GIVEN `languageTag = '-x-private'`
+- WHEN `detectLocale` runs
+- THEN it returns `'en'`
+
+---
+
 ### REQ-6: Regional viability gates the picker row
 
 The system SHALL export `meetsRegionalViability(candidate, namespaces, divergentNamespaces, leaves, divergentLeaves)` and the thresholds `REGIONAL_NAMESPACE_VIABILITY = 0.75` and `REGIONAL_LEAF_VIABILITY = 0.65`. A candidate SHALL be viable only when it clears **both** bars. The Spanish base `es-419` SHALL always be viable. The Portuguese base `pt-BR` SHALL always be viable. A non-regional-override candidate (including `en`) SHALL not be viable through the regional-viability gate. Degenerate inputs (zero namespaces or zero leaves) SHALL return false.

@@ -1,0 +1,37 @@
+{
+  "featureAccess": {
+    "generic": "Non è stato possibile caricare i tuoi dati. Riprova.",
+    "createHouseholdFallback": "Impossibile creare la famiglia. Controlla la connessione e riprova. Se il problema persiste, lascia la tua attuale famiglia e riprova.",
+    "createHouseholdProRequired": "Per creare un nucleo familiare è necessario un abbonamento PRO (o una prova attiva).",
+    "alreadyInHousehold": "Sei già in una famiglia. Lasciarlo prima di crearne uno nuovo.",
+    "tooManyInviteCodes": "Ci sono già 3 codici attivi. Utilizza quello attivo oppure attendi 24 ore.",
+    "inviteProRequired": "Hai bisogno di Pro per invitare. Attiva Pro dal tuo profilo.",
+    "inviteOwnerOnly": "Solo il proprietario della casa può generare i codici.",
+    "inviteHouseholdFull": "Il nucleo familiare è al completo (massimo 5 membri).",
+    "joinAlreadyInHousehold": "Sei già in una famiglia. Lascia quello attuale prima di unirti a un altro.",
+    "joinInvalidCode": "Questo codice non è valido o è scaduto. Chiedere al proprietario della casa un nuovo codice."
+  },
+  "manualForm": {
+    "store_required": "Inserisci il nome del negozio",
+    "date_required": "Scegli una data valida",
+    "items_required": "Aggiungi almeno un articolo",
+    "quantity_invalid": "La quantità deve essere un numero intero maggiore di zero",
+    "price_invalid": "Il prezzo unitario non può essere negativo",
+    "total_invalid": "Il totale non può essere negativo"
+  },
+  "scan": {
+    "readImage": "Non siamo riusciti a leggere l'immagine della ricevuta.",
+    "connection": "Non siamo riusciti a raggiungere il servizio di scansione. Riprova.",
+    "unavailable": "La scansione non è disponibile al momento. Riprova.",
+    "generic": "Non è stato possibile elaborare la ricevuta. Riprova.",
+    "imageTooLarge": "L'immagine è troppo grande per essere elaborata. Usa una foto più piccola.",
+    "timeout": "Il servizio di scansione ha impiegato troppo tempo. Riprova.",
+    "quotaExceeded": "Hai raggiunto il limite di scansioni mensili ({{used}}/{{limit}}).",
+    "unauthenticated": "La tua sessione è scaduta. Accedi di nuovo.",
+    "badRequest": "L'immagine della ricevuta non è valida. Scatta un'altra foto e riprova.",
+    "parseFailed": "Non siamo riusciti a leggere la ricevuta nell'immagine. Scatta una foto più nitida e riprova.",
+    "internal": "Qualcosa è andato storto durante l'elaborazione della ricevuta. Riprova.",
+    "providerOverloaded": "Il servizio di scansione è occupato in questo momento. Riprova tra qualche secondo.",
+    "rateLimited": "Hai scansionato troppe ricevute nell'ultima ora. Riprova più tardi."
+  }
+}

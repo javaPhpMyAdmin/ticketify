@@ -34,42 +34,51 @@ The system MUST provide two in-app routes, `/legal/privacy` and `/legal/terms`, 
 
 ### Requirement: Localized Content Parity
 
-The i18n `legal` namespace MUST define the `privacy` and `terms` documents in all five catalogs (`es-419` source of truth; `en` and `pt-BR` full; `es-AR` and `es-ES` sparse regional overrides whose divergent leaves are present and whose inherited leaves resolve through the `es-419` chain). Screens render `legal.{doc}` for the active locale; the `es-AR` and `es-ES` overrides MUST contain every leaf they diverge on, and MUST NOT introduce a leaf absent from `es-419`.
+The `legal` namespace SHALL define `privacy` and `terms` in all eight catalogs: `es-419` source of truth; `en`, `pt-BR`, `fr-FR`, `it-IT` full localizations; `es-AR`/`es-ES` sparse regional overrides; `pt-PT` a complete European-Portuguese deck. `fr-FR` and `it-IT` SHALL each ship **73** legal leaves and SHALL NOT introduce a leaf absent from the full-catalog legal key set. Every leaf SHALL be non-empty.
+(Previously: Five catalogs; French and Italian legal did not exist.)
 
-#### Scenario: Parity holds across catalogs
+#### Scenario: Parity holds across eight catalogs
 
-- GIVEN the five locale catalogs
-- WHEN the parity harness compares the `legal` key sets against the `es-419` base
-- THEN every regionally-divergent leaf exists in the base and every value is non-empty
+- GIVEN the eight legal catalogs
+- WHEN the harness compares key sets
+- THEN every full catalog carries the same 73 leaves and every value is non-empty
 
-#### Scenario: Sparse regional override resolves through the base
+#### Scenario: fr-FR and it-IT legal are complete
 
-- GIVEN `es-AR` carries only its divergent `legal` leaves (e.g. 6)
-- WHEN the in-app screen renders `legal.terms` in `es-AR`
-- THEN the inherited sections resolve from `es-419`, never from `en`
+- GIVEN `fr-FR/legal.json` and `it-IT/legal.json`
+- WHEN counted
+- THEN each has exactly 73 leaves matching the full-catalog legal tree
 
-#### Scenario: Divergence is detected
+#### Scenario: Divergence is reported by locale and key
 
-- GIVEN a catalog missing a `legal` key or holding an empty value
-- WHEN the parity harness runs
-- THEN it reports a failure naming the locale and key
+- GIVEN a catalog missing a legal leaf or holding an empty value
+- WHEN parity runs
+- THEN it fails naming the locale and key
 
 ### Requirement: Hosted Markdown Mirror
 
-The legal text MUST be published at `https://javaPhpMyAdmin.github.io/ticketify/legal/{locale}/{doc}/` for both documents in all five locales, generated from the same source as the in-app screens. A harness MUST assert that ten non-empty mirror files exist under `docs/legal/` for every locale/document pair. The generator MUST emit each locale from its RESOLVED catalog (`locale → es-419 → en`) so a sparse regional override produces a complete document rather than an empty one.
+The legal text SHALL be mirrored under `docs/legal/{locale}/{privacy,terms}.md` for the seven locales with hosted documents: `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `fr-FR`, `it-IT`. The harness SHALL assert **14** non-empty mirror files. The generator SHALL emit each locale from its RESOLVED catalog. `pt-PT` intentionally has no hosted mirror (recorded; it resolves to the `en` URL in `legal-links`). `fr-FR` and `it-IT` SHALL each ship their own two mirrors.
+(Previously: Ten mirrors across five locales; French and Italian mirrors did not exist.)
 
-#### Scenario: Mirror generation is complete
+#### Scenario: Fourteen mirrors exist and are non-empty
 
-- GIVEN legal text in all five locales
-- WHEN the mirror generation runs
-- THEN ten `docs/legal/{locale}/{doc}.md` files exist and are non-empty
-- AND their content matches the in-app `legal` namespace text
+- GIVEN mirror generation ran
+- WHEN `docs/legal/` is listed
+- THEN 14 `{locale}/{doc}.md` files exist across the seven hosted locales and are non-empty
 
-#### Scenario: Sparse override mirrors are resolved, not raw
+#### Scenario: fr-FR and it-IT mirrors are present
 
-- GIVEN `es-AR/legal.json` carries only 6 divergent leaves
-- WHEN its mirror is generated
-- THEN the emitted `docs/legal/es-AR/{privacy,terms}.md` documents are complete, with inherited sections sourced from `es-419`
+- GIVEN `docs/legal/fr-FR/{privacy,terms}.md` and `docs/legal/it-IT/{privacy,terms}.md`
+- WHEN read
+- THEN all four exist and match the resolved catalogs
+
+#### Scenario: Sparse overrides are resolved, not raw
+
+- GIVEN `es-AR`/`es-ES` sparse legal
+- WHEN their mirrors are generated
+- THEN the documents are complete via the base chain
+
+---
 
 ### Requirement: No Runtime Fetch
 
@@ -80,6 +89,35 @@ The app MUST bundle legal content and MUST NOT fetch or render legal documents f
 - GIVEN the app is offline
 - WHEN the user opens `/legal/terms`
 - THEN the bundled text renders normally
+
+### Requirement: France and Italy jurisdiction decks with a draft gate
+
+The `fr-FR` legal deck SHALL carry France jurisdiction markers (RGPD framing and CNIL/Commission Nationale de l'Informatique et des Libertés reference) and the `it-IT` deck SHALL carry Italy jurisdiction markers (Garante per la protezione dei dati personali). Both decks SHALL be produced as an AI draft, pass native-speaker QA, and remain marked **draft** until a human legal review signs off. Release verification MUST be blocked while either deck still carries its draft notice; human sign-off SHALL clear the notice.
+
+#### Scenario: France deck carries RGPD/CNIL markers
+
+- GIVEN `fr-FR/legal.json`
+- WHEN the privacy/terms bodies are read
+- THEN they reference RGPD and CNIL in the French jurisdiction context
+
+#### Scenario: Italy deck carries Garante markers
+
+- GIVEN `it-IT/legal.json`
+- WHEN the privacy/terms bodies are read
+- THEN they reference the Garante per la protezione dei dati personali
+
+#### Scenario: Draft gate blocks release
+
+- GIVEN `fr-FR` or `it-IT` legal still carries `draftNotice`
+- WHEN release verification runs
+- THEN the release is blocked
+
+#### Scenario: Human review clears the gate
+
+- GIVEN human legal review has approved both decks
+- WHEN `draftNotice` is removed and the harness re-runs
+- THEN the draft gate passes
+
 
 ## Acceptance Gates
 

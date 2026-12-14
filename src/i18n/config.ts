@@ -8,11 +8,11 @@
  *      (which has already read the secure-store override + device
  *      locale by the time the provider mounts).
  *   2. Bundles the namespaces for each of `en` / `es-419` / `es-AR` /
- *      `es-ES` / `pt-BR` (and `pt-PT` when its catalog is added) from the
- *      JSON files. Metro packs the JSON via `resolveJsonModule` so there is
+ *      `es-ES` / `pt-BR` / `pt-PT` / `fr-FR` / `it-IT` from the JSON
+ *      files. Metro packs the JSON via `resolveJsonModule` so there is
  *      no network fetch at boot (NFR-6).
  *   3. Configures the PER-LANGUAGE `fallbackLng` map (REQ-1) and
- *      `supportedLngs` matching the six catalogs.
+ *      `supportedLngs` matching the eight catalogs.
  *
  * `react.useSuspense: false` is mandatory: Expo's runtime does not
  * suspend at this layer and would otherwise throw on first render. The
@@ -134,6 +134,42 @@ import ptPTLegal from './locales/pt-PT/legal.json';
 import ptPTOnboarding from './locales/pt-PT/onboarding.json';
 import ptPTBootSplash from './locales/pt-PT/bootSplash.json';
 import ptPTCategories from './locales/pt-PT/categories.json';
+import frFRCommon from './locales/fr-FR/common.json';
+import frFRTabs from './locales/fr-FR/tabs.json';
+import frFRSettingsLanguage from './locales/fr-FR/settingsLanguage.json';
+import frFRAuth from './locales/fr-FR/auth.json';
+import frFRSettings from './locales/fr-FR/settings.json';
+import frFRTickets from './locales/fr-FR/tickets.json';
+import frFRReceipts from './locales/fr-FR/receipts.json';
+import frFRHousehold from './locales/fr-FR/household.json';
+import frFRAnalytics from './locales/fr-FR/analytics.json';
+import frFRErrors from './locales/fr-FR/errors.json';
+import frFRA11y from './locales/fr-FR/a11y.json';
+import frFRCurrency from './locales/fr-FR/currency.json';
+import frFRDate from './locales/fr-FR/date.json';
+import frFRPro from './locales/fr-FR/pro.json';
+import frFRLegal from './locales/fr-FR/legal.json';
+import frFROnboarding from './locales/fr-FR/onboarding.json';
+import frFRBootSplash from './locales/fr-FR/bootSplash.json';
+import frFRCategories from './locales/fr-FR/categories.json';
+import itITCommon from './locales/it-IT/common.json';
+import itITTabs from './locales/it-IT/tabs.json';
+import itITSettingsLanguage from './locales/it-IT/settingsLanguage.json';
+import itITAuth from './locales/it-IT/auth.json';
+import itITSettings from './locales/it-IT/settings.json';
+import itITTickets from './locales/it-IT/tickets.json';
+import itITReceipts from './locales/it-IT/receipts.json';
+import itITHousehold from './locales/it-IT/household.json';
+import itITAnalytics from './locales/it-IT/analytics.json';
+import itITErrors from './locales/it-IT/errors.json';
+import itITA11y from './locales/it-IT/a11y.json';
+import itITCurrency from './locales/it-IT/currency.json';
+import itITDate from './locales/it-IT/date.json';
+import itITPro from './locales/it-IT/pro.json';
+import itITLegal from './locales/it-IT/legal.json';
+import itITOnboarding from './locales/it-IT/onboarding.json';
+import itITBootSplash from './locales/it-IT/bootSplash.json';
+import itITCategories from './locales/it-IT/categories.json';
 import { useLocaleStore } from './stores/useLocaleStore';
 
 /** Every locale the catalog ships, in `lng` form (matches JSON folder names). */
@@ -144,6 +180,8 @@ export const SUPPORTED_LOCALE_TAGS = [
   'es-ES',
   'pt-BR',
   'pt-PT',
+  'fr-FR',
+  'it-IT',
 ] as const;
 export type SupportedLocaleTag = (typeof SUPPORTED_LOCALE_TAGS)[number];
 
@@ -220,6 +258,8 @@ export const FALLBACK_LNG: Readonly<Record<SupportedLocaleTag, readonly string[]
     'es-ES': ['es-419', 'en'],
     'pt-BR': ['en'],
     'pt-PT': ['pt-BR', 'en'],
+    'fr-FR': ['en'],
+    'it-IT': ['en'],
   } as const;
 
 /** Bundled resources — keyed by locale then namespace. */
@@ -343,6 +383,46 @@ export const RESOURCES = {
     onboarding: ptPTOnboarding,
     bootSplash: ptPTBootSplash,
     categories: ptPTCategories,
+  },
+  'fr-FR': {
+    common: frFRCommon,
+    tabs: frFRTabs,
+    settingsLanguage: frFRSettingsLanguage,
+    auth: frFRAuth,
+    settings: frFRSettings,
+    tickets: frFRTickets,
+    receipts: frFRReceipts,
+    household: frFRHousehold,
+    analytics: frFRAnalytics,
+    errors: frFRErrors,
+    a11y: frFRA11y,
+    currency: frFRCurrency,
+    date: frFRDate,
+    pro: frFRPro,
+    legal: frFRLegal,
+    onboarding: frFROnboarding,
+    bootSplash: frFRBootSplash,
+    categories: frFRCategories,
+  },
+  'it-IT': {
+    common: itITCommon,
+    tabs: itITTabs,
+    settingsLanguage: itITSettingsLanguage,
+    auth: itITAuth,
+    settings: itITSettings,
+    tickets: itITTickets,
+    receipts: itITReceipts,
+    household: itITHousehold,
+    analytics: itITAnalytics,
+    errors: itITErrors,
+    a11y: itITA11y,
+    currency: itITCurrency,
+    date: itITDate,
+    pro: itITPro,
+    legal: itITLegal,
+    onboarding: itITOnboarding,
+    bootSplash: itITBootSplash,
+    categories: itITCategories,
   },
 } as const;
 
