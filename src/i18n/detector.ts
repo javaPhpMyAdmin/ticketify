@@ -2,9 +2,10 @@
  * Pure device-locale detector (REQ-2, NFR-4).
  *
  * Maps a BCP-47 language tag emitted by `expo-localization.getLocales()`
- * to one of the five locales the app ships:
+ * to one of the six locales the app ships:
  *
- *   pt-*      → 'pt-BR'   (any Portuguese tag, including pt-PT)
+ *   pt-PT     → 'pt-PT'   (European Portuguese override)
+ *   pt-*      → 'pt-BR'   (any other Portuguese tag, including bare pt)
  *   en-*      → 'en'      (any English tag, including en-GB)
  *   es-AR     → 'es-AR'   (Rioplatense: the voseo override)
  *   es-ES     → 'es-ES'   (Peninsular: the vosotros / perfect-compound override)
@@ -31,8 +32,9 @@
  * first means one code path handles both dialects, and the region segment
  * is compared case-insensitively (`es_es` and `es-ES` both hit `ES`).
  *
- * The function is deliberately region-aware for Spanish ONLY: `pt-PT` must
- * still land on `pt-BR` (we ship no European Portuguese) and `en-GB` on `en`.
+ * The function is region-aware for Spanish and Portuguese: `pt-PT` lands on
+ * the European Portuguese override, while other `pt-*` tags land on `pt-BR`.
+ * English keeps a single shipped variant (`en-*` → `en`).
  *
  * ── Currency (REQ-3) ──────────────────────────────────────────────────────
  * This module also owns the region's DEFAULT CURRENCY, via the same
@@ -50,7 +52,8 @@ export type SupportedLocale =
   | 'es-419'
   | 'es-AR'
   | 'es-ES'
-  | 'pt-BR';
+  | 'pt-BR'
+  | 'pt-PT';
 
 /** Every shipped locale, in the order `config.ts` registers them. */
 export const SUPPORTED_LOCALES: readonly SupportedLocale[] = [
@@ -59,6 +62,7 @@ export const SUPPORTED_LOCALES: readonly SupportedLocale[] = [
   'es-AR',
   'es-ES',
   'pt-BR',
+  'pt-PT',
 ] as const;
 
 /**
@@ -106,11 +110,21 @@ export const SPANISH_LOCALES: readonly SupportedLocale[] = [
 
 /** The Spanish locale that carries a plural second-person form. */
 export const PLURAL_SECOND_PERSON: Readonly<
-  Record<'es-AR' | 'es-ES', string>
+  Record<'es-AR' | 'es-ES' | 'pt-PT', string>
 > = {
   'es-AR': ' (vos)',
   'es-ES': ' (vosotros)',
+  'pt-PT': ' (tu)',
 } as const;
+
+/** The neutral Portuguese base every Portuguese override inherits from. */
+export const PORTUGUESE_BASE: SupportedLocale = 'pt-BR';
+
+/** Every Portuguese locale the app ships, base first. */
+export const PORTUGUESE_LOCALES: readonly SupportedLocale[] = [
+  'pt-BR',
+  'pt-PT',
+] as const;
 
 /**
  * Normalize an Apple-style or BCP-47 tag into `[language, region]`.
@@ -187,9 +201,10 @@ export function resolveRegionCode(
  *   Apple tag-like string. `undefined` and empty string are accepted and
  *   fall back to `DEFAULT_LOCALE`.
  * @param regionCode - Optional `getLocales()[i].regionCode`. Used to
- *   disambiguate Spanish (`es-AR` vs `es-ES` vs `es-419`); ignored for
- *   `pt-*` and `en-*`, which have a single shipped variant each.
- * @returns One of `'en' | 'es-419' | 'es-AR' | 'es-ES' | 'pt-BR'`.
+ *   disambiguate Spanish (`es-AR` vs `es-ES` vs `es-419`) and Portuguese
+ *   (`pt-PT` vs `pt-BR`); ignored for `en-*`, which has a single shipped
+ *   variant.
+ * @returns One of `'en' | 'es-419' | 'es-AR' | 'es-ES' | 'pt-BR' | 'pt-PT'`.
  */
 export function detectLocale(
   languageTag: string | undefined,
@@ -201,9 +216,10 @@ export function detectLocale(
 
   switch (language) {
     case 'pt':
-      // Brazilian Portuguese is the only Portuguese we ship, so every
-      // Portuguese tag — `pt`, `pt-BR`, `pt-PT` — lands here.
-      return 'pt-BR';
+      // Region PT gets the European Portuguese override; every other
+      // Portuguese tag (pt-BR, bare pt, pt-AO, unknown regions) lands on the
+      // Brazilian Portuguese base.
+      return resolveRegionCode(region, regionCode) === 'PT' ? 'pt-PT' : 'pt-BR';
     case 'en':
       return 'en';
     case 'es':
@@ -518,14 +534,23 @@ export function isRegionalizable(locale: string): locale is SupportedLocale {
   return (SUPPORTED_LOCALES as readonly string[]).includes(locale);
 }
 
+const RATIO_GATED_OVERRIDES = new Set<SupportedLocale>(['es-AR', 'es-ES']);
+const UNCONDITIONALLY_SHIPPED = new Set<SupportedLocale>(['pt-PT']);
+
 /**
  * Does a candidate regional locale clear BOTH viability bars relative to
- * the Spanish base?
+ * its base?
  *
- * @param candidate  The regional override being considered (`es-AR`/`es-ES`).
+ * Bases (`es-419`, `pt-BR`) are always viable. `pt-PT` is shipped
+ * unconditionally (its `legal` namespace is a full jurisdiction rewrite, so
+ * divergence ratios are not the decision signal). Ratio-gated Spanish
+ * overrides (`es-AR`, `es-ES`) keep the two-bar test byte-identical.
+ * Non-regional candidates (e.g. `en`) and degenerate inputs return false.
+ *
+ * @param candidate  The locale being considered.
  * @param namespaces Number of namespaces the base ships.
  * @param divergentNamespaces Namespaces with at least one diverging leaf.
- * @param leaves Number of Spanish leaves the base ships.
+ * @param leaves Number of leaves the base ships.
  * @param divergentLeaves Leaves that differ from the base.
  */
 export function meetsRegionalViability(
@@ -535,8 +560,9 @@ export function meetsRegionalViability(
   leaves: number,
   divergentLeaves: number,
 ): boolean {
-  if (candidate === SPANISH_BASE) return true;
-  if (!SPANISH_LOCALES.includes(candidate)) return false;
+  if (candidate === SPANISH_BASE || candidate === PORTUGUESE_BASE) return true;
+  if (UNCONDITIONALLY_SHIPPED.has(candidate)) return true;
+  if (!RATIO_GATED_OVERRIDES.has(candidate)) return false;
   if (namespaces <= 0 || leaves <= 0) return false;
   return (
     divergentNamespaces / namespaces >= REGIONAL_NAMESPACE_VIABILITY &&
@@ -549,9 +575,9 @@ export function meetsRegionalViability(
  * the active locale. Mirrored verbatim in `config.ts`'s `initI18n` — a
  * divergence between the two is a bug the init harness pins.
  *
- * The two regional overrides inherit the BASE (not `en`) before falling
- * all the way back, so a key the region legitimately omits still reads as
- * neutral Spanish instead of English.
+ * Regional overrides inherit their BASE (not `en`) before falling all the
+ * way back, so a key the region legitimately omits still reads as the base
+ * language instead of English.
  */
 export const FALLBACK_CHAIN: Readonly<Record<SupportedLocale, readonly string[]>> =
   {
@@ -560,4 +586,5 @@ export const FALLBACK_CHAIN: Readonly<Record<SupportedLocale, readonly string[]>
     'es-AR': ['es-419', 'en'],
     'es-ES': ['es-419', 'en'],
     'pt-BR': ['en'],
+    'pt-PT': ['pt-BR', 'en'],
   } as const;

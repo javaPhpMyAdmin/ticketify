@@ -87,8 +87,28 @@ async function run() {
     assert.equal(mod.detectLocale('pt-BR'), 'pt-BR');
   });
 
-  await test('pt-PT → pt-BR (any Portuguese tag maps to pt-BR)', () => {
-    assert.equal(mod.detectLocale('pt-PT'), 'pt-BR');
+  await test('pt-PT → pt-PT (European Portuguese override)', () => {
+    assert.equal(mod.detectLocale('pt-PT'), 'pt-PT');
+  });
+
+  await test('pt_PT (underscore) → pt-PT', () => {
+    assert.equal(mod.detectLocale('pt_PT'), 'pt-PT');
+  });
+
+  await test('bare pt → pt-BR (Portuguese base)', () => {
+    assert.equal(mod.detectLocale('pt'), 'pt-BR');
+  });
+
+  await test('pt-AO → pt-BR (non-PT Portuguese region falls to base)', () => {
+    assert.equal(mod.detectLocale('pt-AO'), 'pt-BR');
+  });
+
+  await test('explicit regionCode PT wins for bare pt tag', () => {
+    assert.equal(mod.detectLocale('pt', 'PT'), 'pt-PT');
+  });
+
+  await test('explicit regionCode BR keeps bare pt on pt-BR base', () => {
+    assert.equal(mod.detectLocale('pt', 'BR'), 'pt-BR');
   });
 
   await test('en-US → en (any English tag maps to en)', () => {

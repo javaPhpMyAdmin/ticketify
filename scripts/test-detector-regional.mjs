@@ -379,9 +379,13 @@ async function run() {
     assert.deepEqual(mod.FALLBACK_CHAIN['es-419'], ['en']);
   });
 
+  await test('pt-PT inherits pt-BR then en', () => {
+    assert.deepEqual(mod.FALLBACK_CHAIN['pt-PT'], ['pt-BR', 'en']);
+  });
+
   await test('every supported locale terminates in the global default', () => {
     // A chain that dead-ends renders raw keys. `en` is the terminus for all
-    // five, so no locale can ever resolve to nothing.
+    // supported locales, so no locale can ever resolve to nothing.
     for (const locale of mod.SUPPORTED_LOCALES) {
       const chain = mod.FALLBACK_CHAIN[locale];
       assert.ok(Array.isArray(chain) && chain.length > 0, `${locale} has no chain`);
@@ -399,6 +403,79 @@ async function run() {
         assert.ok(!chain.includes(sibling), `${region} must not fall back to ${sibling}`);
       }
     }
+  });
+
+  console.log('\n[tests] Portuguese regional routing (pt-PT override, pt-BR base)\n');
+
+  await test('pt-PT → pt-PT (European Portuguese override)', () => {
+    assert.equal(mod.detectLocale('pt-PT'), 'pt-PT');
+  });
+
+  await test('pt_PT (underscore) → pt-PT', () => {
+    assert.equal(mod.detectLocale('pt_PT'), 'pt-PT');
+  });
+
+  await test('bare pt → pt-BR (Portuguese base)', () => {
+    assert.equal(mod.detectLocale('pt'), 'pt-BR');
+  });
+
+  await test('pt-BR → pt-BR', () => {
+    assert.equal(mod.detectLocale('pt-BR'), 'pt-BR');
+  });
+
+  await test('pt-AO → pt-BR (non-PT Portuguese region falls to base)', () => {
+    assert.equal(mod.detectLocale('pt-AO'), 'pt-BR');
+  });
+
+  await test("pt + regionCode 'PT' → pt-PT (explicit region wins)", () => {
+    assert.equal(mod.detectLocale('pt', 'PT'), 'pt-PT');
+  });
+
+  await test("pt + regionCode 'BR' → pt-BR (explicit non-PT region resolves to base)", () => {
+    assert.equal(mod.detectLocale('pt', 'BR'), 'pt-BR');
+  });
+
+  await test("pt-BR + regionCode 'PT' → pt-PT (explicit region wins over inline base tag)", () => {
+    assert.equal(mod.detectLocale('pt-BR', 'PT'), 'pt-PT');
+  });
+
+  console.log('\n[tests] Portuguese viability + plural second person\n');
+
+  await test('pt-BR base is always viable', () => {
+    assert.equal(mod.meetsRegionalViability('pt-BR', 0, 0, 0, 0), true);
+  });
+
+  await test('pt-PT is unconditionally shipped (viable regardless of ratios)', () => {
+    assert.equal(mod.meetsRegionalViability('pt-PT', 0, 0, 0, 0), true);
+    assert.equal(mod.meetsRegionalViability('pt-PT', 18, 1, 971, 10), true);
+  });
+
+  await test('en is not a regional override candidate', () => {
+    assert.equal(mod.meetsRegionalViability('en', 18, 18, 971, 971), false);
+  });
+
+  await test('es-419 base remains always viable', () => {
+    assert.equal(mod.meetsRegionalViability('es-419', 0, 0, 0, 0), true);
+  });
+
+  await test('ratio-gated Spanish overrides keep threshold behavior', () => {
+    assert.equal(mod.meetsRegionalViability('es-AR', 100, 75, 100, 65), true);
+    assert.equal(mod.meetsRegionalViability('es-ES', 100, 74, 100, 65), false);
+    assert.equal(mod.meetsRegionalViability('es-AR', 100, 75, 100, 64), false);
+  });
+
+  await test('degenerate inputs are not viable for ratio-gated overrides', () => {
+    assert.equal(mod.meetsRegionalViability('es-AR', 0, 0, 10, 10), false);
+    assert.equal(mod.meetsRegionalViability('es-ES', 10, 10, 0, 0), false);
+  });
+
+  await test('PLURAL_SECOND_PERSON includes pt-PT (tu)', () => {
+    assert.equal(mod.PLURAL_SECOND_PERSON['pt-PT'], ' (tu)');
+  });
+
+  await test('PLURAL_SECOND_PERSON keeps Spanish forms unchanged', () => {
+    assert.equal(mod.PLURAL_SECOND_PERSON['es-AR'], ' (vos)');
+    assert.equal(mod.PLURAL_SECOND_PERSON['es-ES'], ' (vosotros)');
   });
 
   console.log('\n[tests] shared region resolver (one normalizer, two consumers)\n');
