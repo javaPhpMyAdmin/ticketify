@@ -93,10 +93,12 @@ function installRequireHook() {
 }
 
 const FULL_LOCALES = ['en', 'es-419', 'pt-BR'];
+/** Full locales plus the sparse pt-PT override loaded for the format tests. */
+const RESOURCE_LOCALES = [...FULL_LOCALES, 'pt-PT'];
 
 function loadCatalogs() {
   const resources = {};
-  for (const lng of FULL_LOCALES) {
+  for (const lng of RESOURCE_LOCALES) {
     resources[lng] = {};
     const dir = join(root, 'src', 'i18n', 'locales', lng);
     for (const file of readdirSync(dir)) {
@@ -114,7 +116,12 @@ async function translatorFor(lng) {
   await instance.init({
     lng,
     resources: loadCatalogs(),
-    fallbackLng: { en: ['en'], 'es-419': ['en'], 'pt-BR': ['en'] },
+    fallbackLng: {
+      en: ['en'],
+      'es-419': ['en'],
+      'pt-BR': ['en'],
+      'pt-PT': ['pt-BR', 'en'],
+    },
     interpolation: { escapeValue: false },
     initImmediate: false,
   });
@@ -395,6 +402,35 @@ async function run() {
 
   await test('formatMonthYear pt-BR date-only → "ago 2026"', () => {
     assert.equal(fmt.formatMonthYear('pt-BR', '2026-08-01'), 'ago 2026');
+  });
+
+  // pt-PT reuses the pt-BR month/weekday tables and connectors — these pin the
+  // European-Portuguese locale onto the SAME code path (no format engine split).
+  await test('formatYearMonth short pt-PT → "ago 2026" (reuses pt-BR tables)', () => {
+    assert.equal(fmt.formatYearMonth('pt-PT', '2026-08'), 'ago 2026');
+  });
+
+  await test('formatYearMonth full + capitalize pt-PT → "Agosto de 2026"', () => {
+    assert.equal(
+      fmt.formatYearMonth('pt-PT', '2026-08', { full: true, capitalize: true }),
+      'Agosto de 2026',
+    );
+  });
+
+  await test('formatDayMonth pt-PT → "3 de agosto" (day-first, lowercase month)', () => {
+    assert.equal(fmt.formatDayMonth('pt-PT', '2026-08-03'), '3 de agosto');
+  });
+
+  await test('formatMonthYear pt-PT date-only → "ago 2026"', () => {
+    assert.equal(fmt.formatMonthYear('pt-PT', '2026-08-01'), 'ago 2026');
+  });
+
+  await test('formatTime is locale-implicit: pt-PT active language yields the pt-BR time string "02:30 p. m."', async () => {
+    // formatTime has no locale parameter; switching the harness i18n to pt-PT
+    // proves the shared 12-hour clock the pt-BR cases pin holds for pt-PT too.
+    await translatorFor('pt-PT');
+    const iso = new Date(2026, 7, 12, 14, 30).toISOString();
+    assert.equal(fmt.formatTime(iso), '02:30 p. m.');
   });
 
   await test('formatMonthYear renders the LOCAL month of a full timestamptz, never the UTC month', () => {

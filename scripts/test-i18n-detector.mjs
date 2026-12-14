@@ -149,6 +149,17 @@ async function run() {
     assert.equal(mod.DEFAULT_LOCALE, 'en');
   });
 
+  await test('PORTUGUESE_BASE export is pt-BR', () => {
+    assert.equal(mod.PORTUGUESE_BASE, 'pt-BR');
+  });
+
+  await test('PORTUGUESE_LOCALES export is exactly [pt-BR, pt-PT]', () => {
+    assert.deepEqual([...mod.PORTUGUESE_LOCALES], ['pt-BR', 'pt-PT']);
+    assert.equal(mod.PORTUGUESE_LOCALES.length, 2);
+    assert.ok(mod.PORTUGUESE_LOCALES.includes('pt-BR'), 'must include the base pt-BR');
+    assert.ok(mod.PORTUGUESE_LOCALES.includes('pt-PT'), 'must include the pt-PT override');
+  });
+
   console.log(`\n[tests] ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
   rmSync(workdir, { recursive: true, force: true });

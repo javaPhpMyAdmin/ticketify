@@ -31,6 +31,26 @@
 - GREEN: implemented detector/config contracts; targeted detector harnesses passed (16/16, 62/62), then full suite green.
 - REFACTOR: none beyond minimal type-surface alignment required by widened `SupportedLocale`.
 
+### TDD Cycle Evidence (strict) — Phase 1
+
+| Task | Test File | Layer | Safety Net | RED | GREEN | TRIANGULATE | REFACTOR |
+|------|-----------|-------|------------|-----|-------|-------------|----------|
+| 1.1 | `scripts/test-i18n-detector.mjs` | Unit | ✅ pre-existing language table (16 cases) | ✅ Written (`pt-PT` → `pt-PT`, `pt_PT` underscore, bare `pt`, `pt-BR`, `pt-AO`, `pt` + `regionCode`) — `pt-PT` cases failed while `pt-PT` was not a `SupportedLocale` | ✅ Passed (16/16) | ✅ 7 PT routing cases | ✅ Clean |
+| 1.2 | `scripts/test-i18n-detector.mjs` | Unit | ✅ 16/16 | ✅ Written (region-aware `pt` branch via `resolveRegionCode`) | ✅ Passed | ✅ `pt`+`PT`→`pt-PT`, `pt`+`BR`→`pt-BR` | ✅ Clean |
+| 1.3 | `scripts/test-i18n-detector.mjs` | Unit | ✅ | ✅ Written (`PORTUGUESE_BASE` / `PORTUGUESE_LOCALES` / `PLURAL_SECOND_PERSON['pt-PT']`) | ✅ Passed | ✅ base + 2-locale list + `(tu)` plural slot | ✅ Clean |
+| 1.4 | `scripts/test-detector-regional.mjs` | Unit | ✅ 60/60 | ✅ Written (viability generalization: bases/pt-PT true, `en` false, degenerate override inputs false) | ✅ Passed (62/62) | ✅ ratio-gated vs unconditionally-shipped vs base matrix | ✅ byte-identical ratio math |
+| 1.5 | `scripts/test-detector-regional.mjs` | Unit | ✅ 60/60 | ✅ Written (`FALLBACK_CHAIN['pt-PT'] === ['pt-BR','en']`, every chain ends in `en`) | ✅ Passed | ✅ chain terminus + no sibling-region leak | ✅ Clean |
+| 1.6 | `scripts/test-detector-regional.mjs` | Unit | ✅ 60/60 | ✅ Written (pt-PT routing / viability / plural / chain cases) | ✅ Passed (62/62) | ✅ 9 PT regional cases | ✅ Clean |
+| 1.7 | `scripts/test-i18n-init.mjs` | Integration | ✅ pre-existing boot/fallback | ✅ Written (`SUPPORTED_LOCALE_TAGS` + `FALLBACK_LNG['pt-PT']`) | ✅ Passed | ✅ tag + fallback wiring with no `RESOURCES['pt-PT']` yet | ✅ Clean |
+
+### Test Summary (Phase 1)
+- **Total tests written**: 9 detector/regional + 1 init wiring (PT routing, region-aware `pt`, exports, viability, fallback)
+- **Total tests passing**: `test-i18n-detector` 16/16; `test-detector-regional` 62/62; full `pnpm test` exit 0
+- **Layers used**: Unit (detector/regional, 15) + Integration (init boot/fallback, 1)
+- **Approval tests** (refactoring): None — no refactoring tasks
+- **Pure functions created**: 0 (generalized `meetsRegionalViability` in place)
+
+
 ## Gates
 - `pnpm test` — PASS (exit 0; full suite including i18n/legal/detector harnesses)
 - `pnpm typecheck` — PASS

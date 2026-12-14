@@ -16,7 +16,7 @@
  *   R-4  es-ES and es-AR key sets are subsets of es-419 (no invented keys)
  *   T3-1 sparse shape + PENINSULAR_EMPTY_NAMESPACES (7 namespaces pinned BY NAME)
  *   T3-2 46 value pins (PENINSULAR_LEAF_VALUE_SHA256) — one test per divergent leaf
- *   T3-3 the vosotros slot + ZERO voseo across all 126 es-ES leaves
+ *   T3-3 the vosotros slot + ZERO voseo across all 127 es-ES leaves
  *   T3-4 es-AR anti-leak direction (voseo retained, Peninsular forms absent)
  *   T3-5 legal register pins + pasted-English-fragment scan
  *
@@ -97,6 +97,26 @@ const PT_PT_EMPTY_NAMESPACES = new Set([
   'date',
   'tabs',
 ]);
+
+/**
+ * The 9 non-legal pt-PT namespaces that DO carry European-Portuguese
+ * divergence. They are `localeFiles('pt-PT')` minus `legal`, minus
+ * `settingsLanguage`, minus the pinned empty set — pinned BY NAME so an
+ * accidentally-emptied namespace fails a non-empty assertion instead of
+ * passing the orphan/subset loop vacuously (a sparse override that carries
+ * zero leaves is not a real override).
+ */
+const PT_PT_DIVERGENT_NAMESPACES = [
+  'analytics',
+  'auth',
+  'errors',
+  'household',
+  'onboarding',
+  'pro',
+  'receipts',
+  'settings',
+  'tickets',
+];
 const PT_PT_LABEL = 'Português (Portugal)';
 
 /**
@@ -468,11 +488,11 @@ async function run() {
       const node = readJson('es-ES', ns);
       assert.deepEqual(node, {}, `es-ES/${ns}.json must be {} (${PENINSULAR_EMPTY_NAMESPACES[ns]})`);
     }
-    // settingsLanguage is a full 7-leaf copy on es-ES; the new pt-PT label
-    // is NOT duplicated here — es-ES resolves it through the es-419 fallback
-    // (asserted by the resolved-label test below). Still 7 leaves, so the
-    // divergence-key/SHA pins for es-ES stay untouched.
-    assert.equal(leafMap('es-ES', 'settingsLanguage').size, 7, 'settingsLanguage must keep 7 leaves');
+    // settingsLanguage is a full 8-leaf copy on es-ES that carries the pt-PT
+    // label PHYSICALLY (design intent). The value equals the es-419 base, so
+    // it is NOT a divergent leaf — the 46 divergence-key/SHA pins for es-ES
+    // stay untouched while the full-leaf count grows by exactly this one key.
+    assert.equal(leafMap('es-ES', 'settingsLanguage').size, 8, 'settingsLanguage must ship 8 leaves');
   });
 
   // ── T3-2: 46 value pins, one test each ────────────────────────────────
@@ -498,7 +518,7 @@ async function run() {
       'detector.ts must declare PLURAL_SECOND_PERSON es-ES = " (vosotros)"',
     );
     const esLeaves = fullLeafMap('es-ES');
-    assert.equal(esLeaves.size, 126, 'es-ES must ship exactly 126 leaves');
+    assert.equal(esLeaves.size, 127, 'es-ES must ship exactly 127 leaves');
     const voseo = [];
     for (const [key, value] of esLeaves) {
       if (typeof value === 'string' && VOSEO_REGEX.test(value)) voseo.push(`${key} = ${value}`);
@@ -611,6 +631,29 @@ async function run() {
           `${PT_PT_LOCALE}.${ns}.${path} duplicates the ${PT_BASE_LOCALE} leaf byte-for-byte; a sparse override must only carry divergent leaves`,
         );
       }
+    }
+  });
+
+  await test('pt-PT divergent namespaces are non-empty and pinned by name', () => {
+    // Non-vacuity guard: the orphan/subset loop above is satisfied by an EMPTY
+    // namespace, so a divergent namespace accidentally emptied to `{}` would
+    // pass silently. Derive the 9 from disk and require each to match the
+    // pinned list AND carry at least one leaf.
+    const derived = localeFiles(PT_PT_LOCALE)
+      .filter((ns) => ns !== 'legal' && ns !== 'settingsLanguage')
+      .filter((ns) => !PT_PT_EMPTY_NAMESPACES.has(ns))
+      .sort();
+    assert.deepEqual(
+      derived,
+      [...PT_PT_DIVERGENT_NAMESPACES].sort(),
+      'the divergent pt-PT namespace set drifted from the pinned 9',
+    );
+    assert.equal(PT_PT_DIVERGENT_NAMESPACES.length, 9, 'exactly 9 divergent pt-PT namespaces');
+    for (const ns of PT_PT_DIVERGENT_NAMESPACES) {
+      assert.ok(
+        leafMap(PT_PT_LOCALE, ns).size > 0,
+        `${PT_PT_LOCALE}/${ns}.json must carry at least one divergent leaf (an empty file passes the subset loop vacuously)`,
+      );
     }
   });
 
