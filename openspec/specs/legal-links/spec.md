@@ -30,19 +30,31 @@ The system SHALL expose an external-link opener `openExternalUrl(url, opener?)` 
 
 ### REQ-2: Locale-aware legal URL map
 
-The system SHALL provide a legal URL map with exactly two documents — `privacy` and `terms` — each mapping the five `AppLocale` values `en`, `es-419`, `es-AR`, `es-ES`, and `pt-BR` to one URL. The resolver `legalUrlFor(document, locale)` SHALL return the requested locale's URL and SHALL fall back to the `es-419` URL for any missing or unsupported locale. Every URL value SHALL use the `https:` scheme.
+The URL map SHALL have exactly two documents (`privacy`, `terms`), each mapping all eight `SupportedLocale` values to one `https:` URL. `fr-FR` and `it-IT` SHALL point to their own hosted Pages paths. `pt-PT` SHALL continue to point at the `en` URL (no `pt-PT` mirror). The resolver SHALL fall back to the `en` URL for any missing or unsupported locale.
 
-#### Scenario: Known locale resolves
+#### Scenario: fr-FR resolves its own URL
 
-- GIVEN active locale `pt-BR`
-- WHEN `legalUrlFor('privacy', 'pt-BR')` runs
-- THEN it returns the pt-BR privacy policy URL
+- GIVEN active locale `fr-FR`
+- WHEN `legalUrlFor('privacy', 'fr-FR')` runs
+- THEN it returns `.../legal/fr-FR/privacy/`
 
-#### Scenario: Unsupported locale falls back to es-419
+#### Scenario: it-IT resolves its own URL
 
-- GIVEN a locale outside the supported set (e.g. `fr-FR`) or no locale at all
-- WHEN `legalUrlFor('terms', locale)` runs
-- THEN it returns the es-419 terms URL
+- GIVEN active locale `it-IT`
+- WHEN `legalUrlFor('terms', 'it-IT')` runs
+- THEN it returns `.../legal/it-IT/terms/`
+
+#### Scenario: pt-PT resolves the en URL
+
+- GIVEN active locale `pt-PT`
+- WHEN `legalUrlFor('terms', 'pt-PT')` runs
+- THEN it returns the `en` terms URL (no `pt-PT` mirror)
+
+#### Scenario: Unsupported locale falls back to en
+
+- GIVEN a locale outside the supported set or no locale
+- WHEN `legalUrlFor('privacy', locale)` runs
+- THEN it returns the `en` privacy URL
 
 ### REQ-3: Settings Legal group
 
@@ -120,49 +132,19 @@ The system SHALL ship `scripts/test-legal-links.mjs` asserting: (a) five-catalog
 
 ### REQ-7: Real hosted URLs and release gate
 
-The URL map (REQ-2) SHALL contain exactly the hosted Pages URLs `https://javaPhpMyAdmin.github.io/ticketify/legal/{locale}/{doc}/` for both documents in five locales. The automated harness SHALL assert every URL uses that domain and SHALL fail the suite if any non-Pages value remains. Release verification SHALL NOT proceed until the assertion passes; the `TODO(user)` marker lifecycle is retired.
-(Previously: URLs shipped as `example.com` placeholders with `TODO(user)` markers, and the harness was required NOT to fail on them.)
-(Renamed from "Placeholder lifecycle and release gate" → "Real hosted URLs and release gate"; reason: the six `example.com` placeholders are replaced by real GitHub Pages URLs; the requirement now enforces the real domain instead of tolerating placeholders. Migration: RENAME applied BEFORE the MODIFIED block above; `scripts/test-legal-links.mjs` goldens updated; `TODO(user)` markers removed.)
+Every entry in the URL map SHALL use the `https://javaPhpMyAdmin.github.io/ticketify/legal/.../` domain. The map SHALL contain 16 entries (eight locales × two documents); `fr-FR`/`it-IT` point at their own paths and `pt-PT` points at `en`. The harness SHALL fail the suite on any `example.com` value or wrong domain.
 
-> Source: change `legal-compliance` (archived 2026-09-19). Merged from delta `openspec/changes/archive/2026-09-19-legal-compliance/specs/legal-links/spec.md`.
-
-#### Scenario: All URLs resolve to the real domain
+#### Scenario: All entries use the Pages domain
 
 - GIVEN the legal-links harness runs
-- WHEN it asserts the URL map (REQ-2)
-- THEN all ten values use the Pages domain
-- AND no value contains `example.com`
+- WHEN it asserts the URL map
+- THEN all 16 values use the Pages domain
 
-#### Scenario: Release blocks on example.com
+#### Scenario: Release blocks on a placeholder
 
-- GIVEN a placeholder or stale domain value remains in the URL map
+- GIVEN a placeholder or stale domain value remains
 - WHEN release verification runs
-- THEN the harness fails and the release cannot proceed
-- AND the Play/App-Store hosted-privacy-URL entry is recorded as satisfied by the Pages URLs
+- THEN the harness fails and release cannot proceed
 
-## Non-Functional Requirements
+---
 
-### Pre-auth safety
-
-The opener and the URL map SHALL NOT import session, auth, or store modules; both MUST remain usable from pre-auth screens (sign-up) and authenticated screens (profile) alike.
-
-### Accessibility
-
-Every legal row and footer link SHALL expose an accessibility label resolved from the i18n keys of the active locale; labels MUST NOT be hardcoded literals.
-
-### Typecheck
-
-`pnpm typecheck` MUST pass with the new modules and the test harness in place.
-
-## Acceptance Gates
-
-1. `pnpm test` passes, including the wired `test:legal-links` harness.
-2. `pnpm typecheck` passes.
-3. Manual: Settings shows the Legal group between the main list and the danger zone; both rows open the active-locale URL in the external browser.
-4. Manual: sign-up footer shows both links pre-auth (fresh install, no session); taps open the external browser and return to the sign-up screen.
-5. Release: no `example.com` URL remains in the URL map once real URLs are provided (verify gate; user-owned hosting dependency surfaced).
-
-## Cross-References
-
-- REQ-2's es-419 fallback policy aligns with `app-i18n` REQ-2 and `spanish-regional-detection` (unsupported locales fall back, and the Spanish base is `es-419`).
-- REQ-5 extends the catalog structure defined in `app-i18n` REQ-1 and `locale-catalog-hierarchy` (five locales, `es-419` source of truth, namespace-per-file).
