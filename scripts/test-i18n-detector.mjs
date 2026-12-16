@@ -131,7 +131,9 @@ async function run() {
   // collapses to the single shipped variant (`fr-FR` / `it-IT`) — the same
   // shape as `pt`/`en`. Region variants (`fr-CA`, `it-CH`) and a bare tag MUST
   // NOT fall through to `en`; that would hand a French or Italian reader
-  // English copy. An unsupported language (`de-DE`) still falls back to `en`.
+  // English copy. German follows the same language-level rule: every `de-*`
+  // tag collapses to the single `de-DE` variant. An unsupported language
+  // (`ja-JP`) still falls back to `en`.
   await test('fr-FR → fr-FR', () => {
     assert.equal(mod.detectLocale('fr-FR'), 'fr-FR');
   });
@@ -160,8 +162,31 @@ async function run() {
     assert.equal(mod.detectLocale('it'), 'it-IT');
   });
 
-  await test('de-DE → en (unsupported language still falls back to default)', () => {
-    assert.equal(mod.detectLocale('de-DE'), 'en');
+  // German is a language-level mapping like French and Italian: there is one
+  // shipped variant (`de-DE`), so every region tag and the Apple underscore
+  // form collapse to it. No `de-AT`/`de-CH` locale exists.
+  await test('de-DE → de-DE', () => {
+    assert.equal(mod.detectLocale('de-DE'), 'de-DE');
+  });
+
+  await test('de-AT → de-DE (region variant collapses to the shipped German locale)', () => {
+    assert.equal(mod.detectLocale('de-AT'), 'de-DE');
+  });
+
+  await test('de-CH → de-DE', () => {
+    assert.equal(mod.detectLocale('de-CH'), 'de-DE');
+  });
+
+  await test('de-LI → de-DE', () => {
+    assert.equal(mod.detectLocale('de-LI'), 'de-DE');
+  });
+
+  await test('de_DE (underscore) → de-DE', () => {
+    assert.equal(mod.detectLocale('de_DE'), 'de-DE');
+  });
+
+  await test('bare de → de-DE', () => {
+    assert.equal(mod.detectLocale('de'), 'de-DE');
   });
 
   await test('undefined → en (default — no device locale available)', () => {
@@ -174,6 +199,10 @@ async function run() {
 
   await test('xx-XX → en (unknown tag falls through to default)', () => {
     assert.equal(mod.detectLocale('xx-XX'), 'en');
+  });
+
+  await test('ja-JP → en (unsupported language still falls back to default)', () => {
+    assert.equal(mod.detectLocale('ja-JP'), 'en');
   });
 
   console.log('\n[tests] detector surface\n');
@@ -191,6 +220,20 @@ async function run() {
     assert.equal(mod.PORTUGUESE_LOCALES.length, 2);
     assert.ok(mod.PORTUGUESE_LOCALES.includes('pt-BR'), 'must include the base pt-BR');
     assert.ok(mod.PORTUGUESE_LOCALES.includes('pt-PT'), 'must include the pt-PT override');
+  });
+
+  await test('SUPPORTED_LOCALES has nine entries with de-DE appended after it-IT', () => {
+    assert.deepEqual([...mod.SUPPORTED_LOCALES], [
+      'en',
+      'es-419',
+      'es-AR',
+      'es-ES',
+      'pt-BR',
+      'pt-PT',
+      'fr-FR',
+      'it-IT',
+      'de-DE',
+    ]);
   });
 
   console.log(`\n[tests] ${passed} passed, ${failed} failed`);

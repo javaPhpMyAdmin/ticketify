@@ -412,6 +412,50 @@ async function run() {
     assert.equal(mod.detectLocale('it', 'CH'), 'it-IT');
   });
 
+  console.log('\n[tests] German language-level routing (single shipped variant)\n');
+
+  // German is NOT regionalized: there is one shipped variant (`de-DE`), so
+  // every region variant, the Apple underscore form, the bare tag and an
+  // explicit device region all collapse to it. No `de-AT`/`de-CH` locale
+  // exists; a German device must never fall through to English.
+  await test('de-DE → de-DE', () => {
+    assert.equal(mod.detectLocale('de-DE'), 'de-DE');
+  });
+
+  await test('de-AT → de-DE (no Austrian locale)', () => {
+    assert.equal(mod.detectLocale('de-AT'), 'de-DE');
+  });
+
+  await test('de-CH → de-DE (no Swiss locale)', () => {
+    assert.equal(mod.detectLocale('de-CH'), 'de-DE');
+  });
+
+  await test('de-LI → de-DE (no Liechtenstein locale)', () => {
+    assert.equal(mod.detectLocale('de-LI'), 'de-DE');
+  });
+
+  await test('de_DE (underscore) → de-DE', () => {
+    assert.equal(mod.detectLocale('de_DE'), 'de-DE');
+  });
+
+  await test('bare de → de-DE', () => {
+    assert.equal(mod.detectLocale('de'), 'de-DE');
+  });
+
+  for (const region of ['AT', 'CH', 'LI']) {
+    await test(`de + regionCode '${region}' → de-DE (explicit region is region-agnostic)`, () => {
+      assert.equal(mod.detectLocale('de', region), 'de-DE');
+    });
+  }
+
+  await test('SUPPORTED_LOCALES has de-DE but no de-AT/de-CH variant', () => {
+    assert.ok(mod.SUPPORTED_LOCALES.includes('de-DE'), 'de-DE must be supported');
+    assert.equal(mod.SUPPORTED_LOCALES.length, 9);
+    for (const tag of ['de-AT', 'de-CH', 'de-LI']) {
+      assert.ok(!mod.SUPPORTED_LOCALES.includes(tag), `${tag} must not be supported`);
+    }
+  });
+
   console.log('\n[tests] fallback chain (every chain ends in `en`)\n');
 
   await test('es-AR inherits es-419 then en', () => {
@@ -436,6 +480,10 @@ async function run() {
 
   await test('it-IT falls back only to en (no base language to inherit)', () => {
     assert.deepEqual(mod.FALLBACK_CHAIN['it-IT'], ['en']);
+  });
+
+  await test('de-DE falls back only to en (language-level locale has no base)', () => {
+    assert.deepEqual(mod.FALLBACK_CHAIN['de-DE'], ['en']);
   });
 
   await test('every supported locale terminates in the global default', () => {

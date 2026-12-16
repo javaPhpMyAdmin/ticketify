@@ -459,6 +459,70 @@ async function run() {
     assert.equal(fmt.formatMonthYear('es-AR', 'not-a-date'), 'not-a-date');
   });
 
+  // de-DE (German) locale contract — Slice A type-complete adapters.
+  // `SupportedLocale` now carries 'de-DE', so the formatter records must
+  // answer for it too. These pin the German values of the month/weekday/
+  // connector/relative-day tables WITHOUT changing format logic.
+  console.log('\n[tests] de-DE locale records (Slice A)\n');
+
+  await test('formatYearMonth short de-DE → "aug 2026"', () => {
+    assert.equal(fmt.formatYearMonth('de-DE', '2026-08'), 'aug 2026');
+  });
+
+  await test('formatYearMonth full + capitalize de-DE → "August 2026" (space connector)', () => {
+    assert.equal(
+      fmt.formatYearMonth('de-DE', '2026-08', { full: true, capitalize: true }),
+      'August 2026',
+    );
+  });
+
+  await test('formatYearMonth full + capitalize de-DE January → "Januar 2026"', () => {
+    assert.equal(
+      fmt.formatYearMonth('de-DE', '2026-01', { full: true, capitalize: true }),
+      'Januar 2026',
+    );
+  });
+
+  await test('formatYearMonth short de-DE December → "dez 2026"', () => {
+    assert.equal(fmt.formatYearMonth('de-DE', '2026-12'), 'dez 2026');
+  });
+
+  await test('shortMonthForLocale/fullMonthForLocale de-DE → German month names', () => {
+    assert.equal(fmt.shortMonthForLocale('de-DE', 8), 'aug');
+    assert.equal(fmt.fullMonthForLocale('de-DE', 8), 'august');
+    assert.equal(fmt.shortMonthForLocale('de-DE', 3), 'mär');
+    assert.equal(fmt.fullMonthForLocale('de-DE', 3), 'märz');
+  });
+
+  await test('weekday helpers de-DE → German weekday names/initials/short labels', () => {
+    assert.equal(fmt.fullWeekdayForLocale('de-DE', 1), 'Montag');
+    assert.equal(fmt.fullWeekdayForLocale('de-DE', 0), 'Sonntag');
+    assert.equal(fmt.weekdayShortForLocale('de-DE', 1), 'Mo');
+    assert.equal(fmt.weekdayInitialForLocale('de-DE', 1), 'M');
+  });
+
+  await test('formatDate de-DE → "Heute" for the same day', () => {
+    const todayISO = '2026-08-12';
+    const iso = new Date(2026, 7, 12, 14, 30).toISOString();
+    assert.equal(fmt.formatDate('de-DE', iso, { todayISO }), 'Heute');
+  });
+
+  await test('formatDate de-DE → "Gestern" for the previous day', () => {
+    const todayISO = '2026-08-12';
+    const iso = new Date(2026, 7, 11, 14, 30).toISOString();
+    assert.equal(fmt.formatDate('de-DE', iso, { todayISO }), 'Gestern');
+  });
+
+  await test('formatDate de-DE → "03 aug 2026" for an older day', () => {
+    const todayISO = '2026-08-12';
+    const iso = new Date(2026, 7, 3, 14, 30).toISOString();
+    assert.equal(fmt.formatDate('de-DE', iso, { todayISO }), '03 aug 2026');
+  });
+
+  await test('formatMonthYear de-DE date-only → "aug 2026"', () => {
+    assert.equal(fmt.formatMonthYear('de-DE', '2026-08-01'), 'aug 2026');
+  });
+
   console.log('\n[tests] localized scan-quota dialog\n');
 
   const QUOTA_COPY = {

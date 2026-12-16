@@ -8,11 +8,11 @@
  *      (which has already read the secure-store override + device
  *      locale by the time the provider mounts).
  *   2. Bundles the namespaces for each of `en` / `es-419` / `es-AR` /
- *      `es-ES` / `pt-BR` / `pt-PT` / `fr-FR` / `it-IT` from the JSON
- *      files. Metro packs the JSON via `resolveJsonModule` so there is
+ *      `es-ES` / `pt-BR` / `pt-PT` / `fr-FR` / `it-IT` / `de-DE` from the
+ *      JSON files. Metro packs the JSON via `resolveJsonModule` so there is
  *      no network fetch at boot (NFR-6).
  *   3. Configures the PER-LANGUAGE `fallbackLng` map (REQ-1) and
- *      `supportedLngs` matching the eight catalogs.
+ *      `supportedLngs` matching the nine catalogs.
  *
  * `react.useSuspense: false` is mandatory: Expo's runtime does not
  * suspend at this layer and would otherwise throw on first render. The
@@ -182,6 +182,7 @@ export const SUPPORTED_LOCALE_TAGS = [
   'pt-PT',
   'fr-FR',
   'it-IT',
+  'de-DE',
 ] as const;
 export type SupportedLocaleTag = (typeof SUPPORTED_LOCALE_TAGS)[number];
 
@@ -260,6 +261,7 @@ export const FALLBACK_LNG: Readonly<Record<SupportedLocaleTag, readonly string[]
     'pt-PT': ['pt-BR', 'en'],
     'fr-FR': ['en'],
     'it-IT': ['en'],
+    'de-DE': ['en'],
   } as const;
 
 /** Bundled resources — keyed by locale then namespace. */

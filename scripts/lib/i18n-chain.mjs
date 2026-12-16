@@ -44,7 +44,16 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /** Locale codes in the order the harnesses report them. */
-export const LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'fr-FR', 'it-IT'];
+export const LOCALES = [
+  'en',
+  'es-419',
+  'es-AR',
+  'es-ES',
+  'pt-BR',
+  'fr-FR',
+  'it-IT',
+  // de-DE lands in Slice B (catalog + wiring). Keep out of global harness LOCALES until then.
+];
 
 /** Per-language fallback chain. Must match `src/i18n/detector.ts`. */
 export const FALLBACK_CHAIN = {
@@ -55,6 +64,7 @@ export const FALLBACK_CHAIN = {
   'pt-BR': ['en'],
   'fr-FR': ['en'],
   'it-IT': ['en'],
+  // 'de-DE': ['en'], // Slice B
 };
 
 /** Locales whose catalog is allowed to be sparse. */
