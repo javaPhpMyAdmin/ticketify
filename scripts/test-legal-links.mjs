@@ -17,10 +17,10 @@
  * Sections:
  *   1. Opener contract (REQ-1) — resolve → true + exact URL; reject → false,
  *      no exception escapes; default opener uses the stub `openBrowserAsync`.
- *   2. Legal URL map (REQ-2) — exactly two documents × nine locales (18
- *      entries), all values `https:`; the hosted contract (REQ-7) is pinned
- *      to the exact GitHub Pages URLs — `example.com` anywhere in the map
- *      FAILS the suite.
+ *   2. Legal URL map (REQ-2) — exactly two documents × every shipped locale
+ *      (derived from `URL_LOCALE_TAGS.length`), all values `https:`; the hosted
+ *      contract (REQ-7) is pinned to exact GitHub Pages URLs — `example.com`
+ *      anywhere in the map FAILS the suite.
  *   3. Resolver fallback (REQ-2) — known locale wins; unknown/empty locales
  *      AND inherited-prototype keys ('constructor', '__proto__', 'toString')
  *      fall back to `en` via an own-property guard; an unknown document
@@ -28,8 +28,8 @@
  *      MOVED from `es-AR` to `en` when Spanish regionalized: `es-AR` is now
  *      a sparse voseo override, so terminating a fallback chain there would
  *      hand a Brazilian or Japanese reader Argentine copy.
- *   4. Catalog parity (REQ-5) — settings/auth key sets identical across the
- *      five locales; every legal key exists and is a non-empty string.
+ *   4. Catalog parity (REQ-5) — settings/auth key sets identical across all
+ *      shipped locales; every legal key exists and is a non-empty string.
  *
  * Usage: pnpm test:legal-links  (or: node scripts/test-legal-links.mjs)
  */
@@ -210,8 +210,7 @@ async function run() {
   legalMod = await load('src/lib/legal-urls.js');
   // Every `SupportedLocale` key the URL map carries. `pt-PT` has no hosted
   // mirror of its own but still appears in the map pointing at the `en` URL;
-  // `fr-FR` and `it-IT` point at their own hosted mirrors. `de-DE` falls back
-  // to `en` in Slice A until the hosted de-DE mirror lands in Slice B/C.
+  // `fr-FR`, `it-IT`, and `de-DE` point at their own hosted mirrors.
   const URL_LOCALE_TAGS = [
     'en',
     'es-419',
@@ -280,8 +279,8 @@ async function run() {
       // French and Italian have their own hosted mirrors.
       'fr-FR': 'https://javaPhpMyAdmin.github.io/ticketify/legal/fr-FR/privacy/',
       'it-IT': 'https://javaPhpMyAdmin.github.io/ticketify/legal/it-IT/privacy/',
-      // de-DE hosted mirror lands in Slice B/C; Slice A falls back to en.
-      'de-DE': 'https://javaPhpMyAdmin.github.io/ticketify/legal/en/privacy/',
+      // de-DE ships its own hosted mirror.
+      'de-DE': 'https://javaPhpMyAdmin.github.io/ticketify/legal/de-DE/privacy/',
     },
     terms: {
       'es-419': 'https://javaPhpMyAdmin.github.io/ticketify/legal/es-419/terms/',
@@ -294,8 +293,8 @@ async function run() {
       // French and Italian have their own hosted mirrors.
       'fr-FR': 'https://javaPhpMyAdmin.github.io/ticketify/legal/fr-FR/terms/',
       'it-IT': 'https://javaPhpMyAdmin.github.io/ticketify/legal/it-IT/terms/',
-      // de-DE hosted mirror lands in Slice B/C; Slice A falls back to en.
-      'de-DE': 'https://javaPhpMyAdmin.github.io/ticketify/legal/en/terms/',
+      // de-DE ships its own hosted mirror.
+      'de-DE': 'https://javaPhpMyAdmin.github.io/ticketify/legal/de-DE/terms/',
     },
   };
 
@@ -367,19 +366,17 @@ async function run() {
     );
   });
 
-  await test('legalUrlFor("privacy","de-DE") → the en privacy URL (Slice A: no de-DE mirror yet)', () => {
-    // de-DE catalog/mirror lands in Slice B/C. Until then, fall back to en so we
-    // do not ship a broken hosted legal link (same safety rule as pt-PT).
+  await test('legalUrlFor("privacy","de-DE") → the de-DE privacy URL (own hosted mirror)', () => {
     assert.equal(
       legalMod.legalUrlFor('privacy', 'de-DE'),
-      legalMod.LEGAL_URLS.privacy.en,
+      legalMod.LEGAL_URLS.privacy['de-DE'],
     );
   });
 
-  await test('legalUrlFor("terms","de-DE") → the en terms URL (Slice A: no de-DE mirror yet)', () => {
+  await test('legalUrlFor("terms","de-DE") → the de-DE terms URL (own hosted mirror)', () => {
     assert.equal(
       legalMod.legalUrlFor('terms', 'de-DE'),
-      legalMod.LEGAL_URLS.terms.en,
+      legalMod.LEGAL_URLS.terms['de-DE'],
     );
   });
 
@@ -446,11 +443,10 @@ async function run() {
 
   console.log('\n[tests] section 4 — catalog parity (REQ-5)\n');
 
-  // Section 4 measures CATALOGS ON DISK, not the legal URL map. `de-DE` is
-  // wired in Slice A (URLs + types) but its 18 namespace files land in Slice
-  // B, so it is excluded from catalog parity until that data exists. This
-  // keeps PR 1 green without pulling Slice B catalog data forward.
-  const LOCALE_TAGS = LOCALES.filter((locale) => locale !== 'de-DE');
+  // Section 4 measures CATALOGS ON DISK, not the legal URL map. `de-DE`
+  // catalog files now land in Slice B, so it participates in catalog parity
+  // together with the other shipped locales.
+  const LOCALE_TAGS = LOCALES;
   // RESOLVED, not raw. `es-AR`/`es-ES` are sparse overrides; reading their
   // files directly reports the legal keys as MISSING when a user plainly
   // sees them inherited from the `es-419` base.
@@ -539,6 +535,16 @@ async function run() {
       privacyPolicy: 'Informativa sulla privacy',
       termsConditions: 'Termini e condizioni',
     },
+    'pt-PT': {
+      legalSectionTitle: 'LEGAL',
+      privacyPolicy: 'Política de privacidade',
+      termsConditions: 'Termos e condições',
+    },
+    'de-DE': {
+      legalSectionTitle: 'RECHTLICHES',
+      privacyPolicy: 'Datenschutzerklärung',
+      termsConditions: 'Nutzungsbedingungen',
+    },
   };
   // `es-419` is the tú-form BASE. `es-ES` resolves its connectors from that
   // base (Peninsular Spanish has no voseo, so the tú form is correct there);
@@ -573,6 +579,14 @@ async function run() {
       signUpLegalPrefix: "Continuando accetti l' ",
       signUpLegalAnd: ' e i ',
     },
+    'pt-PT': {
+      signUpLegalPrefix: 'Ao registares-te aceitas a ',
+      signUpLegalAnd: ' e os ',
+    },
+    'de-DE': {
+      signUpLegalPrefix: 'Mit der Anmeldung akzeptieren Sie die ',
+      signUpLegalAnd: ' und die ',
+    },
   };
 
   await test('settings legal values match the per-locale golden table', () => {
@@ -601,7 +615,7 @@ async function run() {
     }
   });
 
-  await test('signUpLegalPrefix/signUpLegalAnd end with a space in all five locales', () => {
+  await test('signUpLegalPrefix/signUpLegalAnd end with a space in all shipped locales', () => {
     for (const locale of LOCALE_TAGS) {
       const auth = readCatalog(locale, 'auth');
       for (const key of ['signUpLegalPrefix', 'signUpLegalAnd']) {

@@ -170,6 +170,24 @@ import itITLegal from './locales/it-IT/legal.json';
 import itITOnboarding from './locales/it-IT/onboarding.json';
 import itITBootSplash from './locales/it-IT/bootSplash.json';
 import itITCategories from './locales/it-IT/categories.json';
+import deDECommon from './locales/de-DE/common.json';
+import deDETabs from './locales/de-DE/tabs.json';
+import deDESettingsLanguage from './locales/de-DE/settingsLanguage.json';
+import deDEAuth from './locales/de-DE/auth.json';
+import deDESettings from './locales/de-DE/settings.json';
+import deDETickets from './locales/de-DE/tickets.json';
+import deDEReceipts from './locales/de-DE/receipts.json';
+import deDEHousehold from './locales/de-DE/household.json';
+import deDEAnalytics from './locales/de-DE/analytics.json';
+import deDEErrors from './locales/de-DE/errors.json';
+import deDEA11y from './locales/de-DE/a11y.json';
+import deDECurrency from './locales/de-DE/currency.json';
+import deDEDate from './locales/de-DE/date.json';
+import deDEPro from './locales/de-DE/pro.json';
+import deDELegal from './locales/de-DE/legal.json';
+import deDEOnboarding from './locales/de-DE/onboarding.json';
+import deDEBootSplash from './locales/de-DE/bootSplash.json';
+import deDECategories from './locales/de-DE/categories.json';
 import { useLocaleStore } from './stores/useLocaleStore';
 
 /** Every locale the catalog ships, in `lng` form (matches JSON folder names). */
@@ -425,6 +443,26 @@ export const RESOURCES = {
     onboarding: itITOnboarding,
     bootSplash: itITBootSplash,
     categories: itITCategories,
+  },
+  'de-DE': {
+    common: deDECommon,
+    tabs: deDETabs,
+    settingsLanguage: deDESettingsLanguage,
+    auth: deDEAuth,
+    settings: deDESettings,
+    tickets: deDETickets,
+    receipts: deDEReceipts,
+    household: deDEHousehold,
+    analytics: deDEAnalytics,
+    errors: deDEErrors,
+    a11y: deDEA11y,
+    currency: deDECurrency,
+    date: deDEDate,
+    pro: deDEPro,
+    legal: deDELegal,
+    onboarding: deDEOnboarding,
+    bootSplash: deDEBootSplash,
+    categories: deDECategories,
   },
 } as const;
 

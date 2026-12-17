@@ -2,15 +2,15 @@
 /**
  * Node harness for the `bootSplash` namespace i18n key set.
  *
- * Mirrors `scripts/test-i18n-onboarding-keys.mjs`: asserts three
- * contracts on the bootSplash catalogs (resolved via fallback chains;
- * `es-AR` and `es-ES` are sparse overrides over `es-419`):
+ * Mirrors `scripts/test-i18n-onboarding-keys.mjs`: asserts contracts on the
+ * bootSplash catalogs (resolved via fallback chains; `es-AR`/`es-ES` are sparse
+ * overrides over `es-419`, `pt-PT` over `pt-BR`):
  *
- *   1. PARITY — all five locales have IDENTICAL key sets.
+ *   1. PARITY — every locale in the shared LOCALES chain has an IDENTICAL key set.
  *   2. PRESENCE — every key the splash redesign consumes exists in
- *      every locale as a non-empty value (loadingA11y, tagline,
- *      statusLoadingFinancial, statusSyncingTickets, statusReadyToScan,
- *      versionBadge).
+ *      every locale in the shared LOCALES chain as a non-empty value (loadingA11y,
+ *      tagline, statusLoadingFinancial, statusSyncingTickets,
+ *      statusReadyToScan, versionBadge).
  *   3. STABLE SHAPES — the status keys stay aligned so an in-place string
  *      refactor ships red.
  *
@@ -19,7 +19,7 @@
  * Note: brief preference was to extend the onboarding parity helper
  * (no new harness) but the onboarding file is hardcoded to the
  * `onboarding` namespace; a sibling focused file mirrored its shape
- * here for bootSplash parity. Each file is <60 lines.
+ * here for bootSplash parity.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -69,7 +69,7 @@ const REQUIRED_KEYS = [
 
 console.log('\n[tests] bootSplash catalog parity\n');
 
-test('top-level key sets are identical across all five locales', () => {
+test('top-level key sets are identical across every locale in the shared LOCALES chain', () => {
   const catalogs = Object.fromEntries(
     LOCALES.map((l) => [l, readCatalog(l, 'bootSplash')]),
   );
@@ -85,7 +85,7 @@ test('top-level key sets are identical across all five locales', () => {
   );
 });
 
-test('every required bootSplash key exists as a non-empty string in all five locales', () => {
+test('every required bootSplash key exists as a non-empty string in every locale in the shared LOCALES chain', () => {
   for (const locale of LOCALES) {
     const catalog = readCatalog(locale, 'bootSplash');
     for (const key of REQUIRED_KEYS) {
@@ -145,7 +145,7 @@ test('status keys are semantic, not positional (each value reflects its key in e
   const CASES = [
     ['statusLoadingFinancial', ['financial', 'financiero', 'financeiro', 'finan', 'carregando', 'cargando', 'loading', 'chargement', 'espace', 'finanziario', 'spazio']],
     ['statusSyncingTickets', ['ticket', 'sincronizando', 'syncing', 'synchronisation', 'sincronizzazione', 'ricevute']],
-    ['statusReadyToScan', ['ready', 'pronto', 'listo', 'prêt']],
+    ['statusReadyToScan', ['ready', 'pronto', 'listo', 'prêt', 'bereit']],
   ];
   for (const locale of LOCALES) {
     const catalog = readCatalog(locale, 'bootSplash');

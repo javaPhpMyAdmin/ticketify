@@ -7,15 +7,15 @@
  * regenerates the committed mirrors — no compile step, no drift between what
  * is tested and what ships.
  *
- * `__emitLegalMirrors({ root, outRoot })` reads the SHIPPED legal catalogs
+ * `__emitLegalMirrors({ root, outRoot })` reads shipped legal catalogs
  * straight from disk (`src/i18n/locales/{locale}/legal.json`) and emits a
  * Markdown mirror for every (locale × document) under
  * `{outRoot}/{locale}/{doc}.md`. The function is deterministic by
  * construction: no timestamps, no reading order that isn't pinned by the
  * shipped catalog, no platform-dependent line endings (explicit `\n` joins,
  * `trimEnd()` + a single trailing newline) — so generation is byte-stable
- * (F7) and the committed mirrors under `docs/legal/` are exactly what a
- * fresh `node scripts/generate-legal-markdown.mjs` produces.
+ * (F7) and committed mirrors under `docs/legal/` are exactly what a fresh
+ * `node scripts/generate-legal-markdown.mjs` produces.
  *
  * The mirror format carries every contract the harness asserts:
  *   - an H1 declaring document type + locale (F6);
@@ -37,12 +37,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolveNamespace } from './lib/i18n-chain.mjs';
 
-// Seven locales. `es-AR` and `es-ES` are SPARSE regional overrides, so their
-// mirrors are emitted from the RESOLVED catalog (`locale → chain → en`) —
-// which is what a hosted reader would be shown. Emitting the raw file would
-// produce an empty document for every key the region legitimately inherits.
-// Seven locales ship hosted mirrors; pt-PT intentionally resolves to `en`.
-const MIRROR_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'fr-FR', 'it-IT'];
+// Hosted legal mirrors cover every shipped locale except pt-PT (pt-PT
+// intentionally resolves to `en` in LEGAL_URLS). Sparse overrides (es-AR,
+// es-ES) are emitted from the RESOLVED catalog (`locale → chain → en`) so the
+// mirror reflects what a reader sees, not the raw sparse file.
+const MIRROR_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'fr-FR', 'it-IT', 'de-DE'];
 const MIRROR_DOCS = ['privacy', 'terms'];
 const DOC_LABELS = { privacy: 'Privacy', terms: 'Terms' };
 
@@ -53,14 +52,56 @@ const DOC_LABELS = { privacy: 'Privacy', terms: 'Terms' };
  */
 export const LEGAL_VERSION = '2026-09-26';
 
+const UNSAFE_LEGAL_VALUE_PATTERNS = [
+  { name: 'raw html/script tag', re: /<\s*\/?\s*(script|html|iframe|object|embed|form|img|svg|style|link|meta|body|head)\b/i },
+  { name: 'javascript: URL scheme', re: /\bjavascript\s*:/i },
+  { name: 'data:text/html URL scheme', re: /\bdata\s*:\s*text\/html/i },
+];
+
+function collectStringLeaves(node, path = '', out = []) {
+  if (typeof node === 'string') {
+    out.push({ path, value: node });
+    return out;
+  }
+  if (Array.isArray(node)) {
+    node.forEach((item, index) => collectStringLeaves(item, `${path}[${index}]`, out));
+    return out;
+  }
+  if (node && typeof node === 'object') {
+    for (const [key, value] of Object.entries(node)) {
+      collectStringLeaves(value, path ? `${path}.${key}` : key, out);
+    }
+  }
+  return out;
+}
+
+function assertSafeLegalCatalog(locale, catalog) {
+  for (const { path, value } of collectStringLeaves(catalog)) {
+    for (const { name, re } of UNSAFE_LEGAL_VALUE_PATTERNS) {
+      if (re.test(value)) {
+        throw new Error(
+          `[generate-legal-markdown] Unsafe legal content (${name}) in ${locale} at ${path}: ${JSON.stringify(value.slice(0, 120))}`,
+        );
+      }
+    }
+  }
+}
+
 /** Exact mirror emitter. Deterministic by construction (byte-stable F7). */
 export async function __emitLegalMirrors({ root, outRoot }) {
   const targetRoot = outRoot ?? join(root, 'docs', 'legal');
   const outDirs = [];
 
-  for (const locale of MIRROR_LOCALES) {
+  // Validate ALL locales up front. Validating inside the write loop below
+  // would refresh earlier locales first and leave a half-updated mirror tree
+  // whenever a later locale carried unsafe content (e.g. a pasted <script>).
+  const validatedCatalogs = MIRROR_LOCALES.map((locale) => {
     const catalog = resolveNamespace(locale, 'legal');
+    assertSafeLegalCatalog(locale, catalog);
+    return [locale, catalog];
+  });
 
+  for (const [locale, catalog] of validatedCatalogs) {
     const outDir = join(targetRoot, locale);
     mkdirSync(outDir, { recursive: true });
 

@@ -3,57 +3,43 @@
  * Dependency-free node harness for the in-app legal content slice
  * (legal-compliance U2, content L2/L3). Pattern: `scripts/test-legal-links.mjs`.
  *
- * The `legal` i18n namespace ships five locale catalogs
- * (`src/i18n/locales/<locale>/legal.json`, `es-419` = source of truth,
- * RESOLVED through each locale's fallback chain; `es-AR` and `es-ES` are
- * sparse regional overrides)
- * that define the Privacy Policy and Terms documents as section arrays.
- * The spec (legal-content REQ-2) requires: identical key sets across the
- * five catalogs and non-empty values everywhere — the parity contract that
- * the hosted Markdown mirrors (U3) will extend to disk files.
+ * The `legal` i18n namespace ships locale catalogs under
+ * `src/i18n/locales/<locale>/legal.json` (`es-419` = source of truth), resolved
+ * through each locale's fallback chain (sparse overrides: es-AR, es-ES). Legal
+ * mirrors exist for every locale except pt-PT (8 mirrored locales x 2 docs = 16
+ * mirrors; all 9 shipped locales are validated in catalog/URL contracts).
  *
  * Sections:
- *   1. Catalog parity — flattened `legal` ns key sets identical across the
- *      five locales; section-id order identical per document; every leaf
- *      string non-empty. A divergence must be REPORTED naming locale + key
- *      (REQ-2 "reports a failure naming the locale and key"), which the
- *      self-checks in section 2 prove against fabricated catalogs.
- *   2. Required section coverage — privacy and terms must contain the
- *      legally-required section ids (data collected, purposes, third
- *      parties Supabase/RevenueCat, retention, account deletion, rights,
- *      contact; terms: acceptance, service description, subscriptions,
- *      liability, changes, governing law, contact), each with a non-empty
- *      title and body. Draft-status consistency: if `draftNotice` exists
- *      the mirror must carry the DRAFT banner; if absent, the mirror must
- *      be FINAL. (fr-FR ships as draft in this interim slice.)
- *   3. Screen rendering — the `/legal/{privacy,terms}` routes render the
- *      CURRENT locale's document through `LegalScreen` (AD-1 static RG
- *      Text, no runtime fetch): document title, every section title +
- *      body for the active catalog, and a working back
- *      button whose label comes from the shipped es-AR common.json (F1).
- *      The locale-switch test refreshes the SAME mounted renderer (F2 —
- *      a remount could mask a snapshotting screen); fetch/XHR globals
- *      throw so a network-touching edit fails loudly (F3, REQ-4); two
- *      static contracts pin pre-auth reachability (F4, REQ-1); and the
- *      catalogs must keep cross-locale-distinct copy (F5) and unique
- *      section ids (F8).
+ *   1. Catalog parity — flattened `legal` ns key sets identical across locales;
+ *      section-id order identical per document; every leaf string non-empty. A
+ *      divergence must REPORT locale + key (REQ-2), proven by section 2b.
+ *   2. Required section coverage — privacy/terms required section ids present,
+ *      each with non-empty title/body. Draft-status consistency: locales with
+ *      `draftNotice` (fr-FR, it-IT, de-DE) are draft decks; others are final.
+ *      Draft-locale completeness checks are grouped together.
+ *   3. Screen rendering — `/legal/{privacy,terms}` render current locale via
+ *      `LegalScreen` (static RG Text, no runtime fetch): title/sections render,
+ *      back button uses shipped es-AR common.back (F1), same-renderer locale
+ *      refresh (F2), fetch/XHR globals throw (F3), pre-auth reachability (F4),
+ *      distinct copy (F5), unique section ids (F8).
+ *   4. Hosted mirrors — deterministic generator output and byte/section parity.
  *
- * The catalog checks read the JSON straight from disk (same parity
- * primitive as test-legal-links.mjs §4). The rendering section compiles
- * the routes + LegalScreen with hand-written test doubles
- * (scripts/test-stubs/) into a temp directory through an isolated
- * tsconfig (per-AD-5 harness pattern) and renders with react-test-renderer.
+ * Catalog checks read JSON from disk (same parity primitive as
+ * test-legal-links.mjs §4). Rendering compiles routes + LegalScreen with test
+ * doubles (scripts/test-stubs/) via isolated tsconfig and react-test-renderer.
  *
  * Usage: pnpm test:legal-content  (or: node scripts/test-legal-content.mjs)
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import Module from 'node:module';
 import { createRequire } from 'node:module';
@@ -238,17 +224,10 @@ const REQUIRED_TERMS_SECTIONS = [
 const DOCUMENTS = ['privacy', 'terms'];
 
 /**
- * Keys whose values MUST differ across all five locales (F5). A copy-paste
- * of the `es-419` bodies into en/pt-BR would still pass every
- * parity/coverage assert — these consent-gate strings (which U4/U5 render)
- * pin that each locale ships genuinely distinct copy.
- *
- * The draft notices used to be part of this list. They are gone as of the
- * 2026-09-26 bump, so the guard now rests entirely on the gate copy — which
- * is the stronger check anyway, because it is the copy a user actually
- * reads at the consent gate. All five must differ: the regions are genuine
- * variants (`es-ES` "Aceptación de documentos legales", `es-AR` "Aceptá
- * nuestros documentos legales"), not aliases of the base.
+ * Keys whose values MUST differ across locales (F5). A copy-paste of
+ * `es-419` bodies into another locale would still pass parity/coverage
+ * asserts — these consent-gate strings (rendered by U4/U5) pin genuinely
+ * distinct copy. All locales must differ where the copy is a real variant.
  */
 const LOCALE_DISTINCT_KEYS = [
   'consentGateTitle',
@@ -283,7 +262,7 @@ async function run() {
     assert.equal(diff, '', diff || undefined);
   });
 
-  await test('every legal.json leaf value is a non-empty string in all five locales', () => {
+  await test('every legal.json leaf value is a non-empty string in all locales', () => {
     for (const locale of LOCALE_TAGS) {
       const empties = emptyStringLeaves(catalogs[locale]);
       assert.deepEqual(
@@ -321,7 +300,7 @@ async function run() {
   // F8: a duplicated id would break React keys (LegalScreen renders
   // `sections.map((s) => <View key={s.id} …>)`) and would make U4/U5
   // acceptance records ambiguous — each document must use unique ids.
-  await test('every section id is unique within its document in all five locales (F8)', () => {
+  await test('every section id is unique within its document in all locales (F8)', () => {
     for (const locale of LOCALE_TAGS) {
       for (const doc of DOCUMENTS) {
         const ids = sectionIds(catalogs[locale], doc);
@@ -337,7 +316,7 @@ async function run() {
 
   console.log('\n[tests] section 2 — required section coverage + draft marker\n');
 
-  await test('privacy covers every required section in all five locales', () => {
+  await test('privacy covers every required section in all locales', () => {
     for (const locale of LOCALE_TAGS) {
       const ids = sectionIds(catalogs[locale], 'privacy');
       for (const required of REQUIRED_PRIVACY_SECTIONS) {
@@ -349,7 +328,7 @@ async function run() {
     }
   });
 
-  await test('terms covers every required section in all five locales', () => {
+  await test('terms covers every required section in all locales', () => {
     for (const locale of LOCALE_TAGS) {
       const ids = sectionIds(catalogs[locale], 'terms');
       for (const required of REQUIRED_TERMS_SECTIONS) {
@@ -361,7 +340,7 @@ async function run() {
     }
   });
 
-  await test('every section has a non-empty title AND body in all five locales', () => {
+  await test('every section has a non-empty title AND body in all locales', () => {
     for (const locale of LOCALE_TAGS) {
       for (const doc of DOCUMENTS) {
         for (const section of catalogs[locale][doc].sections) {
@@ -380,9 +359,9 @@ async function run() {
   });
 
   // Draft-status consistency: some locales ship FINAL decks (no draftNotice),
-  // others (fr-FR/it-IT interim) ship DRAFT decks (draftNotice present). Both are
+  // others (fr-FR/it-IT/de-DE interim) ship DRAFT decks (draftNotice present). Both are
   // valid as long as the catalog and mirror agree (mirrors asserted in §4).
-  const EXPECTED_DRAFT_LOCALES = new Set(['fr-FR', 'it-IT']);
+  const EXPECTED_DRAFT_LOCALES = new Set(['fr-FR', 'it-IT', 'de-DE']);
 
   await test('draftNotice presence matches expected draft/final status per locale', () => {
     for (const locale of LOCALE_TAGS) {
@@ -746,14 +725,15 @@ async function run() {
   // ───────────────────────────────────────────────────────────────────
   // Section 4 — hosted mirror (SDD U3: generate-legal-markdown.mjs)
   // ───────────────────────────────────────────────────────────────────
-  // REQ-2 (U3) "the hosts mirror the same three documents, one per locale,
-  // byte-stable with the in-app catalogs": a static generator
-  // (scripts/generate-legal-markdown.mjs) reads the SHIPPED legal catalogs
-  // from disk and emits six Markdown mirrors under docs/legal/
-  // (docs/legal/<locale>/{privacy,terms}.md). The mirrors are
-  // COMMITTED so GitHub Pages can serve them without a runtime renderer.
+  // REQ-2 (U3): mirrors match shipped legal catalogs, byte-stable.
+  // A static generator (scripts/generate-legal-markdown.mjs) reads SHIPPED
+  // legal catalogs from disk and emits Markdown mirrors under
+  // docs/legal/<locale>/{privacy,terms}.md for every mirrored locale
+  // (all shipped locales except pt-PT; pt-PT intentionally resolves to en).
+  // Mirrors are COMMITTED so GitHub Pages can serve them without a runtime
+  // renderer.
   //
-  // Three contracts are pinned here:
+  // Contracts pinned here:
   //   F6  mirror EXISTS for every (locale × document) and parses as a
   //       non-empty markdown document carrying the locale + document type.
   //   F7  each mirror is BYTE-IDENTICAL to a FRESH generation emitted to a
@@ -771,7 +751,8 @@ async function run() {
   console.log('\n[tests] section 4 — hosted mirrors (U3, REQ-2 byte-stable with in-app)\n');
 
   const DOCS_ROOT = join(root, 'docs', 'legal');
-  const MIRROR_LOCALES = LOCALES;
+  // pt-PT intentionally has no hosted mirror (resolves to en). Mirrors match generator.
+  const MIRROR_LOCALES = LOCALES.filter((l) => l !== 'pt-PT');
   const MIRROR_DOCS = ['privacy', 'terms'];
 
   const generateLegalMarkdown = async (outDirOverride) => {
@@ -791,7 +772,7 @@ async function run() {
   const mirrorExists = (locale, doc) =>
     existsSync(mirrorPath(locale, doc));
 
-  await test('ten mirrors exist on disk for every (locale × document) and carry type+locale in their title (F6)', () => {
+  await test('mirrors exist for every mirrored locale x document and carry type+locale in title (F6)', () => {
     for (const locale of MIRROR_LOCALES) {
       for (const doc of MIRROR_DOCS) {
         const file = mirrorPath(locale, doc);
@@ -831,6 +812,60 @@ async function run() {
       }
     } finally {
       rmSync(freshRoot, { recursive: true, force: true });
+    }
+  });
+
+  await test('unsafe content in a LATER locale aborts generation before ANY mirror is written', async () => {
+    // Atomicity guard: validation must cover every locale BEFORE the first
+    // write. Poison de-DE (last MIRROR_LOCALES entry) in a disposable copy;
+    // a generator that validates inside its write loop would already have
+    // refreshed en/es-419/... by the time it throws.
+    const sandboxRoot = mkdtempSync(join(tmpRoot, 'legal-mirror-atomic-'));
+    const sandboxScripts = join(sandboxRoot, 'scripts');
+    const sandboxLocales = join(sandboxRoot, 'src', 'i18n', 'locales');
+    const sandboxOut = join(sandboxRoot, 'mirrors');
+    try {
+      mkdirSync(join(sandboxScripts, 'lib'), { recursive: true });
+      cpSync(
+        join(root, 'scripts', 'generate-legal-markdown.mjs'),
+        join(sandboxScripts, 'generate-legal-markdown.mjs'),
+      );
+      cpSync(
+        join(root, 'scripts', 'lib', 'i18n-chain.mjs'),
+        join(sandboxScripts, 'lib', 'i18n-chain.mjs'),
+      );
+      mkdirSync(sandboxLocales, { recursive: true });
+      cpSync(join(root, 'src', 'i18n', 'locales'), sandboxLocales, { recursive: true });
+
+      const poisoned = join(sandboxLocales, 'de-DE', 'legal.json');
+      const catalog = JSON.parse(readFileSync(poisoned, 'utf8'));
+      catalog.privacy.sections[0].body += ' <script>alert(1)</script>';
+      writeFileSync(poisoned, `${JSON.stringify(catalog, null, 2)}\n`);
+
+      const sandboxGenerator = await import(
+        pathToFileURL(join(sandboxScripts, 'generate-legal-markdown.mjs')).href
+      );
+      await assert.rejects(
+        () => sandboxGenerator.__emitLegalMirrors({ root: sandboxRoot, outRoot: sandboxOut }),
+        /Unsafe legal content \(raw html\/script tag\) in de-DE/,
+      );
+      assert.equal(
+        existsSync(join(sandboxOut, 'en', 'privacy.md')),
+        false,
+        'unsafe de-DE content must not leave an already-written en mirror behind',
+      );
+      assert.equal(
+        existsSync(join(sandboxOut, 'it-IT', 'terms.md')),
+        false,
+        'unsafe de-DE content must not leave an already-written it-IT mirror behind',
+      );
+      assert.equal(
+        existsSync(sandboxOut),
+        false,
+        'no mirror output directory may be created when validation fails',
+      );
+    } finally {
+      rmSync(sandboxRoot, { recursive: true, force: true });
     }
   });
 

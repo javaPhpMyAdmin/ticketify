@@ -7,7 +7,7 @@
  * (`src/i18n/locales/<locale>/pro.json`) and RESOLVED through each
  * locale's fallback chain:
  *
- *   1. PARITY — all five locales expose an IDENTICAL key set (REQ-1: locale
+ *   1. PARITY — all shipped locales expose an IDENTICAL key set (REQ-1: locale
  *      parity across the i18n catalogs).
  *   2. PRESENCE — the slice C ADDED keys (intro caption, trial pill,
  *      benefit labels) exist in every locale as non-empty strings.
@@ -30,11 +30,11 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '..');
-// Resolution, not the file. `es-AR` and `es-ES` are SPARSE regional
-// overrides over the neutral `es-419` base, so a raw read of
-// `es-AR/pro.json` sees 10 keys where the app renders the full catalog. Every
-// assertion below is about what a reader SEES, so every read resolves
-// `locale → chain → en` exactly like i18next does.
+// Resolution, not the file. `es-AR`, `es-ES`, and `pt-PT` are SPARSE regional
+// overrides (pt-PT inherits from pt-BR), so raw reads can miss inherited keys.
+// Assertions below are about what a reader SEES, so every read resolves through
+// the locale fallback chain (e.g. pt-PT expectations are resolved values, often
+// pt-BR fallbacks, not necessarily explicit pt-PT leaves).
 import { LOCALES, resolveNamespace } from './lib/i18n-chain.mjs';
 
 let passed = 0;
@@ -164,25 +164,23 @@ const REMOVED_PRO_KEYS = [
 
 console.log('\n[tests] section 1 — pro.json catalog parity (REQ-1)\n');
 
-test('pro.json key sets are identical across the three locales', () => {
+test('pro.json key sets are identical across all shipped locales', () => {
   const catalogs = Object.fromEntries(
     LOCALES.map((l) => [l, readCatalog(l, 'pro')]),
   );
-  assert.equal(
-    keySet(catalogs.en),
-    keySet(catalogs['es-AR']),
-    'pro parity: en vs es-AR',
-  );
-  assert.equal(
-    keySet(catalogs['pt-BR']),
-    keySet(catalogs['es-AR']),
-    'pro parity: pt-BR vs es-AR',
-  );
+  const expected = keySet(catalogs.en);
+  for (const locale of LOCALES) {
+    assert.equal(
+      keySet(catalogs[locale]),
+      expected,
+      `pro parity: en vs ${locale}`,
+    );
+  }
 });
 
 console.log('\n[tests] section 2 — slice-C ADDED pro keys present in all locales\n');
 
-test('every added pro key exists as a non-empty string in all five locales', () => {
+test('every added pro key exists as a non-empty string in all shipped locales', () => {
   for (const locale of LOCALES) {
     const catalog = readCatalog(locale, 'pro');
     for (const key of ADDED_PRO_KEYS) {
@@ -238,6 +236,8 @@ test('planAnnualTrialChip is the literal "14 DÍAS GRATIS" shape per locale (no 
     'pt-BR': '14 DIAS GRÁTIS',
     'fr-FR': '14 JOURS GRATUITS',
     'it-IT': '14 GIORNI GRATUITI',
+    'pt-PT': '14 DIAS GRÁTIS',
+    'de-DE': '14 TAGE KOSTENLOS',
   };
   for (const locale of LOCALES) {
     const catalog = readCatalog(locale, 'pro');
@@ -262,6 +262,8 @@ test('planMonthlyTrialChip is the literal "7 DÍAS GRATIS" shape per locale (no 
     'pt-BR': '7 DIAS GRÁTIS',
     'fr-FR': '7 JOURS GRATUITS',
     'it-IT': '7 GIORNI GRATUITI',
+    'pt-PT': '7 DIAS GRÁTIS',
+    'de-DE': '7 TAGE KOSTENLOS',
   };
   for (const locale of LOCALES) {
     const catalog = readCatalog(locale, 'pro');
@@ -286,6 +288,8 @@ test('planAnnualBillCaption is a literal with the hardcoded 14-day count (NO {{t
     'pt-BR': '14 dias de teste grátis',
     'fr-FR': "14 jours d'essai gratuit",
     'it-IT': '14 giorni di prova gratuita',
+    'pt-PT': '14 dias de teste gratuito',
+    'de-DE': '14-tägige kostenlose Testversion',
   };
   for (const locale of LOCALES) {
     const catalog = readCatalog(locale, 'pro');
@@ -310,6 +314,8 @@ test('planMonthlyTrialCaption keeps {{price}} interpolation, hardcodes "7 días"
     'pt-BR': '7 dias',
     'fr-FR': '7 jours',
     'it-IT': '7 giorni',
+    'pt-PT': '7 dias',
+    'de-DE': '7-tägige',
   };
   for (const locale of LOCALES) {
     const catalog = readCatalog(locale, 'pro');
