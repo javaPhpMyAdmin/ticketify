@@ -1,0 +1,37 @@
+{
+  "featureAccess": {
+    "generic": "Wir konnten Ihre Daten nicht laden. Versuchen Sie es erneut.",
+    "createHouseholdFallback": "Der Haushalt konnte nicht erstellt werden. Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut. Wenn das Problem weiterhin besteht, verlassen Sie Ihren aktuellen Haushalt und versuchen Sie es erneut.",
+    "createHouseholdProRequired": "Sie benötigen ein PRO-Abonnement (oder eine aktive Testversion), um einen Haushalt zu erstellen.",
+    "alreadyInHousehold": "Sie sind bereits in einem Haushalt. Verlassen Sie ihn, bevor Sie einen neuen erstellen.",
+    "tooManyInviteCodes": "Es sind bereits 3 aktive Codes vorhanden. Verwenden Sie das aktive oder warten Sie 24 Stunden.",
+    "inviteProRequired": "Zum Einladen benötigen Sie Pro. Aktivieren Sie Pro in Ihrem Profil.",
+    "inviteOwnerOnly": "Nur der Haushaltsinhaber kann Codes generieren.",
+    "inviteHouseholdFull": "Der Haushalt ist voll (maximal 5 Mitglieder).",
+    "joinAlreadyInHousehold": "Sie sind bereits in einem Haushalt. Verlassen Sie Ihren aktuellen, bevor Sie einem anderen beitreten.",
+    "joinInvalidCode": "Dieser Code ist ungültig oder abgelaufen. Bitten Sie den Haushaltsinhaber um einen neuen Code."
+  },
+  "manualForm": {
+    "store_required": "Geben Sie den Namen des Geschäfts ein",
+    "date_required": "Wählen Sie ein gültiges Datum",
+    "items_required": "Fügen Sie mindestens ein Element hinzu",
+    "quantity_invalid": "Die Menge muss eine ganze Zahl größer als Null sein",
+    "price_invalid": "Der Stückpreis darf nicht negativ sein",
+    "total_invalid": "Die Summe darf nicht negativ sein"
+  },
+  "scan": {
+    "readImage": "Wir konnten das Belegbild nicht lesen.",
+    "connection": "Wir konnten den Scandienst nicht erreichen. Versuchen Sie es erneut.",
+    "unavailable": "Das Scannen ist derzeit nicht verfügbar. Versuchen Sie es erneut.",
+    "generic": "Wir konnten die Quittung nicht bearbeiten. Versuchen Sie es erneut.",
+    "imageTooLarge": "Das Bild ist zu groß zum Verarbeiten. Verwenden Sie ein kleineres Foto.",
+    "timeout": "Der Scandienst hat zu lange gedauert. Versuchen Sie es erneut.",
+    "quotaExceeded": "Sie haben das monatliche Scanlimit ({{used}}/{{limit}}) erreicht.",
+    "unauthenticated": "Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.",
+    "badRequest": "Das Belegbild ist ungültig. Machen Sie ein weiteres Foto und versuchen Sie es erneut.",
+    "parseFailed": "Wir konnten die Quittung auf dem Bild nicht lesen. Machen Sie ein klareres Foto und versuchen Sie es erneut.",
+    "internal": "Beim Bearbeiten der Quittung ist ein Fehler aufgetreten. Versuchen Sie es erneut.",
+    "providerOverloaded": "Der Scandienst ist gerade beschäftigt. Versuchen Sie es in ein paar Sekunden noch einmal.",
+    "rateLimited": "Sie haben in der letzten Stunde zu viele Belege gescannt. Versuchen Sie es später noch einmal."
+  }
+}

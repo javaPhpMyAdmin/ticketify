@@ -1,0 +1,23 @@
+{
+  "ok": "OK",
+  "cancel": "Abbrechen",
+  "back": "Zurück",
+  "more": "Mehr",
+  "save": "Speichern",
+  "saveLoading": "Speichern…",
+  "loading": "Wird geladen…",
+  "retry": "Wiederholen",
+  "subscription": {
+    "daysRemaining_one": "Noch 1 Tag übrig",
+    "daysRemaining_other": "Noch {{count}} Tage"
+  },
+  "userFallback": "Benutzer",
+  "yes": "Ja",
+  "no": "Nein",
+  "paymentMethodCash": "Bargeld",
+  "paymentMethodCard": "Karte",
+  "paymentMethodApplePay": "Apple Pay",
+  "paymentMethodGooglePay": "Google Pay",
+  "paymentMethodTransfer": "Überweisung",
+  "paymentMethodOther": "Sonstige"
+}

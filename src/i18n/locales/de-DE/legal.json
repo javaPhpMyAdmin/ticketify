@@ -1,0 +1,127 @@
+{
+  "privacy": {
+    "title": "Datenschutzerklärung",
+    "sections": [
+      {
+        "id": "intro",
+        "title": "1. Einleitung",
+        "body": "Diese Datenschutzerklärung erläutert, welche Daten wir erheben, wenn Sie Ticketify nutzen, wie wir sie verwenden, mit wem wir sie teilen und welche Rechte Sie daran haben. Wir verkaufen Ihre personenbezogenen Daten nicht an Dritte."
+      },
+      {
+        "id": "dataCollected",
+        "title": "2. Welche Daten wir erheben",
+        "body": "Wir erheben Daten, die Sie uns direkt bereitstellen, wenn Sie ein Konto erstellen und Ticketify nutzen: Ihre E-Mail-Adresse, Ihren Namen (falls angegeben) sowie Belegdaten, die Sie einreichen (Geschäftsname, Kaufdatum, Beträge, Artikel und Fotos der Belege, die Sie hochladen). Wir erheben außerdem grundlegende technische Informationen, die für den Betrieb des Dienstes erforderlich sind, wie Gerätetyp und Betriebssystemversion."
+      },
+      {
+        "id": "purposes",
+        "title": "3. Zwecke der Verarbeitung",
+        "body": "Wir verwenden Ihre Daten, um Ticketify bereitzustellen und zu verbessern: Belegdaten zu extrahieren und zu organisieren, Ihren Ausgabenverlauf und Ihre Analysen anzuzeigen, Ihr Konto zu verwalten und Support zu leisten. Wir verwenden Ihre Daten nicht für Werbung und verkaufen sie nicht."
+      },
+      {
+        "id": "thirdParties",
+        "title": "4. Drittanbieter",
+        "body": "Ticketify nutzt vertrauenswürdige Drittanbieter, um den Dienst zu betreiben. Supabase (gehostete Datenbank und Authentifizierung) speichert Ihre Kontodaten und Beleginformationen sicher. RevenueCat verwaltet Abonnements und Kaufstatus. Diese Anbieter verarbeiten Daten nur in unserem Auftrag und gemäß ihren eigenen Datenschutzbedingungen. Wir geben Ihre personenbezogenen Daten nicht zu Werbezwecken an andere Dritte weiter."
+      },
+      {
+        "id": "retention",
+        "title": "5. Datenspeicherung",
+        "body": "Wir speichern Ihre personenbezogenen Daten, solange Ihr Konto aktiv ist. Wenn Sie Ihr Konto löschen, entfernen wir Ihre Kontodaten und Beleginhalte innerhalb eines angemessenen Zeitraums aus unseren aktiven Systemen, vorbehaltlich gesetzlicher Aufbewahrungspflichten oder berechtigter Sicherungszwecke."
+      },
+      {
+        "id": "accountDeletion",
+        "title": "6. Kontolöschung",
+        "body": "Sie können die Löschung Ihres Kontos jederzeit in den Einstellungen der App anfordern. Durch die Löschung werden Ihr Konto und die zugehörigen Belegdaten dauerhaft entfernt. Wenn Sie einer gemeinsamen Haushaltsgruppe angehören, klären Sie bitte vor der Löschung die Eigentümerschaft, damit der gemeinsame Zugriff nicht beeinträchtigt wird."
+      },
+      {
+        "id": "rights",
+        "title": "7. Ihre Rechte",
+        "body": "Je nach Ihrem Wohnort haben Sie möglicherweise Rechte in Bezug auf Ihre personenbezogenen Daten, einschließlich des Rechts auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit. Um diese Rechte auszuüben, kontaktieren Sie uns bitte über die unten angegebenen Kontaktdaten."
+      },
+      {
+        "id": "security",
+        "title": "8. Wie wir Ihre Daten schützen",
+        "body": "Wir setzen angemessene technische und organisatorische Maßnahmen ein, um Ihre Daten vor unbefugtem Zugriff, Verlust oder Missbrauch zu schützen. Keine Methode der Übertragung oder Speicherung ist vollständig sicher, aber wir arbeiten kontinuierlich daran, Ihre Informationen zu schützen."
+      },
+      {
+        "id": "transfers",
+        "title": "9. Internationale Datenübermittlungen",
+        "body": "Einige unserer Dienstleister verarbeiten Daten außerhalb Ihres Wohnsitzlandes. In solchen Fällen stützen wir uns auf angemessene Schutzmaßnahmen, die nach geltendem Recht erforderlich sind, um Ihre Daten zu schützen."
+      },
+      {
+        "id": "minors",
+        "title": "10. Minderjährige",
+        "body": "Ticketify richtet sich nicht an Kinder unter 13 Jahren (oder dem in Ihrer Region geltenden Mindestalter). Wir erheben wissentlich keine personenbezogenen Daten von Minderjährigen. Wenn Sie glauben, dass ein Minderjähriger uns Daten bereitgestellt hat, kontaktieren Sie uns bitte, damit wir diese löschen können."
+      },
+      {
+        "id": "policyChanges",
+        "title": "11. Änderungen dieser Richtlinie",
+        "body": "Wir können diese Datenschutzerklärung von Zeit zu Zeit aktualisieren. Wenn wir wesentliche Änderungen vornehmen, informieren wir Sie in der App oder über andere angemessene Wege. Die weitere Nutzung von Ticketify nach Inkrafttreten der Änderungen gilt als Zustimmung zur aktualisierten Richtlinie."
+      },
+      {
+        "id": "contact",
+        "title": "12. Kontakt",
+        "body": "Wenn Sie Fragen zu dieser Datenschutzerklärung oder zur Verarbeitung Ihrer Daten haben, kontaktieren Sie uns bitte unter support@ticketify.app."
+      }
+    ],
+    "draftNotice": "ENTWURF — Diese Übersetzung dient nur zur Information und muss vor der Veröffentlichung rechtlich geprüft werden."
+  },
+  "terms": {
+    "title": "Nutzungsbedingungen",
+    "sections": [
+      {
+        "id": "acceptance",
+        "title": "1. Annahme der Bedingungen",
+        "body": "Durch die Erstellung eines Kontos oder die Nutzung von Ticketify stimmen Sie diesen Nutzungsbedingungen und unserer Datenschutzerklärung zu. Wenn Sie nicht zustimmen, nutzen Sie den Dienst bitte nicht."
+      },
+      {
+        "id": "serviceDescription",
+        "title": "2. Beschreibung des Dienstes",
+        "body": "Ticketify ist eine App zur Erfassung und Organisation von Belegen. Sie können Belege scannen oder manuell eingeben, um Ausgaben zu verfolgen, Analysen einzusehen und Ihre Daten zu exportieren. Einige Funktionen sind möglicherweise nur im Rahmen eines kostenpflichtigen Abos verfügbar."
+      },
+      {
+        "id": "account",
+        "title": "3. Ihr Konto",
+        "body": "Sie sind dafür verantwortlich, die Zugangsdaten Ihres Kontos vertraulich zu behandeln und für alle Aktivitäten in Ihrem Konto zu sorgen. Sie dürfen die App nicht für illegale Aktivitäten nutzen oder falsche Informationen beziehungsweise Daten Dritter ohne deren Zustimmung hochladen. Sie dürfen Pro-Funktionen nicht reverse-engineern, automatisiert auslesen oder weiterverkaufen."
+      },
+      {
+        "id": "subscriptions",
+        "title": "4. Abonnements und Zahlungen",
+        "body": "Ticketify kann kostenlose und kostenpflichtige Tarife anbieten. Kostenpflichtige Abos werden über den App Store oder Google Play abgerechnet und verlängern sich automatisch, sofern sie nicht mindestens 24 Stunden vor Ablauf des aktuellen Zeitraums gekündigt werden. Sie können Ihr Abo in den Einstellungen Ihres Kontos im jeweiligen Store verwalten."
+      },
+      {
+        "id": "license",
+        "title": "5. Nutzungslizenz",
+        "body": "Wir gewähren Ihnen eine eingeschränkte, nicht ausschließliche, nicht übertragbare Lizenz zur Nutzung der App gemäß diesen Bedingungen. Sie behalten alle Rechte an den von Ihnen hochgeladenen Inhalten (Belegfotos, Ausgabendaten); durch das Hochladen gewähren Sie uns eine eingeschränkte Lizenz, diese ausschließlich zur Bereitstellung des Dienstes für Sie zu speichern und zu verarbeiten. Sie dürfen die App oder ihre Inhalte nicht kopieren, ändern, verbreiten oder kommerziell nutzen."
+      },
+      {
+        "id": "liability",
+        "title": "6. Haftungsbeschränkung",
+        "body": "Ticketify wird „wie besehen“ bereitgestellt, soweit gesetzlich zulässig. Wir haften nicht für indirekte, zufällige oder Folgeschäden, die aus der Nutzung des Dienstes entstehen. Unsere Gesamthaftung ist auf den Betrag begrenzt, den Sie in den zwölf Monaten vor dem Ereignis für den Dienst gezahlt haben, soweit das Gesetz dies erlaubt."
+      },
+      {
+        "id": "changes",
+        "title": "7. Änderungen dieser Bedingungen",
+        "body": "Wir können diese Nutzungsbedingungen aktualisieren. Bei wesentlichen Änderungen informieren wir Sie in der App oder auf anderem angemessenem Weg. Wenn Sie Ticketify nach Inkrafttreten der Änderungen weiter nutzen, gelten die aktualisierten Bedingungen als akzeptiert."
+      },
+      {
+        "id": "governingLaw",
+        "title": "8. Anwendbares Recht",
+        "body": "Diese Bedingungen unterliegen dem anwendbaren Recht an Ihrem Wohnsitz, soweit zwingende Verbraucherschutzvorschriften nichts anderes vorsehen."
+      },
+      {
+        "id": "contact",
+        "title": "9. Kontakt",
+        "body": "Bei Fragen zu diesen Nutzungsbedingungen kontaktieren Sie uns bitte unter support@ticketify.app."
+      }
+    ],
+    "draftNotice": "ENTWURF — Diese Übersetzung dient nur zur Information und muss vor der Veröffentlichung rechtlich geprüft werden."
+  },
+  "consentGateTitle": "Datenschutz und Bedingungen prüfen",
+  "consentGateBody": "Bevor Sie fortfahren, lesen und akzeptieren Sie bitte unsere Datenschutzerklärung und Nutzungsbedingungen.",
+  "consentGateAccept": "Ich habe gelesen und akzeptiere",
+  "consentGateSignOut": "Abmelden",
+  "signUpConsentRequired": "Bitte stimmen Sie der Datenschutzerklärung und den Nutzungsbedingungen zu, um fortzufahren.",
+  "acceptanceErrorMessage": "Ihre Zustimmung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+  "legalScreenSignIn": "Anmelden",
+  "legalScreenSignInHint": "Melden Sie sich an, um Ihre Zustimmung zu verwalten."
+}

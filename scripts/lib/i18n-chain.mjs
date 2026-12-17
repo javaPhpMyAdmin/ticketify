@@ -50,9 +50,10 @@ export const LOCALES = [
   'es-AR',
   'es-ES',
   'pt-BR',
+  'pt-PT',
   'fr-FR',
   'it-IT',
-  // de-DE lands in Slice B (catalog + wiring). Keep out of global harness LOCALES until then.
+  'de-DE',
 ];
 
 /** Per-language fallback chain. Must match `src/i18n/detector.ts`. */
@@ -62,9 +63,10 @@ export const FALLBACK_CHAIN = {
   'es-AR': ['es-419', 'en'],
   'es-ES': ['es-419', 'en'],
   'pt-BR': ['en'],
+  'pt-PT': ['pt-BR', 'en'],
   'fr-FR': ['en'],
   'it-IT': ['en'],
-  // 'de-DE': ['en'], // Slice B
+  'de-DE': ['en'],
 };
 
 /** Locales whose catalog is allowed to be sparse. */

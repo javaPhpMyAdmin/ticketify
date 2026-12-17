@@ -2,11 +2,12 @@
 /**
  * Release-only legal draft gate.
  *
- * The default `pnpm test` suite intentionally stays green while the French
- * and Italian decks are DRAFT: their `draftNotice` leaves are part of the
- * interim catalog contract and must remain until human legal review signs
- * off. This gate is the release blocker: it fails as soon as ANY shipped
- * locale's resolved legal document still carries a non-empty `draftNotice`.
+ * The default `pnpm test` suite intentionally stays green while shipped draft
+ * legal decks (fr-FR, it-IT, de-DE) remain in DRAFT: their `draftNotice` leaves
+ * are part of the interim catalog contract and must remain until human legal
+ * review signs off. This gate is the release blocker: it fails as soon as ANY
+ * shipped locale's resolved legal document still carries a non-empty
+ * `draftNotice`.
  *
  * Run explicitly with `pnpm test:legal-release` (or the node command). It is
  * deliberately NOT chained into `pnpm test`.
@@ -22,6 +23,7 @@ const SHIPPED_LOCALES = [
   'pt-PT',
   'fr-FR',
   'it-IT',
+  'de-DE',
 ];
 const DOCUMENTS = ['privacy', 'terms'];
 

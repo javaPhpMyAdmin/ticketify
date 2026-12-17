@@ -1,30 +1,16 @@
 #!/usr/bin/env node
 /**
- * i18n catalog parity harness — the full-locale hierarchy contract.
+ * i18n catalog parity harness — locale hierarchy + catalog contract.
  *
- * Pins the shape of the Spanish locale family that
- * `i18n-spanish-regionalization` introduced:
+ * Pins the supported locale family and parity contract:
+ *   full locales (18 namespaces): en/es-419/pt-BR (975) + draft fr-FR/it-IT/de-DE (977)
+ *   sparse overrides: es-AR (75, es-419), es-ES (130, es-419), pt-PT (360, pt-BR)
+ *   fallback root: en
  *
- *   en / pt-BR          full catalogs (974 leaves, 18 namespaces)
- *   es-419              the Spanish BASE — full catalog, source of truth
- *   es-AR               sparse Rioplatense override (voseo)
- *   es-ES               sparse Peninsular override (perfect compounds + lexicon)
- *   fr-FR / it-IT       full catalogs, draft legal decks (+2 draftNotice leaves)
- *
- * 72 tests, composed as:
- *   R-1  full completeness (18 files / 974 leaves across en / es-419 / pt-BR / fr-FR / it-IT)
- *   R-1  identical key sets across en / es-419 / pt-BR / fr-FR / it-IT
- *   R-4  es-ES and es-AR key sets are subsets of es-419 (no invented keys)
- *   T3-1 sparse shape + PENINSULAR_EMPTY_NAMESPACES (7 namespaces pinned BY NAME)
- *   T3-2 46 value pins (PENINSULAR_LEAF_VALUE_SHA256) — one test per divergent leaf
- *   T3-3 the vosotros slot + ZERO voseo across all 129 es-ES leaves
- *   T3-4 es-AR anti-leak direction (voseo retained, Peninsular forms absent)
- *   T3-5 legal register pins + pasted-English-fragment scan
- *
- * The 46 es-ES value pins are SHA-256 over the exact UTF-8 value string. They
- * are deliberately content-addressed: a translator editing one leaf must
- * re-hash that leaf, which is the whole point — the override is a surgical
- * list of divergences, not a second translation.
+ * Coverage includes: full completeness/key-set parity, sparse override subset
+ * rules, pinned es-ES/es-AR divergence, pt-PT divergence, settingsLanguage
+ * label resolution across all shipped locales, draft legal deck structure, and
+ * a shared-chain contract guard (scripts/lib/i18n-chain.mjs).
  *
  * Usage: pnpm test:i18n-catalog-parity
  */
@@ -33,19 +19,18 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LOCALES as CHAIN_LOCALES, FALLBACK_CHAIN as CHAIN_FALLBACK } from './lib/i18n-chain.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '..');
 const localesDir = join(root, 'src', 'i18n', 'locales');
 const detectorPath = join(root, 'src', 'i18n', 'detector.ts');
 
-// de-DE is a full locale shipped in Slice B; keep it out of the "full completeness"
-// count gate until its catalog lands, but include it in shipped/label-resolution checks.
-const ALL_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'fr-FR', 'it-IT'];
-const FULL_LOCALES = ['en', 'es-419', 'pt-BR', 'fr-FR', 'it-IT'];
+// de-DE is a full locale shipped in Slice B (this slice).
+const ALL_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'fr-FR', 'it-IT', 'de-DE'];
+const FULL_LOCALES = ['en', 'es-419', 'pt-BR', 'fr-FR', 'it-IT', 'de-DE'];
 /** Every shipped locale, including sparse/override locales. */
-// de-DE is selectable in Slice A but its catalog dir lands in Slice B.
-const SHIPPED_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT', 'fr-FR', 'it-IT'];
+const SHIPPED_LOCALES = ['en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT', 'fr-FR', 'it-IT', 'de-DE'];
 
 /**
  * Per-locale fallback chain for the `settingsLanguage` label, kept local to
@@ -79,6 +64,7 @@ const PT_PT_LABEL_BY_LOCALE = {
   'pt-PT': 'Português (Portugal)',
   'fr-FR': 'Portugais (Portugal)',
   'it-IT': 'Portoghese (Portogallo)',
+  'de-DE': 'Portugiesisch (Portugal)',
 };
 
 /**
@@ -94,6 +80,7 @@ const FR_FR_LABEL_BY_LOCALE = {
   'pt-PT': 'Francês (França)',
   'fr-FR': 'Français (France)',
   'it-IT': 'Francese (Francia)',
+  'de-DE': 'Französisch (Frankreich)',
 };
 
 /**
@@ -109,6 +96,7 @@ const IT_IT_LABEL_BY_LOCALE = {
   'pt-PT': 'Italiano (Itália)',
   'fr-FR': 'Italien (Italie)',
   'it-IT': 'Italiano (Italia)',
+  'de-DE': 'Italienisch (Italien)',
 };
 
 /**
@@ -303,6 +291,27 @@ const PASTED_ENGLISH_FRAGMENTS = [
 const VOSEO_REGEX =
   /\b(vos|sos|acá|tenés|tenes|podés|podes|querés|queres|sabés|sabes|venís|vivís|cerrás|gastás|ahorrás|Ingresá|Aceptá|Tomá|Digitalizá|Clasificá|Visualizá|Exportá|Escribí|Elegí|Agregá|Probá|Reintentá|Volvé|Creá|Activá|Unite|uníte|Compartí|Pegá|Movela|Movelas|Cancelala|Cancelá|Desbloqueá|Suscribite|suscribite|confirmá|recordá|revisá|seguí|enviá|buscá|hacé|poné|andá|mirá|fijate|escribime|decime|pedime|probá|usá|dejá|pasá|mandá|salí|vení)\b/iu;
 
+/**
+ * Formal `Sie` register guard for the de-DE catalog.
+ *
+ * Matches only the unambiguous informal second-person forms (singular du/dein,
+ * plural euch/euer). Case-insensitive with word boundaries so sentence-initial
+ * "Du" is caught but substrings like "Duett"/"direkt" are not.
+ *
+ * "ihr/Ihr" is intentionally NOT matched: capitalized forms are the required
+ * formal possessive (Ihr/Ihre/Ihren/...), and lowercase forms can be a
+ * third-person plural possessive used in legal text.
+ */
+const DE_INFORMAL_PRONOUN_RE =
+  /\b(du|dich|dir|dein|deine|deinen|deinem|deiner|deines|euch|euer|eure|euren|eurem|eurer|eures)\b/iu;
+
+/** First informal pronoun in a string, or `null` for formal register. */
+function findInformalGermanPronoun(value) {
+  const match = DE_INFORMAL_PRONOUN_RE.exec(value);
+  if (!match) return null;
+  return { label: 'informal second-person pronoun', token: match[0] };
+}
+
 let passed = 0;
 let failed = 0;
 
@@ -379,17 +388,29 @@ function resolveSettingsLanguageLabel(locale, key) {
 const sha256 = (value) => createHash('sha256').update(value, 'utf8').digest('hex');
 
 async function run() {
-  console.log('\n[i18n-parity] five-locale catalog hierarchy\n');
+  console.log('\n[i18n-parity] locale catalog hierarchy\n');
+
+  await test('shared i18n chain exposes every shipped locale (locale-chain guard)', () => {
+    assert.deepEqual([...CHAIN_LOCALES].sort(), [...SHIPPED_LOCALES].sort());
+    assert.deepEqual(Object.keys(CHAIN_FALLBACK).sort(), [...SHIPPED_LOCALES].sort());
+    for (const locale of SHIPPED_LOCALES) {
+      const chain = CHAIN_FALLBACK[locale];
+      assert.ok(Array.isArray(chain), `${locale} fallback chain must be an array`);
+      assert.ok(chain.includes('en'), `${locale} fallback chain must terminate at en`);
+    }
+    // Contract: removing a shipped locale from the shared chain must fail this harness.
+    assert.ok(CHAIN_LOCALES.includes('de-DE'), 'de-DE must be present in shared locale chain');
+  });
 
   // ── R-1: full completeness ────────────────────────────────────────────
-  await test('R-1 full completeness: en / es-419 / pt-BR / fr-FR / it-IT each ship 18 files / 975 leaves', () => {
+  await test('R-1 full completeness: full locales ship 18 files and pinned expanded-flatten totals', () => {
     for (const locale of FULL_LOCALES) {
       const files = localeFiles(locale);
       assert.equal(files.length, 18, `${locale} must ship 18 namespace files`);
       const leaves = fullLeafMap(locale);
-      // fr-FR/it-IT are interim draft decks: +2 draftNotice leaves (privacy/terms).
+      // fr-FR/it-IT/de-DE are draft decks: +2 draftNotice leaves (privacy/terms).
       // +1 for settingsLanguage.de-DE label key (only new leaf in existing catalogs).
-      const expected = locale === 'fr-FR' || locale === 'it-IT' ? 977 : 975;
+      const expected = (locale === 'fr-FR' || locale === 'it-IT' || locale === 'de-DE') ? 977 : 975;
       assert.equal(leaves.size, expected, `${locale} must ship exactly ${expected} leaves`);
     }
   });
@@ -399,8 +420,8 @@ async function run() {
     const baseKeys = [...maps.find(([l]) => l === 'es-419')[1].keys()].sort();
     for (const [locale, m] of maps) {
       const keys = [...m.keys()].sort();
-      if (locale === 'fr-FR' || locale === 'it-IT') {
-        // fr-FR/it-IT are interim draft decks: they carry the full base key set
+      if (locale === 'fr-FR' || locale === 'it-IT' || locale === 'de-DE') {
+        // fr-FR/it-IT/de-DE are draft decks: they carry the full base key set
         // plus two draftNotice leaves (privacy/terms). Those keys are removed
         // when legal review clears each draft (same as other locales' final state).
         for (const k of baseKeys) assert.ok(m.has(k), `${locale} missing base key ${k}`);
@@ -434,6 +455,10 @@ async function run() {
         comparisonLoading: 'Caricamento del confronto…',
         comparisonUnavailable: 'Confronto non disponibile',
       },
+      'de-DE': {
+        comparisonLoading: 'Vergleich wird geladen…',
+        comparisonUnavailable: 'Vergleich nicht verfügbar',
+      },
     };
     for (const locale of FULL_LOCALES) {
       const analytics = leafMap(locale, 'analytics');
@@ -454,6 +479,7 @@ async function run() {
       'pt-BR': 'Não foi possível encerrar a sessão. Tente novamente.',
       'fr-FR': 'Impossible de te déconnecter. Réessaie.',
       'it-IT': 'Non è stato possibile disconnetterti. Riprova.',
+      'de-DE': 'Abmeldung fehlgeschlagen. Bitte versuchen Sie es erneut.',
     };
     for (const locale of FULL_LOCALES) {
       assert.equal(
@@ -811,6 +837,7 @@ async function run() {
     }
   });
 
+
   await test('it-IT legal is a complete, fully translated 73-leaf document (draft)', () => {
     const base = leafMap('en', 'legal');
     const it = leafMap('it-IT', 'legal');
@@ -828,6 +855,132 @@ async function run() {
       assert.equal(typeof value, 'string', `it-IT/legal.json ${path} must be a string leaf`);
       assert.ok(value.trim().length > 0, `it-IT/legal.json ${path} must be a non-empty translation`);
     }
+  });
+
+  await test('de-DE legal is a complete, fully translated 73-leaf document (draft)', () => {
+    const base = leafMap('en', 'legal');
+    const de = leafMap('de-DE', 'legal');
+    const deJson = readJson('de-DE', 'legal');
+    // Draft deck: 73 content leaves (same as en) + draftNotice on privacy and terms.
+    assert.equal(de.size, 75, 'de-DE/legal.json must ship 73 content leaves + 2 draftNotice leaves');
+    for (const key of base.keys()) {
+      assert.ok(de.has(key), `de-DE/legal.json missing key ${key}`);
+    }
+    assert.equal(typeof deJson.privacy?.draftNotice, 'string', 'de-DE legal must carry a privacy draftNotice (draft deck)');
+    assert.ok(deJson.privacy.draftNotice.trim().length > 0, 'de-DE privacy.draftNotice must be non-empty');
+    assert.equal(typeof deJson.terms?.draftNotice, 'string', 'de-DE legal must carry a terms draftNotice (draft deck)');
+    assert.ok(deJson.terms.draftNotice.trim().length > 0, 'de-DE terms.draftNotice must be non-empty');
+    for (const [path, value] of de) {
+      assert.equal(typeof value, 'string', `de-DE/legal.json ${path} must be a string leaf`);
+      assert.ok(value.trim().length > 0, `de-DE/legal.json ${path} must be a non-empty translation`);
+    }
+  });
+
+
+  await test('formal-register detector self-check: formal Ihr stays valid, informal forms are caught', () => {
+    assert.equal(
+      findInformalGermanPronoun('Bitte melden Sie sich bei Ihrem Konto an.'),
+      null,
+      'formal Sie/Ihrem must not trip the de-DE guard',
+    );
+    assert.equal(
+      findInformalGermanPronoun('Ihre Rechnung steht bereit.'),
+      null,
+      'formal Ihre must not trip the de-DE guard',
+    );
+    assert.equal(
+      findInformalGermanPronoun('Das Duett-Verfahren läuft direkt.'),
+      null,
+      'substrings/brand-like words must not trip the guard',
+    );
+    assert.equal(
+      findInformalGermanPronoun('gemäß ihren eigenen Datenschutzbedingungen oder ihre Inhalte'),
+      null,
+      'third-person plural possessive ihre/ihren in shipped legal copy must not trip the guard',
+    );
+    assert.equal(
+      findInformalGermanPronoun('ihr Bericht ist bereit.'),
+      null,
+      'ambiguous ihr/Ihr must not be flagged (formal possessive / third-person plural)',
+    );
+    assert.deepEqual(
+      findInformalGermanPronoun('Bitte melde dich bei deinem Konto an.'),
+      { label: 'informal second-person pronoun', token: 'dich' },
+      'informal dich must be detected',
+    );
+    assert.deepEqual(
+      findInformalGermanPronoun('Du kannst das nicht nutzen.'),
+      { label: 'informal second-person pronoun', token: 'Du' },
+      'sentence-initial Du must be detected case-insensitively',
+    );
+    assert.deepEqual(
+      findInformalGermanPronoun('Wir senden euch eine E-Mail.'),
+      { label: 'informal second-person pronoun', token: 'euch' },
+      'informal plural euch must be detected',
+    );
+  });
+
+  await test('de-DE uses the formal Sie register in EVERY string value of every namespace', () => {
+    const findings = [];
+    for (const ns of localeFiles('de-DE')) {
+      for (const [path, value] of flatten(readJson('de-DE', ns))) {
+        if (typeof value !== 'string') continue;
+        const hit = findInformalGermanPronoun(value);
+        if (hit) {
+          findings.push(
+            `src/i18n/locales/de-DE/${ns}.json:${path} — ${hit.label} "${hit.token}" in ${JSON.stringify(value)}`,
+          );
+        }
+      }
+    }
+    assert.deepEqual(
+      findings,
+      [],
+      `informal German pronoun leaked into the formal de-DE catalog:\n${findings.join('\n')}`,
+    );
+  });
+
+  await test('interpolation-token extractor pins multi-token and literal-brace cases', () => {
+    assert.deepEqual(
+      [...interpolationTokens('{{amount}} und {{month}}')].sort(),
+      ['amount', 'month'],
+    );
+    assert.deepEqual(
+      [...interpolationTokens('Hallo {amount}, {{ name }} ist leer')].sort(),
+      ['name'],
+    );
+  });
+
+  await test('de-DE interpolation tokens match en for every shared key path', () => {
+    const drifts = [];
+    for (const ns of localeFiles('de-DE')) {
+      const base = leafMap('en', ns);
+      for (const [path, value] of leafMap('de-DE', ns)) {
+        if (typeof value !== 'string') continue;
+        const baseValue = base.get(path);
+        // Draft-only leaves (draftNotice) have no en counterpart by design.
+        if (typeof baseValue !== 'string') continue;
+        const expected = [...interpolationTokens(baseValue)].sort();
+        const actual = [...interpolationTokens(value)].sort();
+        if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+          drifts.push(
+            `src/i18n/locales/de-DE/${ns}.json:${path} has {${actual.join(', ')}} but en has {${expected.join(', ')}}`,
+          );
+        }
+      }
+    }
+    assert.deepEqual(
+      drifts,
+      [],
+      `de-DE interpolation-token drift vs en:\n${drifts.join('\n')}`,
+    );
+  });
+
+  await test('sparse locale totals remain pinned (pt-PT=360, es-ES=130, es-AR=75) and es-AR settingsLanguage stays {}', () => {
+    assert.equal(fullLeafMap('pt-PT').size, 360, 'pt-PT must ship exactly 360 expanded-flatten leaves');
+    assert.equal(fullLeafMap('es-ES').size, 130, 'es-ES must ship exactly 130 expanded-flatten leaves');
+    assert.equal(fullLeafMap('es-AR').size, 75, 'es-AR must ship exactly 75 expanded-flatten leaves');
+    assert.deepEqual(readJson('es-AR', 'settingsLanguage'), {}, 'es-AR/settingsLanguage.json must remain {} (inherits via es-419)');
   });
 
   await test('pt-PT legal is a complete, fully translated 73-leaf document', () => {

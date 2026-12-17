@@ -1,0 +1,14 @@
+{
+  "previous": "Zurück",
+  "next": "Als nächstes",
+  "close": "Schließen",
+  "selectDate": "Datum auswählen",
+  "dayPrefix": "Tag",
+  "futureBlocked": "Sie können kein zukünftiges Datum auswählen",
+  "maxToday": "Heute max",
+  "buyDate": "KAUFDATUM",
+  "categoryOfItem": "Kategorie von",
+  "renameItem": "Produktnamen bearbeiten",
+  "renameHint": "Tippen Sie, um den Namen zu ändern",
+  "openAnalytics": "Öffnen Sie Analytics"
+}
