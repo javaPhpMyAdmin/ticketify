@@ -51,6 +51,9 @@ export const LEGAL_URLS: Record<LegalDocument, Record<SupportedLocale, string>> 
     // every other mirrored locale); their URL is the locale's own path.
     'fr-FR': `${LEGAL_PAGES_BASE}/fr-FR/privacy/`,
     'it-IT': `${LEGAL_PAGES_BASE}/it-IT/privacy/`,
+    // de-DE mirror lands in Slice B/C. Point at `en` until hosted de-DE pages
+    // exist so PR 1 does not ship a broken legal link.
+    'de-DE': `${LEGAL_PAGES_BASE}/en/privacy/`,
   },
   terms: {
     'es-419': `${LEGAL_PAGES_BASE}/es-419/terms/`,
@@ -63,6 +66,8 @@ export const LEGAL_URLS: Record<LegalDocument, Record<SupportedLocale, string>> 
     // French and Italian point at their own hosted terms mirror.
     'fr-FR': `${LEGAL_PAGES_BASE}/fr-FR/terms/`,
     'it-IT': `${LEGAL_PAGES_BASE}/it-IT/terms/`,
+    // See privacy note: de-DE hosted mirror lands in Slice B/C.
+    'de-DE': `${LEGAL_PAGES_BASE}/en/terms/`,
   },
 };
 

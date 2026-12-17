@@ -189,6 +189,26 @@ async function run() {
     assert.equal(i18next.language, 'it-IT');
   });
 
+  await test('i18n.changeLanguage("de-DE") — German locale is selectable', async () => {
+    await i18next.changeLanguage('de-DE');
+    assert.equal(i18next.language, 'de-DE');
+  });
+
+  await test('config registers de-DE in supportedLngs with an en-only fallback', () => {
+    assert.deepEqual([...initMod.SUPPORTED_LOCALE_TAGS], [
+      'en',
+      'es-419',
+      'es-AR',
+      'es-ES',
+      'pt-BR',
+      'pt-PT',
+      'fr-FR',
+      'it-IT',
+      'de-DE',
+    ]);
+    assert.deepEqual(initMod.FALLBACK_LNG['de-DE'], ['en']);
+  });
+
   console.log('\n[tests] boot integrity (REQ-6)\n');
 
   await test(
@@ -336,17 +356,21 @@ async function run() {
   console.log('\n[tests] locale override — nine values (Phase 3 + fr-FR/it-IT slices)\n');
 
   await test(
-    'secure-store ALLOWED accepts pt-PT and rejects a tampered value',
+    'secure-store ALLOWED accepts pt-PT and de-DE, rejects a tampered value',
     async () => {
       const storageMod = await load('src/i18n/storage/localeSecureStore.js');
       // `pt-PT` is a legal override → it persists and reads back verbatim
       // (an unknown value would read back as `null`).
       await storageMod.setStoredOverride('pt-PT');
       assert.equal(await storageMod.getStoredOverride(), 'pt-PT');
+      // `de-DE` is now part of the ten-value union: it must persist and read
+      // back verbatim so a cold start keeps the user's German selection.
+      await storageMod.setStoredOverride('de-DE');
+      assert.equal(await storageMod.getStoredOverride(), 'de-DE');
       // A value outside the union (type is erased at runtime) reads back as
       // "no override" so a tampered/stale SecureStore value cannot render
       // raw keys — the device locale wins instead.
-      await storageMod.setStoredOverride('de-DE');
+      await storageMod.setStoredOverride('xx-XX');
       assert.equal(await storageMod.getStoredOverride(), null);
       // Leave the store with no meaningful override for later assertions.
       await storageMod.setStoredOverride('auto');
@@ -397,8 +421,20 @@ async function run() {
     await storeMod.useLocaleStore.getState().setOverride('auto');
   });
 
+  await test('store.setOverride("de-DE") makes de-DE active and persists it', async () => {
+    const storeMod = await load('src/i18n/stores/useLocaleStore.js');
+    const storageMod = await load('src/i18n/storage/localeSecureStore.js');
+    await storeMod.useLocaleStore.getState().setOverride('de-DE');
+    const state = storeMod.useLocaleStore.getState();
+    assert.equal(state.override, 'de-DE', 'override must be de-DE');
+    assert.equal(state.activeLocale, 'de-DE', 'active locale must be de-DE');
+    assert.equal(await storageMod.getStoredOverride(), 'de-DE', 'de-DE override must persist to secure-store');
+    assert.equal(i18next.language, 'de-DE', 'changeLanguage must run for de-DE');
+    await storeMod.useLocaleStore.getState().setOverride('auto');
+  });
+
   await test(
-    'language picker lists the nine override values in fixed order with label keys',
+    'language picker lists the ten override values in fixed order with label keys',
     () => {
       const langSrc = readFileSync(
         join(root, 'src', 'app', 'settings', 'language.tsx'),
@@ -413,8 +449,8 @@ async function run() {
       );
       assert.deepEqual(
         values,
-        ['auto', 'en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT', 'fr-FR', 'it-IT'],
-        'the picker must offer exactly the nine override values in fixed order',
+        ['auto', 'en', 'es-419', 'es-AR', 'es-ES', 'pt-BR', 'pt-PT', 'fr-FR', 'it-IT', 'de-DE'],
+        'the picker must offer exactly the ten override values in fixed order, with de-DE after it-IT',
       );
       for (const key of [
         'settingsLanguage:es-419',
@@ -422,6 +458,7 @@ async function run() {
         'settingsLanguage:pt-PT',
         'settingsLanguage:fr-FR',
         'settingsLanguage:it-IT',
+        'settingsLanguage:de-DE',
       ]) {
         assert.ok(
           langSrc.includes(`'${key}'`),
@@ -432,26 +469,46 @@ async function run() {
   );
 
   await test(
-    'settingsLanguage:pt-PT label resolves to non-raw copy in every shipped locale',
+    'settingsLanguage:it-IT label resolves to non-raw copy in every shipped locale',
     async () => {
       const expected = {
-        en: 'Portuguese (Portugal)',
-        'es-419': 'Portugués (Portugal)',
-        'es-AR': 'Portugués (Portugal)', // inherits via es-419
-        'es-ES': 'Portugués (Portugal)', // inherits via es-419
-        'pt-BR': 'Português (Portugal)',
-        'pt-PT': 'Português (Portugal)',
-        'fr-FR': 'Portugais (Portugal)',
-        'it-IT': 'Portoghese (Portogallo)',
+        en: 'Italian (Italy)',
+        'es-419': 'Italiano (Italia)',
+        'es-AR': 'Italiano (Italia)',
+        'es-ES': 'Italiano (Italia)',
+        'pt-BR': 'Italiano (Itália)',
+        'pt-PT': 'Italiano (Itália)',
+        'fr-FR': 'Italien (Italie)',
+        'it-IT': 'Italiano (Italia)',
       };
       for (const [locale, copy] of Object.entries(expected)) {
         await i18next.changeLanguage(locale);
-        const value = i18next.t('settingsLanguage:pt-PT');
-        assert.notEqual(value, 'settingsLanguage:pt-PT', `${locale} rendered a raw key`);
-        assert.equal(value, copy, `${locale} pt-PT label must resolve to "${copy}"`);
+        const value = i18next.t('settingsLanguage:it-IT');
+        assert.notEqual(value, 'settingsLanguage:it-IT', `${locale} rendered a raw key`);
+        assert.equal(value, copy, `${locale} it-IT label must resolve to "${copy}"`);
       }
     },
   );
+
+  await test('settingsLanguage:de-DE label resolves to non-raw copy in every shipped locale', async () => {
+    const expected = {
+      en: 'Deutsch',
+      'es-419': 'Deutsch',
+      'es-AR': 'Deutsch',
+      'es-ES': 'Deutsch',
+      'pt-BR': 'Deutsch',
+      'pt-PT': 'Deutsch',
+      'fr-FR': 'Deutsch',
+      'it-IT': 'Deutsch',
+      'de-DE': 'Deutsch',
+    };
+    for (const [locale, copy] of Object.entries(expected)) {
+      await i18next.changeLanguage(locale);
+      const value = i18next.t('settingsLanguage:de-DE');
+      assert.notEqual(value, 'settingsLanguage:de-DE', `${locale} rendered a raw key`);
+      assert.equal(value, copy, `${locale} de-DE label must resolve to "${copy}"`);
+    }
+  });
 
   await test('settingsLanguage:fr-FR label resolves to non-raw copy in every shipped locale', async () => {
     const expected = {
@@ -500,6 +557,25 @@ async function run() {
         i18next.t(`${probeNamespace}:probe`),
         'English fallback',
         'a key absent from it-IT must resolve through its FALLBACK_LNG entry to en',
+      );
+    } finally {
+      i18next.removeResourceBundle('en', probeNamespace);
+    }
+  });
+
+  await test('de-DE resolves a missing local key through the en fallback', async () => {
+    // The German catalog lands in the data slice. Slice A's contract is that
+    // the locale is registered, selectable and walks `en` for any key it
+    // does not carry — never a raw key and never a crash.
+    await i18next.changeLanguage('de-DE');
+    assert.equal(i18next.language, 'de-DE');
+    const probeNamespace = '__i18nDeFallbackProbeNs__';
+    i18next.addResource('en', probeNamespace, 'probe', 'English fallback');
+    try {
+      assert.equal(
+        i18next.t(`${probeNamespace}:probe`),
+        'English fallback',
+        'a key absent from de-DE must resolve through its FALLBACK_LNG entry to en',
       );
     } finally {
       i18next.removeResourceBundle('en', probeNamespace);

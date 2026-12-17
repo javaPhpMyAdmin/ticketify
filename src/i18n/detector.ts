@@ -2,7 +2,7 @@
  * Pure device-locale detector (REQ-2, NFR-4).
  *
  * Maps a BCP-47 language tag emitted by `expo-localization.getLocales()`
- * to one of the eight locales the app ships:
+ * to one of the nine locales the app ships:
  *
  *   pt-PT     → 'pt-PT'   (European Portuguese override)
  *   pt-*      → 'pt-BR'   (any other Portuguese tag, including bare pt)
@@ -12,6 +12,7 @@
  *   es-*      → 'es-419'  (neutral Latin-American Spanish — THE SPANISH BASE)
  *   fr-*      → 'fr-FR'   (any French tag, including bare fr / fr-CA)
  *   it-*      → 'it-IT'   (any Italian tag, including bare it / it-CH)
+ *   de-*      → 'de-DE'   (any German tag, including bare de / de-AT / de_DE)
  *   anything else → 'en' (the global fallback per REQ-1)
  *
  * `undefined`, empty string, and unknown tags all collapse to `'en'`.
@@ -57,7 +58,8 @@ export type SupportedLocale =
   | 'pt-BR'
   | 'pt-PT'
   | 'fr-FR'
-  | 'it-IT';
+  | 'it-IT'
+  | 'de-DE';
 
 /** Every shipped locale, in the order `config.ts` registers them. */
 export const SUPPORTED_LOCALES: readonly SupportedLocale[] = [
@@ -69,6 +71,7 @@ export const SUPPORTED_LOCALES: readonly SupportedLocale[] = [
   'pt-PT',
   'fr-FR',
   'it-IT',
+  'de-DE',
 ] as const;
 
 /**
@@ -208,10 +211,10 @@ export function resolveRegionCode(
  *   fall back to `DEFAULT_LOCALE`.
  * @param regionCode - Optional `getLocales()[i].regionCode`. Used to
  *   disambiguate Spanish (`es-AR` vs `es-ES` vs `es-419`) and Portuguese
- *   (`pt-PT` vs `pt-BR`); ignored for `en-*`, `fr-*`, and `it-*`, which each
- *   have a single shipped variant.
+ *   (`pt-PT` vs `pt-BR`); ignored for `en-*`, `fr-*`, `it-*`, and `de-*`,
+ *   which each have a single shipped variant.
  * @returns One of `'en' | 'es-419' | 'es-AR' | 'es-ES' | 'pt-BR' | 'pt-PT' |
- *   'fr-FR' | 'it-IT'`.
+ *   'fr-FR' | 'it-IT' | 'de-DE'`.
  */
 export function detectLocale(
   languageTag: string | undefined,
@@ -237,6 +240,11 @@ export function detectLocale(
       // Italian has a single shipped variant; every `it-*` tag (it-CH, bare
       // it, unknown regions) collapses to it.
       return 'it-IT';
+    case 'de':
+      // German has a single shipped variant; every `de-*` tag (de-AT, de-CH,
+      // bare de, unknown regions) collapses to it. No regional German catalog
+      // exists, so the explicit regionCode is deliberately ignored.
+      return 'de-DE';
     case 'es':
       switch (resolveRegionCode(region, regionCode)?.toLowerCase()) {
         case 'ar':
@@ -604,4 +612,5 @@ export const FALLBACK_CHAIN: Readonly<Record<SupportedLocale, readonly string[]>
     'pt-PT': ['pt-BR', 'en'],
     'fr-FR': ['en'],
     'it-IT': ['en'],
+    'de-DE': ['en'],
   } as const;

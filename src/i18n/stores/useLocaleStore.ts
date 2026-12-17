@@ -17,8 +17,8 @@
  *      `activeLocale` from `expo-localization.getLocales()[0].languageTag`
  *      via `detectLocale()` (which also receives `regionCode`, so a
  *      Spanish device resolves to `es-AR`, `es-ES` or the `es-419` base).
- *      A stored override of `'en' | 'es-419' | 'es-AR' | 'es-ES' |
- *      'pt-BR' | 'pt-PT' | 'fr-FR' | 'it-IT'` wins outright.
+  *      A stored override of `'en' | 'es-419' | 'es-AR' | 'es-ES' |
+  *      'pt-BR' | 'pt-PT' | 'fr-FR' | 'it-IT' | 'de-DE'` wins outright.
  *
  *   3. The user picks a language in `Settings → Idioma`. `setOverride()`
  *      writes the new value to secure-store, swaps the in-memory
@@ -40,11 +40,11 @@ import { detectLocale, type SupportedLocale } from '../detector';
 import { getStoredOverride, setStoredOverride } from '../storage/localeSecureStore';
 
 /**
- * The NINE legal override values, matching `LocaleOverride` in this store
+ * The TEN legal override values, matching `LocaleOverride` in this store
  * and the `ALLOWED` set in `localeSecureStore`.
  *
- * `'auto'` is not a locale — it defers to the device. The other eight are
- * exactly the eight catalogs `config.ts` bundles; adding a locale to the
+ * `'auto'` is not a locale — it defers to the device. The other nine are
+ * exactly the nine catalogs `config.ts` bundles; adding a locale to the
  * catalog REQUIRES adding it here, or a user's pick would be discarded
  * on the next cold start as an unknown value.
  */
@@ -57,7 +57,8 @@ export type LocaleOverride =
   | 'pt-BR'
   | 'pt-PT'
   | 'fr-FR'
-  | 'it-IT';
+  | 'it-IT'
+  | 'de-DE';
 
 interface LocaleState {
   /** User's manual override; `'auto'` defers to the device locale. */

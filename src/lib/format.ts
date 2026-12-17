@@ -24,7 +24,8 @@ export type FormatDateLocale =
   | 'pt-BR'
   | 'pt-PT'
   | 'fr-FR'
-  | 'it-IT';
+  | 'it-IT'
+  | 'de-DE';
 
 /** Optional knobs for `formatDate` / `formatRelativeDay`. The
  *  `todayISO` argument is what makes "Hoy" / "Today" / "Hoje" work:
@@ -603,6 +604,38 @@ export const MONTHS_FULL_IT: readonly string[] = [
   'dicembre',
 ];
 
+/** German (de-DE) short month names. */
+export const MONTHS_SHORT_DE: readonly string[] = [
+  'jan',
+  'feb',
+  'mär',
+  'apr',
+  'mai',
+  'jun',
+  'jul',
+  'aug',
+  'sep',
+  'okt',
+  'nov',
+  'dez',
+];
+
+/** German (de-DE) full month names (lowercase, the standard for `de`). */
+export const MONTHS_FULL_DE: readonly string[] = [
+  'januar',
+  'februar',
+  'märz',
+  'april',
+  'mai',
+  'juni',
+  'juli',
+  'august',
+  'september',
+  'oktober',
+  'november',
+  'dezember',
+];
+
 /** Localized full-month lookup keyed by locale. */
 const MONTHS_FULL_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   en: MONTHS_FULL_EN,
@@ -613,6 +646,7 @@ const MONTHS_FULL_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   'pt-PT': MONTHS_FULL_PT_BR,
   'fr-FR': MONTHS_FULL_FR,
   'it-IT': MONTHS_FULL_IT,
+  'de-DE': MONTHS_FULL_DE,
 };
 
 /** Localized short-month lookup keyed by locale. */
@@ -625,6 +659,7 @@ const MONTHS_SHORT_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   'pt-PT': MONTHS_SHORT_PT_BR,
   'fr-FR': MONTHS_SHORT_FR,
   'it-IT': MONTHS_SHORT_IT,
+  'de-DE': MONTHS_SHORT_DE,
 };
 
 // ---------------------------------------------------------------------------
@@ -805,6 +840,39 @@ export const WEEKDAYS_SHORT_IT: readonly string[] = [
   'Sab',
 ];
 
+/** Full weekday names, Sun-first (0 = Sunday). German (de-DE). */
+export const WEEKDAYS_FULL_DE: readonly string[] = [
+  'Sonntag',
+  'Montag',
+  'Dienstag',
+  'Mittwoch',
+  'Donnerstag',
+  'Freitag',
+  'Samstag',
+];
+
+/** Single-letter weekday initials, Sun-first (0 = Sunday). German (de-DE). */
+export const WEEKDAYS_INITIAL_DE: readonly string[] = [
+  'S', // 0 Sunday
+  'M', // 1 Monday
+  'D', // 2 Tuesday
+  'M', // 3 Wednesday
+  'D', // 4 Thursday
+  'F', // 5 Friday
+  'S', // 6 Saturday
+];
+
+/** Short weekday labels, Sun-first (0 = Sunday). German (de-DE). */
+export const WEEKDAYS_SHORT_DE: readonly string[] = [
+  'So',
+  'Mo',
+  'Di',
+  'Mi',
+  'Do',
+  'Fr',
+  'Sa',
+];
+
 /** Localized full-weekday lookup keyed by locale (Sun-first / JS-day order). */
 const WEEKDAYS_FULL_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   en: WEEKDAYS_FULL_EN,
@@ -815,6 +883,7 @@ const WEEKDAYS_FULL_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   'pt-PT': WEEKDAYS_FULL_PT_BR,
   'fr-FR': WEEKDAYS_FULL_FR,
   'it-IT': WEEKDAYS_FULL_IT,
+  'de-DE': WEEKDAYS_FULL_DE,
 };
 
 /** Localized weekday-initial lookup keyed by locale (Sun-first / JS-day order). */
@@ -828,6 +897,7 @@ const WEEKDAYS_INITIAL_BY_LOCALE: Record<FormatDateLocale, readonly string[]> =
     'pt-PT': WEEKDAYS_INITIAL_PT_BR,
     'fr-FR': WEEKDAYS_INITIAL_FR,
     'it-IT': WEEKDAYS_INITIAL_IT,
+    'de-DE': WEEKDAYS_INITIAL_DE,
   };
 
 /** Localized short-weekday lookup keyed by locale (Sun-first / JS-day order). */
@@ -840,6 +910,7 @@ const WEEKDAYS_SHORT_BY_LOCALE: Record<FormatDateLocale, readonly string[]> = {
   'pt-PT': WEEKDAYS_SHORT_PT_BR,
   'fr-FR': WEEKDAYS_SHORT_FR,
   'it-IT': WEEKDAYS_SHORT_IT,
+  'de-DE': WEEKDAYS_SHORT_DE,
 };
 
 /** Localized full weekday name for a JS day index (0 = Sunday); '' when out of range. */
@@ -904,6 +975,7 @@ const FULL_MONTH_YEAR_CONNECTOR: Record<FormatDateLocale, string> = {
   'pt-PT': ' de ',
   'fr-FR': ' ',
   'it-IT': ' ',
+  'de-DE': ' ',
 };
 
 /**
@@ -1091,6 +1163,7 @@ const RELATIVE_TODAY: Record<FormatDateLocale, string> = {
   'pt-PT': 'Hoje',
   'fr-FR': "Aujourd'hui",
   'it-IT': 'Oggi',
+  'de-DE': 'Heute',
 };
 
 /** Locale-keyed "yesterday" label. */
@@ -1103,6 +1176,7 @@ const RELATIVE_YESTERDAY: Record<FormatDateLocale, string> = {
   'pt-PT': 'Ontem',
   'fr-FR': 'Hier',
   'it-IT': 'Ieri',
+  'de-DE': 'Gestern',
 };
 
 /**

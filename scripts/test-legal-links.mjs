@@ -17,9 +17,10 @@
  * Sections:
  *   1. Opener contract (REQ-1) — resolve → true + exact URL; reject → false,
  *      no exception escapes; default opener uses the stub `openBrowserAsync`.
- *   2. Legal URL map (REQ-2) — exactly two documents × five locales, all
- *      values `https:`; the hosted contract (REQ-7) is pinned to the exact
- *      GitHub Pages URLs — `example.com` anywhere in the map FAILS the suite.
+ *   2. Legal URL map (REQ-2) — exactly two documents × nine locales (18
+ *      entries), all values `https:`; the hosted contract (REQ-7) is pinned
+ *      to the exact GitHub Pages URLs — `example.com` anywhere in the map
+ *      FAILS the suite.
  *   3. Resolver fallback (REQ-2) — known locale wins; unknown/empty locales
  *      AND inherited-prototype keys ('constructor', '__proto__', 'toString')
  *      fall back to `en` via an own-property guard; an unknown document
@@ -209,8 +210,8 @@ async function run() {
   legalMod = await load('src/lib/legal-urls.js');
   // Every `SupportedLocale` key the URL map carries. `pt-PT` has no hosted
   // mirror of its own but still appears in the map pointing at the `en` URL;
-  // `fr-FR` and `it-IT` each point at their own hosted mirror (same layout as
-  // every other mirrored locale).
+  // `fr-FR` and `it-IT` point at their own hosted mirrors. `de-DE` falls back
+  // to `en` in Slice A until the hosted de-DE mirror lands in Slice B/C.
   const URL_LOCALE_TAGS = [
     'en',
     'es-419',
@@ -220,6 +221,7 @@ async function run() {
     'pt-PT',
     'fr-FR',
     'it-IT',
+    'de-DE',
   ];
 
   await test('LEGAL_URLS holds exactly two documents: privacy and terms', () => {
@@ -238,6 +240,7 @@ async function run() {
       'pt-PT',
       'fr-FR',
       'it-IT',
+      'de-DE',
     ].sort();
     for (const doc of ['privacy', 'terms']) {
       assert.deepEqual(
@@ -277,6 +280,8 @@ async function run() {
       // French and Italian have their own hosted mirrors.
       'fr-FR': 'https://javaPhpMyAdmin.github.io/ticketify/legal/fr-FR/privacy/',
       'it-IT': 'https://javaPhpMyAdmin.github.io/ticketify/legal/it-IT/privacy/',
+      // de-DE hosted mirror lands in Slice B/C; Slice A falls back to en.
+      'de-DE': 'https://javaPhpMyAdmin.github.io/ticketify/legal/en/privacy/',
     },
     terms: {
       'es-419': 'https://javaPhpMyAdmin.github.io/ticketify/legal/es-419/terms/',
@@ -289,6 +294,8 @@ async function run() {
       // French and Italian have their own hosted mirrors.
       'fr-FR': 'https://javaPhpMyAdmin.github.io/ticketify/legal/fr-FR/terms/',
       'it-IT': 'https://javaPhpMyAdmin.github.io/ticketify/legal/it-IT/terms/',
+      // de-DE hosted mirror lands in Slice B/C; Slice A falls back to en.
+      'de-DE': 'https://javaPhpMyAdmin.github.io/ticketify/legal/en/terms/',
     },
   };
 
@@ -360,6 +367,22 @@ async function run() {
     );
   });
 
+  await test('legalUrlFor("privacy","de-DE") → the en privacy URL (Slice A: no de-DE mirror yet)', () => {
+    // de-DE catalog/mirror lands in Slice B/C. Until then, fall back to en so we
+    // do not ship a broken hosted legal link (same safety rule as pt-PT).
+    assert.equal(
+      legalMod.legalUrlFor('privacy', 'de-DE'),
+      legalMod.LEGAL_URLS.privacy.en,
+    );
+  });
+
+  await test('legalUrlFor("terms","de-DE") → the en terms URL (Slice A: no de-DE mirror yet)', () => {
+    assert.equal(
+      legalMod.legalUrlFor('terms', 'de-DE'),
+      legalMod.LEGAL_URLS.terms.en,
+    );
+  });
+
   await test('legalUrlFor("privacy","") → the en privacy URL (empty fallback)', () => {
     assert.equal(
       legalMod.legalUrlFor('privacy', ''),
@@ -423,7 +446,11 @@ async function run() {
 
   console.log('\n[tests] section 4 — catalog parity (REQ-5)\n');
 
-  const LOCALE_TAGS = LOCALES;
+  // Section 4 measures CATALOGS ON DISK, not the legal URL map. `de-DE` is
+  // wired in Slice A (URLs + types) but its 18 namespace files land in Slice
+  // B, so it is excluded from catalog parity until that data exists. This
+  // keeps PR 1 green without pulling Slice B catalog data forward.
+  const LOCALE_TAGS = LOCALES.filter((locale) => locale !== 'de-DE');
   // RESOLVED, not raw. `es-AR`/`es-ES` are sparse overrides; reading their
   // files directly reports the legal keys as MISSING when a user plainly
   // sees them inherited from the `es-419` base.
