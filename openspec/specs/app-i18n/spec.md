@@ -2,22 +2,22 @@
 
 ## Purpose
 
-Ticketify mobile ships multilingual UI copy and locale-aware formatters across **six** locales in a base + sparse-override hierarchy: `en` (generic English), `es-419` (neutral Latin-American Spanish — the Spanish **base, source of truth, and runtime default**), `es-AR` (Rioplatense Spanish voseo override), `es-ES` (Peninsular Spanish `vosotros` override), `pt-BR` (Brazilian Portuguese base), and `pt-PT` (European Portuguese sparse override). `es-AR` and `es-ES` carry only the leaves that genuinely diverge from `es-419`; `pt-PT` carries only leaves that diverge from `pt-BR` plus a fully translated `legal` namespace. The catalog shape is specified by `locale-catalog-hierarchy`, and device-tag resolution by `spanish-regional-detection`. The capability covers device locale detection via `expo-localization`, a manual override persisted in `expo-secure-store` and surfaced through a Settings selector, CLDR `_one` / `_other` plural keys via i18next v26, and locale-aware formatters for dates, months, weekdays, time, percentages, and currency. Currency formatting follows a **hybrid policy**: the **currency code** drives the number grouping, decimals, and symbol (so `ARS`/`UYU` always render with LATAM grouping `.` thousands + `,` decimals, `USD`/`EUR` always render with international grouping `,` thousands + `.` decimals), while the **user's UI locale** drives string-based labels and any auxiliary text — `formatCurrency` is independent of `i18next.language` and takes the currency code as the formatting authority.
+Ticketify mobile ships multilingual UI copy and locale-aware formatters across **nine** locales in a base + sparse-override hierarchy: `en` (generic English), `es-419` (neutral Latin-American Spanish — the Spanish **base, source of truth, and runtime default**), `es-AR` (Rioplatense Spanish voseo override), `es-ES` (Peninsular Spanish `vosotros` override), `pt-BR` (Brazilian Portuguese base), `pt-PT` (European Portuguese sparse override), and the full `fr-FR`, `it-IT`, and `de-DE` catalogs. `es-AR` and `es-ES` carry only the leaves that genuinely diverge from `es-419`; `pt-PT` carries only leaves that diverge from `pt-BR` plus a fully translated `legal` namespace. The catalog shape is specified by `locale-catalog-hierarchy`, and device-tag resolution by `spanish-regional-detection`. The capability covers device locale detection via `expo-localization`, a manual override persisted in `expo-secure-store` and surfaced through a Settings selector, CLDR `_one` / `_other` plural keys via i18next v26, and locale-aware formatters for dates, months, weekdays, time, percentages, and currency. Currency formatting follows a **hybrid policy**: the **currency code** drives the number grouping, decimals, and symbol (so `ARS`/`UYU` always render with LATAM grouping `.` thousands + `,` decimals, `USD`/`EUR` always render with international grouping `,` thousands + `.` decimals), while the **user's UI locale** drives string-based labels and any auxiliary text — `formatCurrency` is independent of `i18next.language` and takes the currency code as the formatting authority.
 
-Out of scope (recap): grammatical-gender selectors; backend strings (none exist); locales beyond the six shipped (en / es-419 / es-AR / es-ES / pt-BR / pt-PT); right-to-left languages; `dayjs` / `date-fns` / `Intl` adoption; server-side locale-aware RPCs; a first-run onboarding language picker; a `profiles.locale` column; changing the default currency code — the default is `USD` and stays independent of UI language (NFR-7), and the seed, the region-derived default, and the no-backfill rule are owned by `currency-universality` REQ-3 / REQ-4 / REQ-5.
+Out of scope (recap): grammatical-gender selectors; backend strings (none exist); locales beyond the nine shipped (en / es-419 / es-AR / es-ES / pt-BR / pt-PT / fr-FR / it-IT / de-DE); right-to-left languages; `dayjs` / `date-fns` / `Intl` adoption; server-side locale-aware RPCs; a first-run onboarding language picker; a `profiles.locale` column; changing the default currency code — the default is `USD` and stays independent of UI language (NFR-7), and the seed, the region-derived default, and the no-backfill rule are owned by `currency-universality` REQ-3 / REQ-4 / REQ-5.
 
 ## Requirements
 
 ### REQ-1: Locale catalog and namespace structure
 
-The system SHALL ship **eight** locales — `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT`, `fr-FR`, `it-IT` — declared as `supportedLngs`. `es-419` SHALL remain the Spanish base and the first-launch default. The per-language `fallbackLng` map SHALL route `es-AR`/`es-ES` through `es-419`, `pt-PT` through `pt-BR`, and `fr-FR`/`it-IT` directly through `en` before the global `en` default. Locale files SHALL live under `src/i18n/locales/{tag}/` with **18** namespaces each: `common`, `tabs`, `settingsLanguage`, `auth`, `settings`, `tickets`, `receipts`, `household`, `analytics`, `errors`, `a11y`, `currency`, `date`, `pro`, `legal`, `onboarding`, `bootSplash`, `categories`. Key naming stays namespace-scoped and dotted; plurals stay `_one`/`_other`.
-(Previously: Six locales, no French/Italian directories, and the fallback map covered only Spanish and Portuguese regional routing.)
+The system SHALL ship **nine** locales — `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT`, `fr-FR`, `it-IT`, `de-DE` — declared as `supportedLngs`. `es-419` SHALL remain the Spanish base and the first-launch default. The per-language `fallbackLng` map SHALL route `es-AR`/`es-ES` through `es-419`, `pt-PT` through `pt-BR`, and `fr-FR`/`it-IT`/`de-DE` directly through `en` before the global `en` default. Locale files SHALL live under `src/i18n/locales/{tag}/` with **18** namespaces each: `common`, `tabs`, `settingsLanguage`, `auth`, `settings`, `tickets`, `receipts`, `household`, `analytics`, `errors`, `a11y`, `currency`, `date`, `pro`, `legal`, `onboarding`, `bootSplash`, `categories`. Key naming stays namespace-scoped and dotted; plurals stay `_one`/`_other`.
+(Previously: Eight locales, no German directory, and the fallback map covered only Spanish, Portuguese, French, and Italian routing.)
 
-#### Scenario: Eight locale directories exist
+#### Scenario: Nine locale directories exist
 
 - GIVEN the repository at rest
 - WHEN `src/i18n/locales/` is listed
-- THEN it contains exactly `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT`, `fr-FR`, `it-IT`
+- THEN it contains exactly `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT`, `fr-FR`, `it-IT`, `de-DE`
 
 #### Scenario: Fresh install still defaults to es-419
 
@@ -25,95 +25,83 @@ The system SHALL ship **eight** locales — `en`, `es-419`, `es-AR`, `es-ES`, `p
 - WHEN the app boots
 - THEN the active language is `es-419`
 
-#### Scenario: fr-FR falls back through en only
+#### Scenario: de-DE falls back through en only
 
-- GIVEN the active locale is `fr-FR` and a key is missing
+- GIVEN the active locale is `de-DE` and a key is missing
 - WHEN `t(key)` is called
 - THEN i18next walks `en` and does not throw
 
-#### Scenario: it-IT falls back through en only
+#### Scenario: Existing fr-FR and it-IT fallback unchanged
 
-- GIVEN the active locale is `it-IT` and a key is missing
+- GIVEN the active locale is `fr-FR` or `it-IT` and a key is missing
 - WHEN `t(key)` is called
 - THEN i18next walks `en` and does not throw
 
 #### Scenario: Each locale ships the same 18 namespaces
 
-- GIVEN each of the eight locale directories
+- GIVEN each of the nine locale directories
 - WHEN it is listed
 - THEN it contains the same 18 namespace files
 
 ### REQ-2: Device locale detection and fallback mapping
 
-The pure detector `detectLocale(languageTag, regionCode?)` SHALL return one of the eight supported locales. English `en-*` → `en`; Spanish `es-AR` → `es-AR`, `es-ES` → `es-ES`, every other `es-*` → `es-419`; Portuguese region `PT` → `pt-PT`, every other `pt-*` → `pt-BR`. **Any `fr-*` tag SHALL resolve to `fr-FR`** and **any `it-*` tag SHALL resolve to `it-IT`**, regardless of region (`fr-CA`, `fr-BE`, `it-CH` all collapse to the single shipped variant). Any other language, an empty tag, or a missing locale array SHALL fall back to `en`.
-(Previously: `fr-FR`, `it-IT`, and all `fr-*`/`it-*` tags fell back to `en`.)
+The pure detector `detectLocale(languageTag, regionCode?)` SHALL return one of the nine supported locales. English `en-*` → `en`; Spanish `es-AR` → `es-AR`, `es-ES` → `es-ES`, every other `es-*` → `es-419`; Portuguese region `PT` → `pt-PT`, every other `pt-*` → `pt-BR`. Any `fr-*` tag SHALL resolve to `fr-FR` and any `it-*` tag SHALL resolve to `it-IT`, regardless of region. **Any `de-*` tag and bare `de` SHALL resolve to `de-DE`**, regardless of region (`de-AT`, `de-CH`, `de-LI`, `de_DE` all collapse to the single shipped variant). Any other language, an empty tag, or a missing locale array SHALL fall back to `en`.
+(Previously: `de-DE` and all `de-*` tags fell back to `en`; French and Italian were the only non-Spanish/Portuguese language-level mappings.)
 
-#### Scenario: fr-FR resolves to fr-FR
+#### Scenario: de-DE resolves to de-DE
 
-- GIVEN `languageTag = 'fr-FR'`
+- GIVEN `languageTag = 'de-DE'`
 - WHEN `detectLocale` runs
-- THEN it returns `'fr-FR'`
+- THEN it returns `'de-DE'`
 
-#### Scenario: Any French region resolves to fr-FR
+#### Scenario: Any German region resolves to de-DE
 
-- GIVEN `languageTag = 'fr-CA'` (or `fr-BE`, `fr_CH`, bare `fr`)
+- GIVEN `languageTag = 'de-AT'` (or `de-CH`, `de-LI`, `de_DE`, bare `de`)
 - WHEN `detectLocale` runs
-- THEN it returns `'fr-FR'`
+- THEN it returns `'de-DE'`
 
-#### Scenario: it-IT resolves to it-IT
+#### Scenario: Explicit German regionCode is region-agnostic
 
-- GIVEN `languageTag = 'it-IT'`
+- GIVEN `languageTag = 'de'` and `regionCode = 'AT'` (or `CH`, `LI`)
 - WHEN `detectLocale` runs
-- THEN it returns `'it-IT'`
-
-#### Scenario: Any Italian region resolves to it-IT
-
-- GIVEN `languageTag = 'it-CH'` (or bare `it`)
-- WHEN `detectLocale` runs
-- THEN it returns `'it-IT'`
+- THEN it returns `'de-DE'`
 
 #### Scenario: Existing mappings are unchanged
 
-- GIVEN `es-AR`, `es-ES`, `es-MX`, `pt-PT`, `pt-BR`, `pt-AO`, `en-US`, bare `es`, or bare `pt`
+- GIVEN `es-AR`, `es-ES`, `es-MX`, `pt-PT`, `pt-BR`, `pt-AO`, `en-US`, bare `es`, bare `pt`, `fr-CA`, or `it-CH`
 - WHEN `detectLocale` runs
 - THEN the result matches the pre-change mapping
 
-#### Scenario: Unsupported tag falls back to en
+#### Scenario: Unsupported tag still falls back to en
 
-- GIVEN `languageTag = 'de-DE'` (or `ja-JP`, empty, or undefined)
+- GIVEN `languageTag = 'ja-JP'` (or `ko-KR`, empty, or undefined)
 - WHEN `detectLocale` runs
 - THEN it returns `'en'`
 
 ### REQ-3: Manual override, persistence, and active language resolution
 
-The Settings language selector SHALL expose **nine** options in fixed order: `auto`, `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT`, `fr-FR`, `it-IT`, sourced from `settingsLanguage` keys of the same names. The override SHALL persist in `expo-secure-store` under `ticketify.locale.override` with value `'auto' |` the eight locale tags. A stored value outside that union SHALL read back as no override. Selecting a value SHALL call `i18next.changeLanguage()` and re-render live without restart. The `LocaleOverride` union and the secure-store allow-list SHALL each contain exactly those nine values.
-(Previously: Seven options and a seven-value union with no French/Italian.)
+The Settings language selector SHALL expose **ten** options in fixed order: `auto`, `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT`, `fr-FR`, `it-IT`, `de-DE`, sourced from `settingsLanguage` keys of the same names. The `de-DE` row SHALL be appended after `it-IT`. The override SHALL persist in `expo-secure-store` under `ticketify.locale.override` with value `'auto' |` the nine locale tags. A stored value outside that union SHALL read back as no override. Selecting a value SHALL call `i18next.changeLanguage()` and re-render live without restart. The `LocaleOverride` union and the secure-store allow-list SHALL each contain exactly those ten values.
+(Previously: Nine options and a nine-value union with no German.)
 
-#### Scenario: User selects French (France)
+#### Scenario: User selects German
 
-- GIVEN the user is in `en` and picks `Français (France)`
+- GIVEN the user is in `en` and picks `Deutsch`
 - WHEN selection commits
-- THEN `ticketify.locale.override === 'fr-FR'` persists and the UI switches to `fr-FR` live
+- THEN `ticketify.locale.override === 'de-DE'` persists and the UI switches to `de-DE` live
 
-#### Scenario: User selects Italian (Italy)
+#### Scenario: de-DE override survives cold start
 
-- GIVEN the user picks `Italiano (Italia)`
-- WHEN selection commits
-- THEN `ticketify.locale.override === 'it-IT'` persists and the UI switches to `it-IT` live
-
-#### Scenario: fr-FR override survives cold start
-
-- GIVEN `ticketify.locale.override === 'fr-FR'` and the app is killed
+- GIVEN `ticketify.locale.override === 'de-DE'` and the app is killed
 - WHEN the app cold-starts
-- THEN the active language is `fr-FR`
+- THEN the active language is `de-DE`
 
 #### Scenario: Tampered override falls back to device locale
 
-- GIVEN the stored override is `'de-DE'` (outside the union)
+- GIVEN the stored override is `'xx-XX'` (outside the union)
 - WHEN the store hydrates
 - THEN it reads as no override and the device locale wins
 
-#### Scenario: Automático still resolves to detection
+#### Scenario: Auto still resolves to detection
 
 - GIVEN `override === 'auto'`
 - WHEN the active language resolves
@@ -245,17 +233,17 @@ The system SHALL NOT display a first-run language picker. The first launch SHALL
 
 ### REQ-12: Primary-flow coverage (PR 2)
 
-The system SHALL provide full feature parity across all five locales for the primary user journey: auth screens (`sign-in`, `sign-up`, `forgot-password`, `reset-password`), tabs (`home`, `analytics`, `history`, `profile`), settings screens (`profile-edit`, `budget`, `category-budgets`, `currency`, `household`, `export`), the ticket flow (`manual`, `review`, `camera`), `features/*` hooks, the 6 user-safe error messages in `src/lib/supabase/feature-access.ts`, the 6 `MANUAL_ERROR_MESSAGES` codes in `src/features/tickets/manual-form.ts`, and the `DatePickerField` calendar copy. PR 2 SHALL NOT include `src/app/pro/charts.tsx`, `src/app/receipts/[id].tsx`, drill-downs, or the long-tail feature components — those belong to REQ-13.
+The system SHALL provide full feature parity across all nine locales for the primary user journey: auth screens (`sign-in`, `sign-up`, `forgot-password`, `reset-password`), tabs (`home`, `analytics`, `history`, `profile`), settings screens (`profile-edit`, `budget`, `category-budgets`, `currency`, `household`, `export`), the ticket flow (`manual`, `review`, `camera`), `features/*` hooks, the 6 user-safe error messages in `src/lib/supabase/feature-access.ts`, the 6 `MANUAL_ERROR_MESSAGES` codes in `src/features/tickets/manual-form.ts`, and the `DatePickerField` calendar copy. PR 2 SHALL NOT include `src/app/pro/charts.tsx`, `src/app/receipts/[id].tsx`, drill-downs, or the long-tail feature components — those belong to REQ-13.
 
 **Given/When/Then**:
 
-1. Given PR 2 has merged, When the primary flow is walked in each locale (en, es-419, es-AR, es-ES, pt-BR, pt-PT), Then no raw key strings (`home.title`, `auth.signIn`) are visible anywhere on the journey.
+1. Given PR 2 has merged, When the primary flow is walked in each locale (`en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT`, `fr-FR`, `it-IT`, `de-DE`), Then no raw key strings (`home.title`, `auth.signIn`) are visible anywhere on the journey.
 2. Given a Supabase read fails with a user-safe error code, When the user lands on the error toast, Then the message renders in the active locale (`No se pudieron cargar los datos. Inténtalo de nuevo.` in es-AR, etc.).
 3. Given the DatePickerField opens in `pt-BR`, When the calendar renders, Then month names and weekday labels render in Portuguese.
 
 ### REQ-13: Long-tail coverage and consolidations (PR 3)
 
-The system SHALL provide full feature parity across all five locales for `src/app/pro/charts.tsx`, `src/app/receipts/[id].tsx`, drill-downs (`categories/[key]`, `items/[name]`, `stores/[name]`), and the feature components `features/analytics/**`, `features/charts/**`, `features/items/**`, `features/export/**`. PR 3 SHALL consolidate the three duplicated currency-format maps (`src/lib/format.ts:8-16`, `src/features/charts/components/CategoryDonut.tsx:78-86`, `src/features/charts/components/ChartLegend.tsx:63-81`) onto a single locale-aware `formatCurrency` exported from `src/lib/format.ts`. PR 3 SHALL consolidate the two parallel month-name arrays (`MONTHS_SHORT_ES` / `MONTHS_FULL_ES` in `format.ts` AND `MONTHS_ABBR_ES_AR` / `MONTHS_FULL_ES_AR` in `DatePickerField/calendar.ts`) onto a single locale-aware source. PR 3 SHALL rewrite `formatDateES` to clean state (no legacy es-AR-only signatures).
+The system SHALL provide full feature parity across all nine locales for `src/app/pro/charts.tsx`, `src/app/receipts/[id].tsx`, drill-downs (`categories/[key]`, `items/[name]`, `stores/[name]`), and the feature components `features/analytics/**`, `features/charts/**`, `features/items/**`, `features/export/**`. PR 3 SHALL consolidate the three duplicated currency-format maps (`src/lib/format.ts:8-16`, `src/features/charts/components/CategoryDonut.tsx:78-86`, `src/features/charts/components/ChartLegend.tsx:63-81`) onto a single locale-aware `formatCurrency` exported from `src/lib/format.ts`. PR 3 SHALL consolidate the two parallel month-name arrays (`MONTHS_SHORT_ES` / `MONTHS_FULL_ES` in `format.ts` AND `MONTHS_ABBR_ES_AR` / `MONTHS_FULL_ES_AR` in `DatePickerField/calendar.ts`) onto a single locale-aware source. PR 3 SHALL rewrite `formatDateES` to clean state (no legacy es-AR-only signatures).
 
 **Given/When/Then**:
 
@@ -271,17 +259,17 @@ The catalog-parity acceptance criteria SHALL cover the extended `currency.*` nam
 
 **Given/When/Then**:
 
-1. Given `scripts/test-i18n-catalog-parity.mjs` runs after this change, When its full-completeness check executes, Then it reports 18 namespace files and 797 leaves per full locale.
+1. Given `scripts/test-i18n-catalog-parity.mjs` runs after this change, When its full-completeness check executes, Then it reports 18 namespace files per full locale and the pinned expanded-flatten leaf totals: `975` for `en`/`es-419`/`pt-BR` and `977` for the draft `fr-FR`/`it-IT`/`de-DE` catalogs.
 2. Given `es-AR/currency.json` and `es-ES/currency.json`, When they are read, Then both are `{}` and `currency` is still a named member of both the `EMPTY_FILES` set and the `PENINSULAR_EMPTY_NAMESPACES` map.
 3. Given the currency selector source, When it is read, Then no second currency-code array and no hand-written `as 'currency:…' | …` union exists.
 
 ### REQ-15: fr-FR / it-IT language labels in every shipped catalog
 
-The `settingsLanguage` namespace SHALL carry `fr-FR` and `it-IT` label keys. Each **full locale** (`en`, `es-419`, `pt-BR`, `fr-FR`, `it-IT`) and each catalog that physically ships a complete `settingsLanguage` (`es-ES`, `pt-PT`) SHALL carry the labels; `es-AR` MAY stay `{}` and resolve them through `es-419`. Every one of the eight active locales SHALL resolve both labels to a non-empty, non-raw, localized string.
+The `settingsLanguage` namespace SHALL carry `fr-FR` and `it-IT` label keys. Each **full locale** (`en`, `es-419`, `pt-BR`, `fr-FR`, `it-IT`, `de-DE`) and each catalog that physically ships a complete `settingsLanguage` (`es-ES`, `pt-PT`) SHALL carry the labels; `es-AR` MAY stay `{}` and resolve them through `es-419`. Every one of the nine active locales SHALL resolve both labels to a non-empty, non-raw, localized string.
 
 #### Scenario: Labels present in full catalogs
 
-- GIVEN `en`, `es-419`, `pt-BR`, `fr-FR`, `it-IT` `settingsLanguage`
+- GIVEN `en`, `es-419`, `pt-BR`, `fr-FR`, `it-IT`, `de-DE` `settingsLanguage`
 - WHEN each is read
 - THEN it contains `fr-FR` and `it-IT` keys
 
@@ -341,6 +329,72 @@ The system SHALL reuse the existing locale-aware formatter behavior for `pt-PT` 
 - WHEN the default currency is derived
 - THEN the code is `EUR` through the existing map
 
+### REQ-17: de-DE language label in every shipped catalog
+
+The `settingsLanguage` namespace SHALL carry a `de-DE` label key with display value `Deutsch`. Each full locale (`en`, `es-419`, `pt-BR`, `fr-FR`, `it-IT`, `de-DE`) and each catalog that physically ships a complete `settingsLanguage` (`es-ES`, `pt-PT`) SHALL carry the label. `es-AR` MAY stay `{}` and SHALL resolve the label through `es-419`. Every active locale SHALL resolve `de-DE` to a non-empty, non-raw, localized string. This SHALL be the only leaf added to existing locale catalogs; no pre-existing leaf value and no SHA pin SHALL change.
+
+#### Scenario: Label present in full catalogs and shipped settingsLanguage files
+
+- GIVEN `en`, `es-419`, `pt-BR`, `fr-FR`, `it-IT`, `de-DE`, `es-ES`, and `pt-PT` `settingsLanguage`
+- WHEN each is read
+- THEN it contains a `de-DE` key with value `Deutsch`
+
+#### Scenario: es-AR resolves label through es-419
+
+- GIVEN `es-AR/settingsLanguage.json` is `{}`
+- WHEN the picker renders the German row in `es-AR`
+- THEN the label resolves from `es-419`, never a raw key
+
+#### Scenario: No pre-existing leaf value or SHA pin changed
+
+- GIVEN the pre-change catalogs for existing locales
+- WHEN compared to post-change catalogs
+- THEN only the `settingsLanguage.de-DE` label leaf was added and no other leaf value and no SHA pin changed
+
+### REQ-18: German formal register and DACH currency behavior
+
+`de-DE` copy SHALL use the formal `Sie` register consistently across UI and legal copy; informal `du`/`ihr` SHALL NOT be used. Currency formatting SHALL remain region-driven with no format-logic changes: device regions `DE` and `AT` SHALL continue to resolve to `EUR`, and `CH` and `LI` SHALL continue to resolve to `CHF`, through the existing region/currency mapping.
+
+#### Scenario: German copy uses Sie
+
+- GIVEN a `de-DE` household, onboarding, or auth string
+- WHEN rendered
+- THEN it uses `Sie`/`Ihr`/`Ihnen` forms, not `du`/`dein`
+
+#### Scenario: DACH regions keep existing currency defaults
+
+- GIVEN device regions `DE`, `AT`, `CH`, and `LI`
+- WHEN the default currency is derived
+- THEN `DE` and `AT` resolve to `EUR`, and `CH` and `LI` resolve to `CHF` with no formatter changes
+
+### REQ-19: Long German strings do not regress review-title layout
+
+Long German compounds in tight layouts SHALL be smoke-tested, especially the review-title and other constrained headers. Verification SHALL account for both baselines: the original feature work was based on commit `85f8a08` and final verification ran on `feat/add-de-de-locale-release` @ `12f742a`; both predate the open PR #237 review-title fix (head `51b1e4a`), which is not present in either de-DE baseline. The change MUST NOT regress the review-title behavior delivered by PR #237 and MUST avoid pre-existing copy changes.
+
+> Status at archive time: this constrained-width German smoke is a release/sign-off gate and remains NOT EXECUTED. The archived verify-report records it as a WARNING, not a pass; no layout verification is claimed here.
+
+#### Scenario: Review title remains stable under German copy
+
+- GIVEN the review screen rendered in `de-DE` on a constrained width
+- WHEN the German review title is displayed
+- THEN it does not overlap or clip in a way that regresses the pending PR #237 review-title fix (head `51b1e4a`), which was not present in the de-DE baselines
+
+#### Scenario: Verification accounts for branch baseline
+
+- GIVEN PR #237 was open (head `51b1e4a`) and its review-title fix was not present in the de-DE baseline (`85f8a08` original, `12f742a` final verification)
+- WHEN verification records its baseline
+- THEN the report records both baselines and treats the German long-string smoke as an unexecuted release/sign-off gate, without asserting a layout pass
+
+### REQ-20: Rollback restores pre-de-DE behavior
+
+Rollback SHALL be performed by reverting the stacked PR set for this change. Because the locale override is client-only and there is no migration, a rollback SHALL return `de-*` and bare `de` device resolution to `en` and SHALL remove `de-DE` from supported locale selection.
+
+#### Scenario: Revert restores English fallback for German devices
+
+- GIVEN the stacked PR set for `add-de-de-locale` is reverted
+- WHEN a device reports `de-DE` or bare `de`
+- THEN `detectLocale` resolves to `en` and `de-DE` is no longer a selectable/persistable supported locale
+
 ---
 
 
@@ -348,7 +402,7 @@ The system SHALL reuse the existing locale-aware formatter behavior for `pt-PT` 
 
 ### NFR-1: Bundle size
 
-The full i18n stack SHALL stay within the bundle budget despite shipping six locales: i18next ~10 KB + react-i18next ~3 KB + `expo-localization` footprint, plus the catalogs. Because `es-AR` and `es-ES` are sparse overrides on the `es-419` base and `pt-PT` is a sparse override on the `pt-BR` base (see `locale-catalog-hierarchy` NFR-1), the extra regional catalogs SHALL add only their divergent leaves (plus `pt-PT/legal.json`, which is a full document) — not full catalog copies.
+The full i18n stack SHALL stay within the bundle budget despite shipping nine locales: i18next ~10 KB + react-i18next ~3 KB + `expo-localization` footprint, plus the catalogs. Because `es-AR` and `es-ES` are sparse overrides on the `es-419` base and `pt-PT` is a sparse override on the `pt-BR` base (see `locale-catalog-hierarchy` NFR-1), the extra regional catalogs SHALL add only their divergent leaves (plus `pt-PT/legal.json`, which is a full document) — not full catalog copies.
 
 ### NFR-2: No Intl / no ICU / no dayjs / no date-fns
 
@@ -360,7 +414,7 @@ PR 1 SHALL stay ≤ 400 lines; PR 2 and PR 3 SHALL each stay ≤ 1000 lines (bin
 
 ### NFR-4: Typecheck and harness tests
 
-`pnpm typecheck` MUST pass after every PR. A pure-function unit test (`scripts/test-i18n-detector.mjs`) SHALL cover the detector mapping for at least: `pt-BR` → `pt-BR`, `pt-PT` → `pt-BR`, `en-US` → `en`, `en-GB` → `en`, `es-AR` → `es-AR`, `es-ES` → `es-ES`, `es-MX` → `es-419`, `es-US` → `es-419`, bare `es` → `es-419`, `fr-FR` → `en`, empty/undefined → `en`. A catalog-parity harness (`scripts/test-i18n-catalog-parity.mjs`) SHALL pin the six-locale file set, the 18-namespace uniformity, the sparse-override invariants (including `pt-PT` subset/legal completeness), and the regional leaf values.
+`pnpm typecheck` MUST pass after every PR. A pure-function unit test (`scripts/test-i18n-detector.mjs`) SHALL cover the detector mapping for at least: `pt-BR` → `pt-BR`, `pt-PT` → `pt-PT`, `en-US` → `en`, `en-GB` → `en`, `es-AR` → `es-AR`, `es-ES` → `es-ES`, `es-MX` → `es-419`, bare `es` → `es-419`, `fr-FR`/`fr-CA`/bare `fr` → `fr-FR`, `it-IT`/`it-CH`/bare `it` → `it-IT`, `de-DE`/bare `de`/`de-*` → `de-DE`, empty/undefined/`ja-JP` → `en`. A catalog-parity harness (`scripts/test-i18n-catalog-parity.mjs`) SHALL pin the nine-locale file set, the 18-namespace uniformity, the sparse-override invariants (including `pt-PT` subset/legal completeness), and the regional leaf values.
 
 ### NFR-5: Accessibility (a11y)
 
@@ -378,7 +432,7 @@ The default currency code SHALL be `USD` and SHALL stay independent of UI langua
 
 > Source: change `currency-universality` (archived 2026-10-03). Merged from delta `openspec/changes/archive/2026-10-03-currency-universality/specs/app-i18n/spec.md`.
 
-### NFR-8: Five-locale catalog integrity
+### NFR-8: Nine-locale catalog integrity
 
 Every locale SHALL ship the same 18 namespaces and the same key set (modulo the sparse-override model), and a parity harness SHALL pin it. No locale SHALL silently resolve a Spanish leaf through English while a base leaf exists.
 
@@ -389,11 +443,11 @@ The Rioplatense register (`vos`, voseo conjugations) SHALL appear only in `es-AR
 ## Acceptance Gates
 
 1. `pnpm typecheck` passes after PR 1, PR 2, and PR 3.
-2. Manual — device matrix (PR 1): app launches in `es-AR` on Spanish (Argentina) simulator, `es-ES` on Spanish (Spain), `es-419` on Spanish (Mexico) and on French (global fallback: `en`), `pt-BR` on Portuguese (Brazil), and `en` on English (US). The Settings selector updates the UI live without restart. Manual override persists across cold start.
-3. Manual — primary flow (PR 2): the auth + tabs + settings + ticket journey walks clean in all six locales with no raw keys visible; user-safe Supabase errors render in the active locale.
-4. Manual — long tail (PR 3): pro charts + receipts + drill-downs render in all six locales; the duplicated currency maps and month arrays are gone; `formatDateES` is rewritten.
-5. Unit — detector (`scripts/test-i18n-detector.mjs`): all mapping cases pass, including `es-ES → es-ES`, `es-MX → es-419`, bare `es → es-419`, and `fr-FR → en`.
-5b. Unit — catalog parity (`scripts/test-i18n-catalog-parity.mjs`): five-locale file set, 18 namespaces each, sparse-override invariants, and the `es-AR`/`es-ES` leaf pins all pass.
+2. Manual — device matrix (PR 1): app launches in `es-AR` on Spanish (Argentina) simulator, `es-ES` on Spanish (Spain), `es-419` on Spanish (Mexico), `pt-BR` on Portuguese (Brazil), `fr-FR` on French, `it-IT` on Italian, `de-DE` on German, and `en` on English (US) and unsupported devices (global fallback). The Settings selector updates the UI live without restart. Manual override persists across cold start.
+3. Manual — primary flow (PR 2): the auth + tabs + settings + ticket journey walks clean in all nine locales with no raw keys visible; user-safe Supabase errors render in the active locale.
+4. Manual — long tail (PR 3): pro charts + receipts + drill-downs render in all nine locales; the duplicated currency maps and month arrays are gone; `formatDateES` is rewritten.
+5. Unit — detector (`scripts/test-i18n-detector.mjs`): all mapping cases pass, including `es-ES → es-ES`, `es-MX → es-419`, bare `es → es-419`, `fr-FR → fr-FR`, `it-IT → it-IT`, `de-DE` and bare `de` → `de-DE`, and `ja-JP` → `en`.
+5b. Unit — catalog parity (`scripts/test-i18n-catalog-parity.mjs`): nine-locale file set, 18 namespaces each, sparse-override invariants, and the `es-AR`/`es-ES` leaf pins all pass.
 6. a11y: VoiceOver / TalkBack reads localized strings on `ReceiptRow`, `ItemDetail`, and `ChartLegendItem`.
 7. Plurals: `daysRemaining = 1` and `daysRemaining = 5` render correctly per locale (`Queda 1 día` / `1 day left` / `Resta 1 dia` and `Quedan 5 días` / `5 days left` / `Restam 5 dias`); `0` uses `_other`.
 8. Currency format: `formatCurrency(1234.56, 'USD')` = `US$ 1,234.56` regardless of UI locale (USD drives international grouping: `,` thousands + `.` decimals); `formatCurrency(1234.56, 'ARS')` = `$ 1.234,56` regardless of UI locale (ARS drives LATAM grouping: `.` thousands + `,` decimals); `formatCurrency(1234.56, 'BRL')` = `R$ 1.234,56` regardless of UI locale.

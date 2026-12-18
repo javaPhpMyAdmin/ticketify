@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Google Play and App Store Connect require a hosted privacy-policy URL at submission, and both stores expect Terms accessible at account creation. Ticketify currently has zero legal content (no files, screens, i18n keys, or URLs), so this capability makes Privacy Policy and Terms & Conditions reachable from the app: an injectable external-link opener that never throws, a locale-aware legal URL map with es-AR fallback, a Legal group in Settings between the main list and the danger zone, legal links on the sign-up footer usable pre-auth, legal i18n keys across the five catalogs, and a parity + contract test harness wired into `pnpm test`. Legal text and hosting stay user-owned: URLs ship as `example.com` placeholders flagged `TODO(user)` until the user publishes real pages (REQ-7).
+Google Play and App Store Connect require a hosted privacy-policy URL at submission, and both stores expect Terms accessible at account creation. Privacy Policy and Terms & Conditions are reachable from the app: an injectable external-link opener that never throws, a locale-aware legal URL map with `en` fallback, a Legal group in Settings between the main list and the danger zone, legal links on the sign-up footer usable pre-auth, legal i18n keys across the nine catalogs, and a parity + contract test harness wired into `pnpm test`. Legal text and hosting stay user-owned: URLs are the pinned `https://javaPhpMyAdmin.github.io/ticketify/legal/.../` pages (REQ-7); `example.com` placeholders are rejected by the harness.
 
 ## Requirements
 
@@ -30,19 +30,19 @@ The system SHALL expose an external-link opener `openExternalUrl(url, opener?)` 
 
 ### REQ-2: Locale-aware legal URL map
 
-The URL map SHALL have exactly two documents (`privacy`, `terms`), each mapping all eight `SupportedLocale` values to one `https:` URL. `fr-FR` and `it-IT` SHALL point to their own hosted Pages paths. `pt-PT` SHALL continue to point at the `en` URL (no `pt-PT` mirror). The resolver SHALL fall back to the `en` URL for any missing or unsupported locale.
+The URL map SHALL have exactly two documents (`privacy`, `terms`), each mapping all nine `SupportedLocale` values to one `https:` URL. `fr-FR`, `it-IT`, and `de-DE` SHALL point to their own hosted Pages paths. `pt-PT` SHALL continue to point at the `en` URL (no `pt-PT` mirror). The resolver SHALL fall back to the `en` URL for any missing or unsupported locale.
 
-#### Scenario: fr-FR resolves its own URL
+#### Scenario: de-DE resolves its own URL
 
-- GIVEN active locale `fr-FR`
-- WHEN `legalUrlFor('privacy', 'fr-FR')` runs
-- THEN it returns `.../legal/fr-FR/privacy/`
+- GIVEN active locale `de-DE`
+- WHEN `legalUrlFor('privacy', 'de-DE')` runs
+- THEN it returns `.../legal/de-DE/privacy/`
 
-#### Scenario: it-IT resolves its own URL
+#### Scenario: de-DE terms resolves its own URL
 
-- GIVEN active locale `it-IT`
-- WHEN `legalUrlFor('terms', 'it-IT')` runs
-- THEN it returns `.../legal/it-IT/terms/`
+- GIVEN active locale `de-DE`
+- WHEN `legalUrlFor('terms', 'de-DE')` runs
+- THEN it returns `.../legal/de-DE/terms/`
 
 #### Scenario: pt-PT resolves the en URL
 
@@ -99,13 +99,13 @@ The system SHALL render Privacy Policy and Terms & Conditions links on the sign-
 
 ### REQ-5: i18n catalog parity
 
-The system SHALL add to the `settings` namespace the keys `legalSectionTitle`, `privacyPolicy`, `termsConditions` and to the `auth` namespace the keys `signUpLegalPrefix`, `signUpLegalAnd`, in all five catalogs (`es-419` Spanish source of truth; `en` and `pt-BR` full; `es-AR` and `es-ES` sparse regional overrides). Every legal key SHALL exist in all five catalogs (resolving through the `es-419` chain where a region omits it) and SHALL hold a non-empty string value.
+The system SHALL add to the `settings` namespace the keys `legalSectionTitle`, `privacyPolicy`, `termsConditions` and to the `auth` namespace the keys `signUpLegalPrefix`, `signUpLegalAnd`, in all nine catalogs (`es-419` Spanish source of truth; `en`, `pt-BR`, `fr-FR`, `it-IT`, and `de-DE` full; `es-AR` and `es-ES` sparse regional overrides; `pt-PT` complete, with non-legal namespaces inherited from `pt-BR`). Every legal key SHALL exist and resolve in all nine catalogs and SHALL hold a non-empty string value.
 
 #### Scenario: Full parity across catalogs
 
-- GIVEN the five locale catalogs
+- GIVEN the nine locale catalogs
 - WHEN the legal key sets are compared
-- THEN the sets are identical across `en`, `es-419`, `es-AR`, `es-ES`, and `pt-BR`
+- THEN the sets are identical across `en`, `es-419`, `es-AR`, `es-ES`, `pt-BR`, `pt-PT`, `fr-FR`, `it-IT`, and `de-DE`
 - AND every value is non-empty
 
 #### Scenario: Divergence is detected
@@ -116,7 +116,7 @@ The system SHALL add to the `settings` namespace the keys `legalSectionTitle`, `
 
 ### REQ-6: Test harness
 
-The system SHALL ship `scripts/test-legal-links.mjs` asserting: (a) five-catalog parity and non-empty legal values (REQ-5); (b) `LEGAL_URLS` holds exactly two documents × five locales with every URL `https:` (REQ-2); (c) the opener returns `true` on a resolving stub and `false` on a rejecting stub without throwing (REQ-1). The harness SHALL be wired as `test:legal-links` in the `pnpm test` chain.
+The system SHALL ship `scripts/test-legal-links.mjs` asserting: (a) nine-catalog parity and non-empty legal values (REQ-5); (b) `LEGAL_URLS` holds exactly two documents × nine locales with every URL `https:` (REQ-2); (c) the opener returns `true` on a resolving stub and `false` on a rejecting stub without throwing (REQ-1). The harness SHALL be wired as `test:legal-links` in the `pnpm test` chain.
 
 #### Scenario: Suite runs green
 
@@ -132,13 +132,13 @@ The system SHALL ship `scripts/test-legal-links.mjs` asserting: (a) five-catalog
 
 ### REQ-7: Real hosted URLs and release gate
 
-Every entry in the URL map SHALL use the `https://javaPhpMyAdmin.github.io/ticketify/legal/.../` domain. The map SHALL contain 16 entries (eight locales × two documents); `fr-FR`/`it-IT` point at their own paths and `pt-PT` points at `en`. The harness SHALL fail the suite on any `example.com` value or wrong domain.
+Every entry in the URL map SHALL use the `https://javaPhpMyAdmin.github.io/ticketify/legal/.../` domain. The map SHALL contain 18 entries (nine locales × two documents); `fr-FR`/`it-IT`/`de-DE` point at their own paths and `pt-PT` points at `en`. The harness SHALL fail the suite on any `example.com` value or wrong domain.
 
 #### Scenario: All entries use the Pages domain
 
 - GIVEN the legal-links harness runs
 - WHEN it asserts the URL map
-- THEN all 16 values use the Pages domain
+- THEN all 18 values use the Pages domain
 
 #### Scenario: Release blocks on a placeholder
 

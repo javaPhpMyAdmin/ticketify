@@ -172,14 +172,17 @@ seeded value in Settings afterwards, and that explicit choice SHALL win.
 `es-419`, `pt-BR`) and SHALL remain an empty object (`{}`) in `es-AR` and
 `es-ES`, which inherit through `es-419`. `currency` SHALL remain listed in both
 the parity harness `EMPTY_FILES` set and the `PENINSULAR_EMPTY_NAMESPACES` map
-with its stated reason. The full-locale leaf-count pin SHALL move from 787 to
-797.
+with its stated reason. The parity harness SHALL pin 18 namespace files per
+full locale and 975 leaves in the three non-draft full locales (`en`,
+`es-419`, `pt-BR`) versus 977 leaves in the three draft full locales (`fr-FR`,
+`it-IT`, `de-DE`).
 
 **Given/When/Then**:
 
 1. Given the parity harness runs, When its full-completeness check executes,
    Then each of `en`, `es-419`, and `pt-BR` ships 18 namespace files and
-   exactly 797 leaves.
+   exactly 975 leaves, and each of `fr-FR`, `it-IT`, and `de-DE` ships 18
+   namespace files and exactly 977 leaves.
 2. Given `es-AR/currency.json` and `es-ES/currency.json`, When they are read,
    Then both are `{}` and `currency` is still a named member of both harness
    empty sets.
@@ -310,19 +313,22 @@ yield the same code in Node and on device.
 grouping plus the zero-decimal behavior — including the JPY change from
 `¥ 1,234.56` to `¥ 1,235`. `scripts/test-detector-regional.mjs` SHALL pin every
 mapped region, the USD fallback, and the language-independence of
-`detectDefaultCurrency`. `scripts/test-i18n-catalog-parity.mjs` SHALL pin 797
-leaves. `scripts/test-currency-catalog.mjs` SHALL pin the single-source-of-truth
-invariants that no per-file harness can reach: that the compiled
-`SUPPORTED_CURRENCIES` holds exactly the fourteen codes above with no duplicates
-and that the three full-locale `currency` key sets equal it, that the selector
-references that set instead of declaring its own, and that the create-only seed
-(`ensureProfileCurrency` uses `.insert(`, never `.upsert(`/`.update(`) and the
-`USD` store seed hold. It SHALL NOT restate the 797 leaf count — that pin
-belongs to the parity harness alone. `pnpm test` and `pnpm typecheck` MUST pass.
+`detectDefaultCurrency`. `scripts/test-i18n-catalog-parity.mjs` SHALL pin 18
+namespace files per full locale and 975 leaves in `en`/`es-419`/`pt-BR` and
+977 in `fr-FR`/`it-IT`/`de-DE`. `scripts/test-currency-catalog.mjs` SHALL pin
+the single-source-of-truth invariants that no per-file harness can reach: that
+the compiled `SUPPORTED_CURRENCIES` holds exactly the fourteen codes above with
+no duplicates and that the three full-locale `currency` key sets equal it, that
+the selector references that set instead of declaring its own, and that the
+create-only seed (`ensureProfileCurrency` uses `.insert(`, never
+`.upsert(`/`.update(`) and the `USD` store seed hold. It SHALL NOT restate the
+parity-harness leaf counts — those pins belong to the parity harness alone.
+`pnpm test` and `pnpm typecheck` MUST pass.
 
 ## Acceptance Gates
 
-1. Parity harness reports 18 files / 797 leaves per full locale, and `es-AR` /
+1. Parity harness reports 18 files per full locale and the pinned 975 leaves
+   for `en`/`es-419`/`pt-BR` and 977 for `fr-FR`/`it-IT`/`de-DE`, and `es-AR` /
    `es-ES` `currency.json` are still `{}`.
 2. `formatCurrency` pins: `$ 1.235` (CLP), `S/ 1.235` (PEN), `₲ 1.235` (PYG),
    `₲ 100` (PYG), `¥ 1,235` (JPY), `US$ 1,234.56` (USD), `XYZ 1,234.56`

@@ -16,26 +16,26 @@ catalog carries is owned by `locale-catalog-hierarchy` (shape) and `app-i18n`
 
 ## Requirements
 
-### REQ-1: Detect one of eight supported locales from a device tag
+### REQ-1: Detect one of nine supported locales from a device tag
 
-`detectLocale(languageTag, regionCode?)` SHALL return exactly one of `'en' | 'es-419' | 'es-AR' | 'es-ES' | 'pt-BR' | 'pt-PT' | 'fr-FR' | 'it-IT'`. It SHALL stay pure, exported from `src/i18n/detector.ts`, free of `Intl.*`, and unit-testable without React.
-(Previously: Returned one of six locales and did not recognize French or Italian.)
+`detectLocale(languageTag, regionCode?)` SHALL return exactly one of `'en' | 'es-419' | 'es-AR' | 'es-ES' | 'pt-BR' | 'pt-PT' | 'fr-FR' | 'it-IT' | 'de-DE'`. It SHALL stay pure, exported from `src/i18n/detector.ts`, free of `Intl.*`, and unit-testable without React.
+(Previously: Returned one of eight locales and did not recognize German.)
 
-#### Scenario: fr-FR tag resolves to fr-FR
+#### Scenario: de-DE tag resolves to de-DE
 
-- GIVEN `languageTag = 'fr-FR'`
+- GIVEN `languageTag = 'de-DE'`
 - WHEN `detectLocale` runs
-- THEN it returns `'fr-FR'`
+- THEN it returns `'de-DE'`
 
-#### Scenario: it-IT tag resolves to it-IT
+#### Scenario: Bare de tag resolves to de-DE
 
-- GIVEN `languageTag = 'it-IT'`
+- GIVEN `languageTag = 'de'`
 - WHEN `detectLocale` runs
-- THEN it returns `'it-IT'`
+- THEN it returns `'de-DE'`
 
 #### Scenario: Existing tags keep their mapping
 
-- GIVEN `pt-BR`, `pt-PT`, `en-US`, `es-419`, `es-AR`, or `es-ES`
+- GIVEN `pt-BR`, `pt-PT`, `en-US`, `es-419`, `es-AR`, `es-ES`, `fr-FR`, or `it-IT`
 - WHEN `detectLocale` runs
 - THEN each returns its existing locale
 
@@ -82,7 +82,8 @@ The app ships one English (`en`) and two Portuguese locales (`pt-BR` base, `pt-P
 - THEN it returns `'en'`
 ### REQ-3: French and Italian resolve at language level, not region level
 
-The detector SHALL route **any** `fr-*` tag to `fr-FR` and **any** `it-*` tag to `it-IT`. Region variants SHALL NOT produce separate locales; `fr-CA`, `fr-BE`, `fr-CH`, `it-CH`, and bare `fr`/`it` all collapse to the single shipped variant. The detector MUST NOT route a French or Italian tag to `en`.
+The detector SHALL route any `fr-*` tag to `fr-FR` and any `it-*` tag to `it-IT`. Region variants SHALL NOT produce separate locales; `fr-CA`, `fr-BE`, `fr-CH`, `it-CH`, and bare `fr`/`it` all collapse to the single shipped variant. The detector MUST NOT route a French or Italian tag to `en`.
+(Previously: Same behavior; restated unchanged to keep the language-level routing rule explicit alongside German.)
 
 #### Scenario: fr-CA collapses to fr-FR
 
@@ -157,11 +158,12 @@ The detector SHALL normalize underscores to hyphens and compare the region case-
 - THEN it returns `'pt-BR'`
 ### REQ-5: Unknown and empty tags fall back to English
 
-A missing tag, empty string, tag with no language segment, or any unsupported language SHALL resolve to `en`. French and Italian are now supported and SHALL NOT be used as fallback examples.
+A missing tag, empty string, tag with no language segment, or any unsupported language SHALL resolve to `en`. French, Italian, and German are now supported and SHALL NOT be used as fallback examples.
+(Previously: Unsupported `de-DE` was the fallback example; German is now supported.)
 
-#### Scenario: Unsupported de-DE falls back to en
+#### Scenario: Unsupported ja-JP falls back to en
 
-- GIVEN `languageTag = 'de-DE'`
+- GIVEN `languageTag = 'ja-JP'`
 - WHEN `detectLocale` runs
 - THEN it returns `'en'`
 
@@ -302,6 +304,40 @@ The detector SHALL treat `pt-PT` (region `PT`, including Apple/explicit-region f
 - WHEN `detectLocale` runs
 - THEN it returns `'pt-PT'`
 
+### REQ-9: German resolves at language level, not region level
+
+The detector SHALL route **any** `de-*` tag and bare `de` to `de-DE`. Region variants SHALL NOT produce separate locales; `de-AT`, `de-CH`, `de-LI`, `de-LU`, `de_DE`, and bare `de` all collapse to the single shipped variant. An explicit `regionCode` of `AT`, `CH`, or `LI` with a German tag SHALL still resolve to `de-DE`. The detector MUST NOT route a German tag to `en`.
+
+#### Scenario: de-AT collapses to de-DE
+
+- GIVEN `languageTag = 'de-AT'`
+- WHEN `detectLocale` runs
+- THEN it returns `'de-DE'` (no `de-AT` locale)
+
+#### Scenario: de-CH collapses to de-DE
+
+- GIVEN `languageTag = 'de-CH'`
+- WHEN `detectLocale` runs
+- THEN it returns `'de-DE'` (no `de-CH` locale)
+
+#### Scenario: de-LI collapses to de-DE
+
+- GIVEN `languageTag = 'de-LI'`
+- WHEN `detectLocale` runs
+- THEN it returns `'de-DE'`
+
+#### Scenario: Apple underscore German tag resolves to de-DE
+
+- GIVEN `languageTag = 'de_DE'` (or `de_AT`)
+- WHEN `detectLocale` runs
+- THEN it returns `'de-DE'`
+
+#### Scenario: Explicit German regionCode is region-agnostic
+
+- GIVEN `languageTag = 'de'` and `regionCode = 'CH'`
+- WHEN `detectLocale` runs
+- THEN it returns `'de-DE'`
+
 ## Non-Functional Requirements
 
 ### NFR-1: Purity and zero `Intl`/date dependencies
@@ -333,11 +369,11 @@ any change to normalization semantics SHALL be pinned by both harnesses.
 
 ## Acceptance Gates
 
-1. `scripts/test-i18n-detector.mjs` passes all mapping cases: `pt-PT`/`pt_PT` → `pt-PT`; `pt-BR`/bare `pt`/`pt-AO` → `pt-BR`; `en-US`/`en-GB` → `en`; `es-AR` → `es-AR`; `es-ES` → `es-ES`; `es-MX`/`es-US`/bare `es` → `es-419`; `fr-FR`/empty/undefined → `en`.
+1. `scripts/test-i18n-detector.mjs` passes all mapping cases: `pt-PT`/`pt_PT` → `pt-PT`; `pt-BR`/bare `pt`/`pt-AO` → `pt-BR`; `en-US`/`en-GB` → `en`; `es-AR` → `es-AR`; `es-ES` → `es-ES`; `es-MX`/`es-US`/bare `es` → `es-419`; `fr-FR` → `fr-FR`, `it-IT` → `it-IT`, `de-DE`/bare `de` → `de-DE`, and empty/undefined/`ja-JP` → `en`.
 2. The Apple-tag and explicit-`regionCode` cases pass.
 3. `meetsRegionalViability` boundary cases pass at 75%/65%.
 4. `grep -rn 'Intl\.' src/i18n/detector.ts` returns zero matches.
-5. `pnpm typecheck` passes with the six-member `SupportedLocale` union.
+5. `pnpm typecheck` passes with the nine-member `SupportedLocale` union.
 6. The shared region resolver's cases pass for both consumers, and the `detectLocale` mapping table is byte-identical before and after `detectDefaultCurrency` ships (`en-GB` + region `GB` still resolves to `en`).
 
 > Gate 6: change `currency-universality` (archived 2026-10-03). Added; no existing gate was renumbered.
