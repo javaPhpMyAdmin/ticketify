@@ -569,7 +569,16 @@ export default function ReviewReceiptScreen() {
             accessibilityLabel={t('tickets:reviewClose')}
           />
           <Text
-            style={{ fontSize: 20, fontWeight: '700', color: colors.primary }}
+            accessibilityLabel={t('tickets:reviewTitle')}
+            numberOfLines={2}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              flexShrink: 1,
+              fontSize: 20,
+              fontWeight: '700',
+              color: colors.primary,
+            }}
           >
             {t('tickets:reviewTitle')}
           </Text>
@@ -584,7 +593,6 @@ export default function ReviewReceiptScreen() {
               <Icon name="doc.text" size={18} color={colors.textSecondary} />
             </View>
           )}
-          <View style={{ flex: 1 }} />
         </View>
 
         <ScrollView
@@ -900,6 +908,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radii.sm,
+    flexShrink: 0,
   },
   thumbEmpty: {
     backgroundColor: colors.chipBg,
