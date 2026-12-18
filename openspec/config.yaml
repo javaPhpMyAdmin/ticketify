@@ -9,7 +9,7 @@ schema: spec-driven
 persistence: hybrid
 
 context: |
-  Tech stack: Expo SDK 54 (RN 0.81, React 19, newArch), expo-router 6 (typed routes), Zustand 5, TanStack Query 5, Supabase (JS 2.x client + CLI), i18next 26 (eight locales: en, es-419 base, es-AR, es-ES, pt-BR, pt-PT, fr-FR, it-IT), expo-dev-client, TypeScript ~5.9 strict
+  Tech stack: Expo SDK 54 (RN 0.81, React 19, newArch), expo-router 6 (typed routes), Zustand 5, TanStack Query 5, Supabase (JS 2.x client + CLI), i18next 26 (nine locales: en, es-419 base, es-AR, es-ES, pt-BR, pt-PT, fr-FR, it-IT, de-DE), expo-dev-client, TypeScript ~5.9 strict
   Architecture: Feature-first under src/ (expo-router routes, atomic components, feature modules with hooks/api, Zustand stores, theme tokens); EXPENSE_CATEGORIES taxonomy in src/features/home/categories.ts
   Testing: Custom Node ESM harnesses (scripts/test-*.mjs, tsc-compiled, node:assert/strict) chained via `pnpm test`; SQL smoke tests in supabase/tests/*.sql (CI db-smoke job); strict_tdd enabled
   Style: pnpm, ESLint 9 flat (eslint-config-expo), tsc --noEmit, @/* -> src/* path alias, component barrel index files, conventional commits
