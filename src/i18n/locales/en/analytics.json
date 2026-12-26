@@ -59,7 +59,7 @@
   "donutPctSuffix": "% of the month",
   "percentOfSpending": "{{percent}} of spending",
   "runRateA11y": "Spending pace for {{monthLabel}}: {{mtd}} spent this month, {{deltaPrefix}}{{deltaPct}}% ({{deltaAmount}}) vs {{source}}; at the current pace you'll close the month at ~{{projection}}",
-  "runRateA11yNoDelta": "Spending pace for {{monthLabel}}: {{mtd}} spent this month; at the current pace you'll close the month at ~{{projection}}",
+  "runRateA11yNoDelta": "Spending pace for {{monthLabel}}: {{mtd}} spent this month; at this pace over the last 14 days you'd close the month at ~{{projection}}",
   "runRateSourceMom": "last month",
   "runRateSourceFallback": "your average",
   "dayDetailTitle": "Day details",
@@ -98,7 +98,7 @@
   "heroMostExpensiveDay": "Your most expensive day was {{weekday}} {{day}} ({{amount}} · {{multiple}}x your average)",
   "runRateKicker": "MONTHLY PACE",
   "runRateBadge": "vs {{source}}",
-  "runRateProjection": "At the current pace you'll close the month at ~{{projection}}",
+  "runRateProjection": "At this pace over the last 14 days, you'd close the month at ~{{projection}}",
   "budgetSpentOf": " of ",
   "budgetProgressA11y": "You spent {{spent}}."
 }

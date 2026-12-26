@@ -292,7 +292,7 @@ async function run() {
   const formatMod = await import(
     pathToFileURL(join(outDir, 'src/lib/format.js')).href
   );
-  const { currencyMinorUnit, formatCurrency } = formatMod;
+  const { currencyMinorUnit, formatCurrency, formatCurrencyWhole } = formatMod;
   const spendDeltaMod = await import(
     pathToFileURL(join(outDir, 'src/lib/spend-delta.js')).href
   );
@@ -3570,10 +3570,7 @@ async function run() {
         React.createElement(RunRateCard, {
           result: {
             mtd: 120,
-            baseline: 100,
-            deltaPct: 20,
             projection: 3600,
-            source: 'mom',
           },
           currency: 'UYU',
           monthKey: '2026-08',
@@ -3592,6 +3589,13 @@ async function run() {
       'the card still renders the MTD figure',
     );
     assert.ok(
+      visibleTexts.includes(
+        'Si seguís como estos últimos 14 días, cerrarías el mes en ~' +
+          formatCurrencyWhole(3600, 'UYU'),
+      ),
+      'the visible projection must use 14-day framing with a ~ whole-unit estimate',
+    );
+    assert.ok(
       !visibleTexts.some(
         (copy) => copy.includes('más que en') || copy.includes('vs '),
       ),
@@ -3602,7 +3606,82 @@ async function run() {
     assert.ok(!label.includes('mes anterior'), 'the label must not name a source');
     assert.ok(!label.includes('vs '), 'the label must not carry a comparison');
     assert.ok(!label.includes('%'), 'the label must not announce a percentage');
+    assert.ok(
+      label.includes('14 días') || label.includes('ultimos 14') || label.includes('últimos 14'),
+      'the label must announce the 14-day recent-pace framing',
+    );
     await act(async () => renderer.unmount());
+  });
+
+  const routerStub = require(join(outDir, 'scripts/test-stubs/expo-router.js'));
+
+  await test('run-rate card tap navigates to the Analytics tab', async () => {
+    routerStub.__resetRouterStub();
+    let renderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(RunRateCard, {
+          result: { mtd: 120, projection: 3600 },
+          currency: 'UYU',
+          monthKey: '2026-08',
+        }),
+      );
+    });
+    try {
+      assert.equal(
+        routerStub.__lastNav(),
+        null,
+        'rendering the card must not navigate on its own',
+      );
+      const pressable = renderer.root.findByType('Pressable');
+      assert.equal(
+        pressable.props.accessibilityRole,
+        'button',
+        'the card exposes a single pressable accessibility action',
+      );
+      assert.equal(
+        typeof pressable.props.onPress,
+        'function',
+        'the card must expose a real onPress handler',
+      );
+      await act(async () => {
+        pressable.props.onPress();
+      });
+      assert.equal(
+        routerStub.__lastNav(),
+        'push:/analytics',
+        'tapping the card must navigate to the Analytics tab',
+      );
+    } finally {
+      await act(async () => renderer.unmount());
+    }
+  });
+
+  await test('run-rate card tap navigates to Analytics for any month and figures', async () => {
+    routerStub.__resetRouterStub();
+    let renderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(RunRateCard, {
+          result: { mtd: 540, projection: 2100 },
+          currency: 'USD',
+          monthKey: '2026-09',
+        }),
+      );
+    });
+    try {
+      const pressable = renderer.root.findByType('Pressable');
+      await act(async () => {
+        pressable.props.onPress();
+      });
+      assert.equal(
+        routerStub.__lastNav(),
+        'push:/analytics',
+        'navigation target must stay Analytics regardless of the rendered month/figures',
+      );
+    } finally {
+      await act(async () => renderer.unmount());
+    }
   });
 
   await test('source pin: household card gates the badge + a11y on a complete comparison', () => {

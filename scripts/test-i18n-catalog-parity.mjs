@@ -184,11 +184,12 @@ const PENINSULAR_EMPTY_NAMESPACES = {
 
 /**
  * The 9 Peninsular override namespaces and their divergent-leaf counts.
- * 46 = 33 present-perfect compounds + 7 Peninsular lexicon + 6 second/first
- * person compounds (`hemos podido` / `has ocultado` / `te has unido`).
+ * 48 = 33 present-perfect compounds + 7 Peninsular lexicon + 6 second/first
+ * person compounds (`hemos podido` / `has ocultado` / `te has unido`) + 2
+ * run-rate 14-day projection/a11y overrides (month-run-rate-recent-median).
  */
 const PENINSULAR_NAMESPACES = {
-  analytics: 9,
+  analytics: 11,
   auth: 6,
   errors: 4,
   household: 5,
@@ -201,7 +202,8 @@ const PENINSULAR_NAMESPACES = {
 
 /**
  * SHA-256 of every divergent es-ES leaf value, keyed by
- * `{namespace}.{dotted.path}`. 46 entries — the T-8.1 divergence set.
+ * `{namespace}.{dotted.path}`. 48 entries — the T-8.1 divergence set plus
+ * the 2 run-rate 14-day projection/a11y overrides (month-run-rate-recent-median).
  */
 const PENINSULAR_LEAF_VALUE_SHA256 = {
   'analytics.insightMoreWithAmount': '8a878f97e7e98ef392e687a34da7bd6d831a19dd94e5a3daa5e0d16dfa0190cf',
@@ -216,6 +218,8 @@ const PENINSULAR_LEAF_VALUE_SHA256 = {
     '0147bfa480a3c7ec13bbc6f6c0dff1d5021ac48754fbb5eb248cb3df72acb44d',
   'analytics.runRateFallbackSameAmount':
     '9a6c8a694615b02d27eff74ffbb30ffee26ef1aec622a409c85452add3ff028b',
+  'analytics.runRateProjection': '72d55202cfc140941329f61bd5721e351e1ba966048ffac8c743882296b5ecc5',
+  'analytics.runRateA11yNoDelta': '0045b5a242afd162201f7fc691a327b356ee40af4ba8a1e1d64f7c6afbbd9ad1',
   'auth.verifyResetHelp': '925b75d022bed74da27ad4cfa95760976f553c5b333ac5b243b2f7291f7db37d',
   'auth.couldNotStartSession': 'd17724e5ad34c60eaee9f3e0a75d9473ed8fec4efeb362e5b9f157da95904798',
   'auth.couldNotCreateAccount': 'eb0101f074ba75bbe4a640434c60fec6aadbcda38b90eda0e3778f9a2cb4cae7',
@@ -534,12 +538,16 @@ async function run() {
     }
   });
 
-  await test('es-AR accessible run-rate label keeps the absolute {{deltaAmount}} parenthetical', () => {
-    const value = leafMap('es-AR', 'analytics').get('runRateA11y');
-    assert.ok(value, 'es-AR must override runRateA11y (voseo)');
+  await test('es-AR accessible run-rate label keeps the 14-day framing and projection', () => {
+    const value = leafMap('es-AR', 'analytics').get('runRateA11yNoDelta');
+    assert.ok(value, 'es-AR must override runRateA11yNoDelta (voseo)');
     assert.ok(
-      interpolationTokens(value).has('deltaAmount'),
-      'es-AR runRateA11y must interpolate {{deltaAmount}}: screen readers would lose the amount otherwise',
+      interpolationTokens(value).has('projection'),
+      'es-AR runRateA11yNoDelta must interpolate {{projection}}',
+    );
+    assert.ok(
+      value.includes('últimos 14 días') || value.includes('ultimos 14 días'),
+      'es-AR runRateA11yNoDelta must use explicit 14-day framing',
     );
   });
 
@@ -588,7 +596,7 @@ async function run() {
       divergent += nsDivergent;
       assert.ok(!EMPTY_FILES.has(ns), `${ns} must not be in the empty list`);
     }
-    assert.equal(divergent, 46, 'es-ES must carry exactly 46 divergent leaves');
+    assert.equal(divergent, 48, 'es-ES must carry exactly 48 divergent leaves');
 
     for (const ns of EMPTY_FILES) {
       const node = readJson('es-ES', ns);
@@ -601,9 +609,9 @@ async function run() {
     assert.equal(leafMap('es-ES', 'settingsLanguage').size, 11, 'settingsLanguage must ship 11 leaves');
   });
 
-  // ── T3-2: 46 value pins, one test each ────────────────────────────────
+  // ── T3-2: 48 value pins, one test each ────────────────────────────────
   const pinnedKeys = Object.keys(PENINSULAR_LEAF_VALUE_SHA256);
-  assert.equal(pinnedKeys.length, 46, 'there must be exactly 46 value pins');
+  assert.equal(pinnedKeys.length, 48, 'there must be exactly 48 value pins');
   for (const key of pinnedKeys) {
     await test(`pin ${key}`, () => {
       const dot = key.indexOf('.');
@@ -624,7 +632,7 @@ async function run() {
       'detector.ts must declare PLURAL_SECOND_PERSON es-ES = " (vosotros)"',
     );
     const esLeaves = fullLeafMap('es-ES');
-    assert.equal(esLeaves.size, 130, 'es-ES must ship exactly 130 leaves (129 + settingsLanguage.de-DE label)');
+    assert.equal(esLeaves.size, 132, 'es-ES must ship exactly 132 leaves (131 + settingsLanguage.de-DE label)');
     const voseo = [];
     for (const [key, value] of esLeaves) {
       if (typeof value === 'string' && VOSEO_REGEX.test(value)) voseo.push(`${key} = ${value}`);
@@ -976,9 +984,9 @@ async function run() {
     );
   });
 
-  await test('sparse locale totals remain pinned (pt-PT=360, es-ES=130, es-AR=75) and es-AR settingsLanguage stays {}', () => {
-    assert.equal(fullLeafMap('pt-PT').size, 360, 'pt-PT must ship exactly 360 expanded-flatten leaves');
-    assert.equal(fullLeafMap('es-ES').size, 130, 'es-ES must ship exactly 130 expanded-flatten leaves');
+  await test('sparse locale totals remain pinned (pt-PT=362, es-ES=132, es-AR=75) and es-AR settingsLanguage stays {}', () => {
+    assert.equal(fullLeafMap('pt-PT').size, 362, 'pt-PT must ship exactly 362 expanded-flatten leaves');
+    assert.equal(fullLeafMap('es-ES').size, 132, 'es-ES must ship exactly 132 expanded-flatten leaves');
     assert.equal(fullLeafMap('es-AR').size, 75, 'es-AR must ship exactly 75 expanded-flatten leaves');
     assert.deepEqual(readJson('es-AR', 'settingsLanguage'), {}, 'es-AR/settingsLanguage.json must remain {} (inherits via es-419)');
   });

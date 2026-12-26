@@ -7,5 +7,7 @@
   "runRateSourceFallback": "tu media",
   "runRateFallbackMoreAmount": "Has gastado {{amount}} más que tu media (+{{pct}}%).",
   "runRateFallbackLessAmount": "Has gastado {{amount}} menos que tu media (-{{pct}}%).",
-  "runRateFallbackSameAmount": "Has gastado lo mismo que tu media."
+  "runRateFallbackSameAmount": "Has gastado lo mismo que tu media.",
+  "runRateProjection": "Si sigues como estos últimos 14 días, cerrarías el mes en ~{{projection}}",
+  "runRateA11yNoDelta": "Ritmo de gasto de {{monthLabel}}: {{mtd}} este mes; si sigues como estos últimos 14 días, cerrarías el mes en ~{{projection}}"
 }

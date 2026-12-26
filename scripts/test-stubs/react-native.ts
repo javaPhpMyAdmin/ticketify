@@ -130,8 +130,8 @@ export function ScrollView(props: {
   children?: React.ReactNode;
   contentContainerStyle?: unknown;
   horizontal?: boolean;
-  showsHorizontalScrollIndicator?: boolean;
   showsVerticalScrollIndicator?: boolean;
+  showsHorizontalScrollIndicator?: boolean;
   keyboardShouldPersistTaps?: string;
   style?: unknown;
 }): React.ReactElement {
@@ -143,6 +143,43 @@ export function ScrollView(props: {
       contentContainerStyle: props.contentContainerStyle,
     },
     props.children,
+  );
+}
+
+/**
+ * Host `FlatList` for the Home-screen render harness: emits the header,
+ * the rendered items, and the empty component as children so
+ * react-test-renderer can walk the exact slot where the run-rate card lives.
+ */
+export function FlatList<T>(props: {
+  data?: readonly T[] | null;
+  renderItem?: (info: { item: T; index: number }) => React.ReactNode;
+  ListHeaderComponent?: React.ReactNode;
+  ListEmptyComponent?: React.ReactNode;
+  keyExtractor?: (item: T, index: number) => string;
+  ItemSeparatorComponent?: (() => React.ReactNode) | null;
+  [key: string]: unknown;
+}): React.ReactElement {
+  const items = props.data ?? [];
+  return React.createElement(
+    'FlatList',
+    {
+      ListHeaderComponent: props.ListHeaderComponent,
+      ListEmptyComponent: props.ListEmptyComponent,
+    },
+    props.ListHeaderComponent,
+    items.length === 0
+      ? props.ListEmptyComponent
+      : items.map((item, index) =>
+          React.createElement(
+            React.Fragment,
+            { key: props.keyExtractor?.(item, index) ?? String(index) },
+            props.renderItem?.({ item, index }),
+            props.ItemSeparatorComponent
+              ? React.createElement(props.ItemSeparatorComponent)
+              : null,
+          ),
+        ),
   );
 }
 

@@ -18,6 +18,11 @@ export function currentMonthKey(): string {
   return _currentMonthKey;
 }
 
+/** Minimal label helper for the Home render harness (real module uses Intl). */
+export function monthKeyToLabel(_locale: string, monthKey: string): string {
+  return monthKey;
+}
+
 /**
  * Previous month bucket (`YYYY-MM`) — verbatim copy of the real
  * useHomeFeed.ts helper: string math only, December rolls to January of the

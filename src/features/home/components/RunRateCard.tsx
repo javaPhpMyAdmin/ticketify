@@ -30,11 +30,11 @@ export interface RunRateCardProps {
 
 /**
  * Run-rate card for the selected month (spec `monthly-run-rate`, REQ-7):
- * MTD spend and a linear end-of-month projection framed as an estimate
- * («al ritmo actual cerras en ~$Z») so it never reads as a guarantee
- * (NFR-4). The previous-month comparison badge was deliberately removed:
- * the card states the pace and projection only, never a delta against
- * another period.
+ * MTD spend and a projected month close estimated from the recent 14-day
+ * median daily spend, framed as an estimate with a leading `~` and explicit
+ * 14-day wording so it never reads as a guarantee (NFR-4). The previous-month
+ * comparison badge was deliberately removed: the card states the recent pace
+ * and projection only, never a delta against another period.
  *
  * Presentational: all figures arrive pre-computed through
  * `aggregateRunRate`; tapping the card navigates to the Analytics tab.
