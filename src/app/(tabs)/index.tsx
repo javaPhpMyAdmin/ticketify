@@ -161,8 +161,8 @@ export default function HomeScreen() {
     setMonthKey,
   );
   // Monthly run-rate card. Returns `{ data: null }` until every visibility
-  // gate passes (current month selected REQ-5a, ≥3 spend days REQ-5b, a
-  // baseline, cache row resolved) — the parent renders nothing on null.
+  // gate passes (current month selected REQ-5a, ≥3 spend days REQ-5b,
+  // current-month cache row resolved) — the parent renders nothing on null.
   const runRate = useRunRate(monthKey);
 
   // Unified per-month feed: receipts + categories + snacks total derived

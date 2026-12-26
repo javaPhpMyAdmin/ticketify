@@ -65,13 +65,13 @@ const TRANSLATIONS: Record<string, string> = {
   // Byte-identical to the es-419 base catalog so the render pin can compare
   // the mounted label against the copy read from disk.
   runRateKicker: 'RITMO DEL MES',
-  runRateProjection: 'Al ritmo actual cerrarás en ~{{projection}}',
+  runRateProjection: 'Si seguís como estos últimos 14 días, cerrarías el mes en ~{{projection}}',
   runRateSourceMom: 'mes anterior',
   runRateSourceFallback: 'tu promedio',
   runRateA11y:
     'Ritmo de gasto de {{monthLabel}}: {{mtd}} este mes, {{deltaPrefix}}{{deltaPct}}% ({{deltaAmount}}) vs {{source}}; al ritmo actual cerrarás en ~{{projection}}',
   runRateA11yNoDelta:
-    'Ritmo de gasto de {{monthLabel}}: {{mtd}} este mes; al ritmo actual cerrarás en ~{{projection}}',
+    'Ritmo de gasto de {{monthLabel}}: {{mtd}} este mes; si seguís como estos últimos 14 días, cerrarías el mes en ~{{projection}}',
   // a11y — parents pass the prefixed key; keep the canonical es-419 value.
   'a11y:openAnalytics': 'Abrir Analytics',
   // analytics — price-alert receipt-detail reference section. Unprefixed

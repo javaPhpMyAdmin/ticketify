@@ -3,33 +3,13 @@
  * Node harness for the run-rate hook
  * (`src/features/home/hooks/useRunRate.ts`, spec `monthly-run-rate`).
  *
- * The R3 review of slice 2 (PR 2) flagged the hook as having zero automated
- * coverage. This harness closes that gap by mounting the REAL useRunRate
- * function (its real useEffect, useMutation and onSuccess→refetch) inside a
- * React tree (jsdom + react-dom/client + act()) wrapped in a real
- * QueryClientProvider — the exact pattern scripts/test-monthly-cache.mjs
- * uses for useMonthlyCache.
+ * Contract (recent 14-day median): hook reads only current-month cache row,
+ * derives { mtd, projection } via aggregateRunRate, preserves cache-miss
+ * recalc, viewer-currency filtering, and last-good-on-refetch-error behavior.
  *
- * Determinism: the clock-sensitive helpers are stubbed via test doubles —
- * `@/features/home/hooks/useHomeFeed` (controllable currentMonthKey) and
- * `@/lib/format` (controllable todayLocalISO) — and the data layer is
- * controlled through the feature-access mock seams
- * (scripts/test-mocks/feature-access.js). No real clock, no network.
- *
- * Covers the review gates:
- *   - REQ-5a: past month / no user → `{ data: null }`, ZERO reads fire.
- *   - Current month + user: single batch read of 5 trailing month keys;
- *     the result equals `aggregateRunRate` over the returned rows
- *     (mom fixture and fallback fixture).
- *   - Cache-miss: missing current-month row → triggerMonthlyRecalc fires
- *     EXACTLY ONCE and the success refetch populates the row (double-fire
- *     regression guard).
- *   - Read error with no data → `{ data: null }` (never fabricated
- *     numbers; recalc must not fire).
- *   - Mid-session navigation past ⇄ current: no reads fire while a past
- *     month is selected; returning to the current month re-serves data.
- *   - Background refetch failure WITH last-good data → card stays (repo
- *     last-good policy, same as the budget card): `{ data }` preserved.
+ * Determinism: clock-sensitive helpers stubbed (`useHomeFeed` currentMonthKey,
+ * `format.todayLocalISO`). Data layer controlled via feature-access mock seams.
+ * No real clock, no network.
  *
  * Usage: pnpm test:run-rate-hook
  */
@@ -68,10 +48,6 @@ async function test(name, fn) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Require-hook: redirect problematic modules to stubs / mocks.
-// @tanstack/react-query is NOT redirected — the real package is used.
-// ---------------------------------------------------------------------------
 function installRequireHook() {
   const originalResolve = Module._resolveFilename;
   Module._resolveFilename = function rewrittenResolve(request, ...rest) {
@@ -96,9 +72,6 @@ function installRequireHook() {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Compile
-// ---------------------------------------------------------------------------
 function compile() {
   execFileSync(
     process.execPath,
@@ -111,19 +84,10 @@ function load(mod) {
   return import(pathToFileURL(join(outDir, mod)).href);
 }
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
-
-/** One `monthly_user_totals` cache row (0044 shape — keyed per unit). */
 function makeCacheRow(overrides) {
   return {
     user_id: 'test-user-id',
     year_month: '2026-09',
-    // 0044 re-keyed the cache per unit; the settings-store default viewer is
-    // USD, and the run-rate is a single-series surface bound to the
-    // viewer-currency row only (decision 9). Unit-less fixtures would be
-    // filtered out and hide the card.
     currency: 'USD',
     total: 0,
     category_totals: {},
@@ -135,10 +99,6 @@ function makeCacheRow(overrides) {
   };
 }
 
-/**
- * `daily_totals` with the same value on days 1..N of a month key —
- * `dailyRange('2026-09', 8, 900)` → `{ '2026-09-01': 900, …, '2026-09-08': 900 }`.
- */
 function dailyRange(monthKey, days, value) {
   const totals = {};
   for (let day = 1; day <= days; day += 1) {
@@ -147,8 +107,9 @@ function dailyRange(monthKey, days, value) {
   return totals;
 }
 
-// Fixtures: Sep 1..8 = $7.200 (5+ spend days) and Aug 1..8 = $6.000 — the
-// design MoM happy path (mtd 7200, baseline 6000, deltaPct 20, proj 27000).
+// Sep 1..8 = $7.200 (5+ spend days). Ref 2026-09-08, window 01..08:
+// values [1000,900,800,700,1000,900,800,1100] sorted => median 900.
+// projection = 7200 + 900 * (30-8) = 27000.
 const sep7200 = makeCacheRow({
   year_month: '2026-09',
   total: 7200,
@@ -163,38 +124,15 @@ const sep7200 = makeCacheRow({
     '2026-09-08': 1100,
   },
 });
-const aug6000 = makeCacheRow({
-  year_month: '2026-08',
-  total: 6000,
-  daily_totals: {
-    '2026-08-01': 800,
-    '2026-08-02': 700,
-    '2026-08-03': 600,
-    '2026-08-04': 900,
-    '2026-08-05': 700,
-    '2026-08-06': 800,
-    '2026-08-07': 900,
-    '2026-08-08': 600,
-  },
-});
-// Mixed-currency fixture: the SAME month carries a UYU row beside the USD
-// one. A single-series surface must read the VIEWER-currency row only, so
-// this row must never contribute to the run-rate (decision 9 / s4).
+
+// Mixed-currency row for same month — must be ignored by viewer-currency filter.
 const sepUyu = makeCacheRow({
   year_month: '2026-09',
   currency: 'UYU',
   total: 79992,
   daily_totals: dailyRange('2026-09', 8, 9999),
 });
-// Fallback fixtures: May/Jun/Jul completed rows, no Aug — design AD-1
-// example (baseline = 24000 × 8/30 = 6400, deltaPct 12.5, source fallback).
-const may21000 = makeCacheRow({ year_month: '2026-05', total: 21000 });
-const jun24000 = makeCacheRow({ year_month: '2026-06', total: 24000 });
-const jul27000 = makeCacheRow({ year_month: '2026-07', total: 27000 });
 
-// ---------------------------------------------------------------------------
-// Run
-// ---------------------------------------------------------------------------
 async function run() {
   console.log('\n[tests] compiling run-rate hook modules…');
   await compile();
@@ -209,19 +147,15 @@ async function run() {
   const clockStubs = await load('scripts/test-stubs/format.js');
   const homeFeedStub = await load('scripts/test-stubs/useHomeFeed.js');
 
-  // Feature-access mock (controllable per test via __set* seams)
   const faMock = require_(join(__dirname, 'test-mocks', 'feature-access.js'));
 
-  // Real React + react-query + react-dom for mounting hooks
   const React = require_('react');
   const { act } = React;
   const { createRoot } = require_('react-dom/client');
   const { QueryClient, QueryClientProvider } = require_('@tanstack/react-query');
 
-  // React 19 requires this flag for act() to work outside Jest/Vitest
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-  // jsdom for a minimal DOM (react-dom/client needs a container element)
   const { JSDOM } = require_('jsdom');
   const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>');
   globalThis.document = dom.window.document;
@@ -232,13 +166,9 @@ async function run() {
     writable: true,
   });
 
-  // Deterministic clock: current month key + local "today" are pinned.
   homeFeedStub.__setCurrentMonthKey('2026-09');
   clockStubs.__setTodayISO('2026-09-08');
 
-  // -----------------------------------------------------------------------
-  // Hook-mount helpers (pattern: test-monthly-cache.mjs)
-  // -----------------------------------------------------------------------
   function makeQueryClient() {
     return new QueryClient({
       defaultOptions: {
@@ -248,12 +178,6 @@ async function run() {
     });
   }
 
-  /**
-   * Mount a hook inside a real React tree with QueryClientProvider.
-   * Returns { ref, unmount, waitFor } — ref.current is always the latest hook
-   * return. `waitFor(predicate)` polls until `predicate(ref.current)` is
-   * truthy (bounded), flushing async query/mutation/refetch work each round.
-   */
   function mountHook(hookFn, queryClient) {
     let hookResult = undefined;
     let hookError = null;
@@ -281,10 +205,8 @@ async function run() {
       );
     });
 
-    // Wait until predicate passes, flushing async work each round.
     const waitFor = async (predicate, { timeout = 2000 } = {}) => {
       const deadline = Date.now() + timeout;
-      // Flush once before first poll so the initial query can resolve.
       for (;;) {
         for (let i = 0; i < 3; i += 1) {
           await act(async () => {
@@ -315,11 +237,6 @@ async function run() {
     };
   }
 
-  /**
-   * mountHook variant that supports re-rendering with new args — used by the
-   * mid-session navigation test to flip monthKey past ⇄ current on a LIVE
-   * mount. Identical flushing semantics to `waitFor` above.
-   */
   function mountHookRerender(renderHook, initialArgs, queryClient) {
     let hookResult = undefined;
     let hookError = null;
@@ -388,9 +305,6 @@ async function run() {
     };
   }
 
-  // =========================================================================
-  // REQ-5a gate: past month / no user → data null, ZERO reads
-  // =========================================================================
   console.log('\n[tests] REQ-5a visibility gate\n');
 
   await test('past month selected → data null, no reads fire (real hook)', async () => {
@@ -399,7 +313,7 @@ async function run() {
     let readRowsCalls = 0;
     faMock.__setReadMonthlyCacheRows(async () => {
       readRowsCalls += 1;
-      return { status: 'ok', data: [sep7200, aug6000] };
+      return { status: 'ok', data: [sep7200] };
     });
     let recalcCalls = 0;
     faMock.__setTriggerMonthlyRecalc(async () => {
@@ -414,12 +328,8 @@ async function run() {
 
     try {
       await waitFor((r) => !!r && r.data === null && readRowsCalls === 0);
-      // The gate is `enabled`-based: a disabled query never fetches, but let
-      // a few flush rounds pass to prove nothing fires late.
       for (let i = 0; i < 3; i += 1) {
-        await act(async () => {
-          await new Promise((r) => setTimeout(r, 0));
-        });
+        await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
       }
       assert.equal(ref.current.data, null);
       assert.equal(readRowsCalls, 0, 'no reads must fire for a past month');
@@ -435,7 +345,7 @@ async function run() {
     let readRowsCalls = 0;
     faMock.__setReadMonthlyCacheRows(async () => {
       readRowsCalls += 1;
-      return { status: 'ok', data: [sep7200, aug6000] };
+      return { status: 'ok', data: [sep7200] };
     });
 
     const { ref, unmount, waitFor } = mountHook(
@@ -446,9 +356,7 @@ async function run() {
     try {
       await waitFor((r) => !!r && r.data === null && readRowsCalls === 0);
       for (let i = 0; i < 3; i += 1) {
-        await act(async () => {
-          await new Promise((r) => setTimeout(r, 0));
-        });
+        await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
       }
       assert.equal(ref.current.data, null);
       assert.equal(readRowsCalls, 0, 'no reads must fire without a user id');
@@ -458,12 +366,9 @@ async function run() {
     }
   });
 
-  // =========================================================================
-  // Current month + user: 5-month batch read, aggregate result (REQ-6a/NFR-1)
-  // =========================================================================
-  console.log('\n[tests] current month, batch read, aggregate result\n');
+  console.log('\n[tests] current month, single-row read, aggregate result\n');
 
-  await test('current month: one batch of 5 keys, result = aggregateRunRate (mom)', async () => {
+  await test('current month: reads only [monthKey], no previous-month keys, result is median projection', async () => {
     faMock.__reset();
     authStub.__setUserId('test-user-id');
     let readRowsCalls = 0;
@@ -471,7 +376,7 @@ async function run() {
     faMock.__setReadMonthlyCacheRows(async (userId, yearMonths) => {
       readRowsCalls += 1;
       lastReadArgs = { userId, yearMonths };
-      return { status: 'ok', data: [sep7200, aug6000] };
+      return { status: 'ok', data: [sep7200] };
     });
     let recalcCalls = 0;
     faMock.__setTriggerMonthlyRecalc(async () => {
@@ -485,37 +390,23 @@ async function run() {
     );
 
     try {
-      await waitFor(
-        (r) => !!r && r.data !== null && r.data.mtd === 7200,
-      );
-      assert.deepEqual(lastReadArgs.yearMonths, [
-        '2026-09',
-        '2026-08',
-        '2026-07',
-        '2026-06',
-        '2026-05',
-      ], 'single batch read of current + 4 previous months (NFR-1)');
+      await waitFor((r) => !!r && r.data !== null && r.data.mtd === 7200);
+      assert.deepEqual(lastReadArgs.yearMonths, ['2026-09'], 'single current-month read only');
       assert.equal(lastReadArgs.userId, 'test-user-id');
       assert.equal(readRowsCalls, 1, 'exactly ONE batch read (no double-fetch)');
-      assert.deepEqual(ref.current.data, {
-        mtd: 7200,
-        baseline: 6000,
-        deltaPct: 20,
-        projection: 27000,
-        source: 'mom',
-      });
+      assert.deepEqual(ref.current.data, { mtd: 7200, projection: 27000 });
       assert.equal(recalcCalls, 0, 'cache hit must not trigger recalc');
     } finally {
       unmount();
     }
   });
 
-  await test('current month: fallback source from batch rows (AD-1 fixture)', async () => {
+  await test('current month: no previous-month rows required for visible result', async () => {
     faMock.__reset();
     authStub.__setUserId('test-user-id');
     faMock.__setReadMonthlyCacheRows(async () => ({
       status: 'ok',
-      data: [sep7200, jul27000, jun24000, may21000],
+      data: [sep7200], // no Aug/Jul/Jun/May rows
     }));
     let recalcCalls = 0;
     faMock.__setTriggerMonthlyRecalc(async () => {
@@ -529,17 +420,8 @@ async function run() {
     );
 
     try {
-      await waitFor(
-        (r) => !!r && r.data !== null && r.data.source === 'fallback',
-      );
-      // No Aug row → MoM window unavailable → prorated mean of May+Jun+Jul.
-      assert.deepEqual(ref.current.data, {
-        mtd: 7200,
-        baseline: 6400,
-        deltaPct: 12.5,
-        projection: 27000,
-        source: 'fallback',
-      });
+      await waitFor((r) => !!r && r.data !== null);
+      assert.deepEqual(ref.current.data, { mtd: 7200, projection: 27000 });
       assert.equal(recalcCalls, 0);
     } finally {
       unmount();
@@ -549,12 +431,9 @@ async function run() {
   await test('current month: binds the VIEWER-currency row only (mixed, decision 9)', async () => {
     faMock.__reset();
     authStub.__setUserId('test-user-id');
-    // Mixed month: a UYU row for the SAME month precedes the USD row. The
-    // run-rate is single-series — it must read the viewer (USD) row ONLY,
-    // never sum the two units (R1) and never split into per-currency series.
     faMock.__setReadMonthlyCacheRows(async () => ({
       status: 'ok',
-      data: [sepUyu, sep7200, aug6000],
+      data: [sepUyu, sep7200],
     }));
     let recalcCalls = 0;
     faMock.__setTriggerMonthlyRecalc(async () => {
@@ -569,37 +448,24 @@ async function run() {
 
     try {
       await waitFor((r) => !!r && r.data !== null && r.data.mtd === 7200);
-      // mtd is the USD row's 7200; the UYU row (8×9999 = 79992) is ignored
-      // and never merged into the figure.
-      assert.deepEqual(ref.current.data, {
-        mtd: 7200,
-        baseline: 6000,
-        deltaPct: 20,
-        projection: 27000,
-        source: 'mom',
-      });
+      assert.deepEqual(ref.current.data, { mtd: 7200, projection: 27000 });
       assert.equal(recalcCalls, 0);
     } finally {
       unmount();
     }
   });
 
-  // =========================================================================
-  // Cache-miss → triggerMonthlyRecalc once → refetch populates (REQ-6)
-  // =========================================================================
   console.log('\n[tests] cache-miss auto-recalc\n');
 
   await test('cache miss: recalc fires EXACTLY once, refetch populates (real hook)', async () => {
     faMock.__reset();
     authStub.__setUserId('test-user-id');
 
-    // Counter-based mock: 1st batch read misses the current-month row;
-    // 2nd+ (post-recalc refetch) includes it — the RPC upsert semantics.
     let fetchCount = 0;
     faMock.__setReadMonthlyCacheRows(async () => {
       fetchCount += 1;
-      if (fetchCount === 1) return { status: 'ok', data: [aug6000, jul27000] };
-      return { status: 'ok', data: [sep7200, aug6000, jul27000] };
+      if (fetchCount === 1) return { status: 'ok', data: [] };
+      return { status: 'ok', data: [sep7200] };
     });
 
     let recalcCalls = 0;
@@ -614,24 +480,12 @@ async function run() {
     );
 
     try {
-      await waitFor(
-        (r) => !!r && r.data !== null && r.data.mtd === 7200,
-      );
+      await waitFor((r) => !!r && r.data !== null && r.data.mtd === 7200);
       assert.equal(fetchCount, 2, 'initial read + post-recalc refetch');
       assert.equal(recalcCalls, 1, 'recalc must fire EXACTLY once');
-      assert.deepEqual(ref.current.data, {
-        mtd: 7200,
-        baseline: 6000,
-        deltaPct: 20,
-        projection: 27000,
-        source: 'mom',
-      });
-      // Regression guard: flush extra rounds — a double-fire would bump the
-      // counter past 1 once the refetch resolves (or hang the waitFor).
+      assert.deepEqual(ref.current.data, { mtd: 7200, projection: 27000 });
       for (let i = 0; i < 4; i += 1) {
-        await act(async () => {
-          await new Promise((r) => setTimeout(r, 0));
-        });
+        await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
       }
       assert.equal(recalcCalls, 1, 'recalc must stay at EXACTLY one after settle');
     } finally {
@@ -639,9 +493,6 @@ async function run() {
     }
   });
 
-  // =========================================================================
-  // Read error → { data: null } (REQ-6 — never fabricate numbers)
-  // =========================================================================
   console.log('\n[tests] read failure\n');
 
   await test('read error with no data → data null, no recalc (real hook)', async () => {
@@ -667,15 +518,9 @@ async function run() {
     );
 
     try {
-      await waitFor(
-        (r) => !!r && readRowsCalls === 1 && r.data === null,
-      );
-      // `retry: false` — the query settles on the first failure; flush a few
-      // rounds so a hypothetical retry/late re-render would surface.
+      await waitFor((r) => !!r && readRowsCalls === 1 && r.data === null);
       for (let i = 0; i < 3; i += 1) {
-        await act(async () => {
-          await new Promise((r) => setTimeout(r, 0));
-        });
+        await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
       }
       assert.equal(ref.current.data, null, 'failed read must hide the card');
       assert.equal(recalcCalls, 0, 'recalc must not fire on a failed read');
@@ -684,9 +529,6 @@ async function run() {
     }
   });
 
-  // =========================================================================
-  // Mid-session navigation: past ⇄ current without reads for the past month
-  // =========================================================================
   console.log('\n[tests] mid-session navigation\n');
 
   await test('navigate past ⇄ current: no reads while past, data re-served (real hook)', async () => {
@@ -695,7 +537,7 @@ async function run() {
     let readRowsCalls = 0;
     faMock.__setReadMonthlyCacheRows(async () => {
       readRowsCalls += 1;
-      return { status: 'ok', data: [sep7200, aug6000] };
+      return { status: 'ok', data: [sep7200] };
     });
     let recalcCalls = 0;
     faMock.__setTriggerMonthlyRecalc(async () => {
@@ -710,23 +552,17 @@ async function run() {
     );
 
     try {
-      // Current month loaded.
       await waitFor((r) => !!r && r.data !== null && r.data.mtd === 7200);
       assert.equal(readRowsCalls, 1);
 
-      // Navigate to the PAST month: data null, and NOT a single extra read.
       rerender({ monthKey: '2026-08' });
       await waitFor((r) => !!r && r.data === null);
       for (let i = 0; i < 3; i += 1) {
-        await act(async () => {
-          await new Promise((r) => setTimeout(r, 0));
-        });
+        await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
       }
       assert.equal(ref.current.data, null);
       assert.equal(readRowsCalls, 1, 'zero reads while a past month is selected');
 
-      // Navigate BACK to the current month: data re-served (the re-enabled
-      // query refetches — exactly one more read, never one per past render).
       rerender({ monthKey: '2026-09' });
       await waitFor((r) => !!r && r.data !== null && r.data.mtd === 7200);
       assert.equal(readRowsCalls, 2, 'only the re-enable refetch after return');
@@ -736,21 +572,128 @@ async function run() {
     }
   });
 
-  // =========================================================================
-  // Last-good on background refetch failure (isRefetchError decision, R3)
-  // =========================================================================
+  console.log('\n[tests] REQ-6 household isolation (personal rows only)\n');
+
+  await test('household rows never contribute: read is scoped to useSessionUser().userId', async () => {
+    faMock.__reset();
+    authStub.__setUserId('test-user-id');
+    const householdRow = makeCacheRow({
+      user_id: 'household-shared-id',
+      total: 79992,
+      daily_totals: dailyRange('2026-09', 8, 9999),
+    });
+    let readRowsCalls = 0;
+    let lastReadArgs = null;
+    faMock.__setReadMonthlyCacheRows(async (userId, yearMonths) => {
+      readRowsCalls += 1;
+      lastReadArgs = { userId, yearMonths };
+      // Emulate the personal read seam: only rows owned by the requested
+      // user and month are returned; household-shared rows never are.
+      return {
+        status: 'ok',
+        data: [sep7200, householdRow].filter(
+          (row) => row.user_id === userId && yearMonths.includes(row.year_month),
+        ),
+      };
+    });
+    let recalcCalls = 0;
+    faMock.__setTriggerMonthlyRecalc(async () => {
+      recalcCalls += 1;
+      return { status: 'ok', data: undefined };
+    });
+
+    const { ref, unmount, waitFor } = mountHook(
+      () => useRunRate('2026-09'),
+      makeQueryClient(),
+    );
+
+    try {
+      await waitFor((r) => !!r && r.data !== null && r.data.mtd === 7200);
+      assert.equal(
+        lastReadArgs.userId,
+        'test-user-id',
+        'readMonthlyCacheRows receives useSessionUser().userId, never a household id',
+      );
+      assert.deepEqual(
+        lastReadArgs.yearMonths,
+        ['2026-09'],
+        'only the current-month personal row is requested',
+      );
+      assert.equal(readRowsCalls, 1, 'single personal read');
+      assert.deepEqual(
+        ref.current.data,
+        { mtd: 7200, projection: 27000 },
+        'household amounts must never enter MTD or the 14-day median projection',
+      );
+      assert.equal(recalcCalls, 0, 'personal cache hit must not trigger recalc');
+    } finally {
+      unmount();
+    }
+  });
+
+  await test('household-only read never falls back to household figures (recalc populates personal row)', async () => {
+    faMock.__reset();
+    authStub.__setUserId('test-user-id');
+    const householdRow = makeCacheRow({
+      user_id: 'household-shared-id',
+      total: 79992,
+      daily_totals: dailyRange('2026-09', 8, 9999),
+    });
+    let readRowsCalls = 0;
+    let firstReadArgs = null;
+    faMock.__setReadMonthlyCacheRows(async (userId, yearMonths) => {
+      readRowsCalls += 1;
+      const scopedRows = [sep7200, householdRow].filter(
+        (row) => row.user_id === userId && yearMonths.includes(row.year_month),
+      );
+      // First read: personal row missing, household row present in the dataset.
+      // Post-recalc read: personal row populated.
+      if (readRowsCalls === 1) {
+        firstReadArgs = { userId, yearMonths };
+        return { status: 'ok', data: scopedRows.filter((r) => r.user_id !== 'test-user-id') };
+      }
+      return { status: 'ok', data: scopedRows };
+    });
+    let recalcCalls = 0;
+    faMock.__setTriggerMonthlyRecalc(async () => {
+      recalcCalls += 1;
+      return { status: 'ok', data: undefined };
+    });
+
+    const { ref, unmount, waitFor } = mountHook(
+      () => useRunRate('2026-09'),
+      makeQueryClient(),
+    );
+
+    try {
+      await waitFor((r) => !!r && r.data !== null && r.data.mtd === 7200);
+      assert.equal(
+        firstReadArgs.userId,
+        'test-user-id',
+        'the initial read is still scoped to the signed-in user',
+      );
+      assert.deepEqual(firstReadArgs.yearMonths, ['2026-09']);
+      assert.equal(recalcCalls, 1, 'missing personal row triggers recalc once');
+      assert.deepEqual(
+        ref.current.data,
+        { mtd: 7200, projection: 27000 },
+        'household figures must never be substituted for the personal row',
+      );
+    } finally {
+      unmount();
+    }
+  });
+
   console.log('\n[tests] background refetch failure (last-good)\n');
 
   await test('failed background refetch keeps last-good data (real hook)', async () => {
     faMock.__reset();
     authStub.__setUserId('test-user-id');
 
-    // 1st read succeeds with real rows; any later read (the background
-    // refetch) fails — v5 keeps `data` and reports the error observably.
     let readRowsCalls = 0;
     faMock.__setReadMonthlyCacheRows(async () => {
       readRowsCalls += 1;
-      if (readRowsCalls === 1) return { status: 'ok', data: [sep7200, aug6000] };
+      if (readRowsCalls === 1) return { status: 'ok', data: [sep7200] };
       return {
         status: 'error',
         message: 'No se pudieron cargar los datos. Inténtalo de nuevo.',
@@ -770,9 +713,6 @@ async function run() {
     try {
       await waitFor((r) => !!r && r.data !== null && r.data.mtd === 7200);
 
-      // Force a background refetch (as a receipt-write invalidation would);
-      // the mock fails it. Last-good policy: the card MUST stay visible with
-      // the previously verified figures — no fabricated numbers, no blank.
       await act(async () => {
         queryClient.invalidateQueries({
           queryKey: ['analytics', 'monthly-cache'],
@@ -781,24 +721,18 @@ async function run() {
       });
       await waitFor((r) => !!r && readRowsCalls === 2);
       for (let i = 0; i < 3; i += 1) {
-        await act(async () => {
-          await new Promise((r) => setTimeout(r, 0));
-        });
+        await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
       }
 
       assert.equal(readRowsCalls, 2, 'background refetch was attempted');
       assert.notEqual(ref.current.data, null, 'last-good data must survive');
-      assert.equal(ref.current.data.mtd, 7200);
-      assert.equal(ref.current.data.baseline, 6000);
+      assert.deepEqual(ref.current.data, { mtd: 7200, projection: 27000 });
       assert.equal(recalcCalls, 0);
     } finally {
       unmount();
     }
   });
 
-  // =========================================================================
-  // Summary
-  // =========================================================================
   console.log(`\n[tests] ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
   rmSync(workdir, { recursive: true, force: true });

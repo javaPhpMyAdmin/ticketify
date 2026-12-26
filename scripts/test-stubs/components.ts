@@ -135,6 +135,7 @@ export interface PressableProps {
   accessibilityRole?: string;
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  accessibilityState?: unknown;
 }
 
 export function Pressable(props: PressableProps): React.ReactElement {
@@ -196,4 +197,30 @@ export function ReceiptRow(props: ReceiptRowProps): React.ReactElement {
     imageUrl: props.imageUrl,
     isManual: props.isManual,
   });
+}
+
+// --- Home screen render surface (run-rate gate harness) ----------------
+// Inert host elements so the harness can assert that a hidden run-rate leaves
+// no placeholder or focusable stub in the Home header.
+
+export function Fab(props: {
+  icon?: string;
+  iconSize?: number;
+  onPress?: () => void;
+  accessibilityLabel?: string;
+  style?: unknown;
+  [key: string]: unknown;
+}): React.ReactElement {
+  return React.createElement('Fab', {
+    onPress: props.onPress,
+    accessibilityLabel: props.accessibilityLabel,
+  });
+}
+
+export function MonthlyBudgetCardSkeleton(): React.ReactElement {
+  return React.createElement('MonthlyBudgetCardSkeleton');
+}
+
+export function ReceiptRowSkeleton(): React.ReactElement {
+  return React.createElement('ReceiptRowSkeleton');
 }

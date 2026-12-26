@@ -3,28 +3,13 @@
  * Node harness for the pure month-to-date run-rate aggregation
  * (`src/features/home/lib/runRate.ts`, spec `monthly-run-rate`).
  *
- * Compiles the run-rate module plus its dependency graph (home feed,
- * auth, stores, react-query) into a temp directory with an isolated
- * tsconfig that remaps the native/backend imports to the hand-written
- * test doubles, then asserts the 15-case contract from design.md:
- *
- *  1. MoM happy path — day-vs-day window + linear projection
- *  2. MoM delta negative — signed negative percent
- *  3. Future-day clamp — days after `referenceDate` excluded from MTD
- *     AND from the spend-day count
- *  4. Stray month keys — foreign `YYYY-MM-DD` keys inside a row ignored
- *  5. Fallback prorating (AD-1) — mean of ≤3 prior months × day/daysInMonth
- *  6. Fallback, 1 available month — single-month mean
- *  7. Fallback, none available / current row missing → null
- *  8. MoM window empty → fallback path (REQ-2 scenario 2)
- *  8b. MoM window negative → fallback path (baseline > 0 contract)
- *  9. Day 1-2 gate — < 3 spend days hides; 3rd day reveals
- * 10. Empty month — `{}` daily_totals hides (MTD 0 is valid, REQ-5b gates)
- * 11. Feb vs 31-day — projection denominator = current month; prev window
- *     capped day-vs-day
- * 12. Year rollover — January compares against December (previousMonthKey)
- * 13. Rounding + −0 — near-zero delta → `0` (not `-0`); 12.34 → 12.3
- * 14. Zero-ish baseline — zero mean / zero window → null (no div-by-zero)
+ * Contract (recent 14-day median, no baseline/delta):
+ *  - projection = MTD + median(last 14 calendar days of current month, zero-filled) * daysRemaining
+ *  - window clamped to current month start (no previous-month mix)
+ *  - missing days in window count as 0
+ *  - pure median (no trimming); all-zero window => projection == MTD (valid when gate passes)
+ *  - gates: current-month row exists, >=3 spend days on/before referenceDate
+ *  - no previous-month baseline rows required
  *
  * Deterministic: no clock, fixed `YYYY-MM-DD` referenceDate fixtures.
  *
@@ -73,10 +58,6 @@ function installRequireHook() {
     } else if (request === '@/lib/supabase/storage-adapter') {
       request = join(outDir, 'scripts', 'test-stubs', 'storage-adapter.js');
     } else if (request === 'expo-localization') {
-      // The sign-in graph reaches the device-currency adapter, the sole
-      // getLocales() reader on the currency path (precedent:
-      // test-i18n-init.mjs). Without this branch node tries to load the
-      // real native module.
       request = join(outDir, 'scripts', 'test-stubs', 'expo-localization.js');
     } else if (request === 'react-native') {
       request = join(outDir, 'scripts', 'test-stubs', 'react-native.js');
@@ -137,356 +118,181 @@ async function run() {
   const aggregate = (rows, referenceDate) =>
     runRateMod.aggregateRunRate(rows, referenceDate);
 
-  // ── design case 1: MoM happy path ────────────────────────────────────────
-  const sep7200 = makeCacheRow({
-    year_month: '2026-09',
-    total: 7200,
-    daily_totals: {
-      '2026-09-01': 1000,
-      '2026-09-02': 900,
-      '2026-09-03': 800,
-      '2026-09-04': 700,
-      '2026-09-05': 1000,
-      '2026-09-06': 900,
-      '2026-09-07': 800,
-      '2026-09-08': 1100,
-    },
-  });
-  const aug6000 = makeCacheRow({
-    year_month: '2026-08',
-    total: 6000,
-    daily_totals: {
-      '2026-08-01': 800,
-      '2026-08-02': 700,
-      '2026-08-03': 600,
-      '2026-08-04': 900,
-      '2026-08-05': 700,
-      '2026-08-06': 800,
-      '2026-08-07': 900,
-      '2026-08-08': 600,
-    },
+  console.log('\n[tests] recent 14-day median projection\n');
+
+  await test('1. front-loaded month projects by recent median, not month-to-date average', () => {
+    // Spec example shape: MTD 41963, day 23 of 30-day month, last-14 median 200 => 43363.
+    // Front-loaded early days + 200/day for the last 14 days (10..23).
+    const daily = {
+      '2026-09-01': 20000,
+      '2026-09-02': 15000,
+      '2026-09-03': 4163,
+    };
+    for (let d = 10; d <= 23; d += 1) daily[`2026-09-${String(d).padStart(2, '0')}`] = 200;
+    // MTD = 20000 + 15000 + 4163 + (14 * 200) = 41963
+    const row = makeCacheRow({ year_month: '2026-09', daily_totals: daily });
+
+    const result = aggregate([row], '2026-09-23');
+    assert.deepEqual(result, { mtd: 41963, projection: 43363 });
+    // Must NOT equal linear full-average projection (41963/23)*30.
+    assert.notEqual(result.projection, (41963 / 23) * 30);
   });
 
-  console.log('\n[tests] MoM baseline\n');
-
-  await test(
-    '1. MoM happy path: same-days window, signed delta, linear projection',
-    () => {
-      const result = aggregate([sep7200, aug6000], '2026-09-08');
-      assert.deepEqual(result, {
-        mtd: 7200,
-        baseline: 6000,
-        deltaPct: 20,
-        projection: 27000,
-        source: 'mom',
-      });
-    },
-  );
-
-  await test('2. MoM delta negative: MTD below baseline → signed minus', () => {
-    const sep5000 = makeCacheRow({
+  await test('2. window clamps to current month start on early month (no previous-month days)', () => {
+    // Reference 2026-09-05 => window is 2026-09-01..2026-09-05 only (5 days).
+    // August data must be ignored. Missing days inside range count as 0.
+    const sep = makeCacheRow({
       year_month: '2026-09',
-      total: 5000,
       daily_totals: {
-        '2026-09-01': 600,
-        '2026-09-02': 700,
+        '2026-09-01': 100,
+        '2026-09-02': 100,
+        '2026-09-05': 100,
+        // 03,04 missing => 0
+      },
+    });
+    const aug = makeCacheRow({
+      year_month: '2026-08',
+      daily_totals: dailyRange('2026-08', 31, 9999),
+    });
+    const result = aggregate([sep, aug], '2026-09-05');
+    // MTD = 300. Window [100,100,0,0,100] sorted [0,0,100,100,100], median = 100.
+    // daysRemaining = 30-5 = 25. projection = 300 + 100*25 = 2800.
+    assert.deepEqual(result, { mtd: 300, projection: 2800 });
+  });
+
+  await test('3. missing calendar days inside the last-14 window count as zero', () => {
+    // Reference 2026-09-20, window 2026-09-07..2026-09-20 (14 days).
+    // Only 09-18=300 and 09-20=900 present; rest 0 => [0,0,0,0,0,0,0,0,0,0,0,0,300,900], median=(0+0)/2=0.
+    const row = makeCacheRow({
+      year_month: '2026-09',
+      daily_totals: {
+        '2026-09-18': 300,
+        '2026-09-20': 900,
+        // add a third spend day outside window so >=3 gate passes
+        '2026-09-01': 100,
+      },
+    });
+    const result = aggregate([row], '2026-09-20');
+    // MTD = 100 + 300 + 900 = 1300. Median over 12 zeros + 300 + 900 = 0.
+    // daysRemaining = 10. projection = 1300 + 0*10 = 1300.
+    assert.deepEqual(result, { mtd: 1300, projection: 1300 });
+  });
+
+  await test('4. pure median uses no outlier trimming (even window)', () => {
+    // Reference 2026-09-15 (15th day), window 09-02..09-15 (14 days).
+    // Values: 10,10,10,10,10,10,10,1000,10,10,10,10,10,10 => sorted has 1000 at end, median is avg of 7th/8th (10,10)=10.
+    const totals = {};
+    for (let d = 2; d <= 15; d += 1) totals[`2026-09-${String(d).padStart(2, '0')}`] = 10;
+    totals['2026-09-09'] = 1000; // outlier stays in window
+    // ensure >=3 spend days total (all are spend days)
+    const row = makeCacheRow({ year_month: '2026-09', daily_totals: totals });
+    const result = aggregate([row], '2026-09-15');
+    const mtd = Object.values(totals).reduce((s, v) => s + v, 0); // 13*10 + 1000 = 1130
+    // sorted: [10,10,10,10,10,10,10,10,10,10,10,10,10,1000], median=(10+10)/2=10
+    assert.deepEqual(result, { mtd, projection: mtd + 10 * (30 - 15) });
+  });
+
+  await test('4b. pure median averages middle two values for even-sized window', () => {
+    // Early month: reference 2026-09-04, window 01..04 (4 values) => [10,20,30,40], median=25.
+    const row = makeCacheRow({
+      year_month: '2026-09',
+      daily_totals: {
+        '2026-09-01': 10,
+        '2026-09-02': 40,
+        '2026-09-03': 20,
+        '2026-09-04': 30,
+      },
+    });
+    const result = aggregate([row], '2026-09-04');
+    assert.deepEqual(result, { mtd: 100, projection: 100 + 25 * (30 - 4) });
+  });
+
+  await test('5. all-zero recent window yields projection == MTD when >=3 spend-days gate passes', () => {
+    // Spend days happened earlier (01-03), recent 14-day window (07-20) is all zeros.
+    const row = makeCacheRow({
+      year_month: '2026-09',
+      daily_totals: {
+        '2026-09-01': 500,
+        '2026-09-02': 500,
         '2026-09-03': 500,
-        '2026-09-04': 600,
-        '2026-09-05': 700,
-        '2026-09-06': 600,
-        '2026-09-07': 700,
-        '2026-09-08': 600,
       },
     });
-    const result = aggregate([sep5000, aug6000], '2026-09-08');
-    assert.equal(result.mtd, 5000);
-    assert.equal(result.baseline, 6000);
-    assert.equal(result.deltaPct, -16.7);
-    assert.equal(result.source, 'mom');
+    const result = aggregate([row], '2026-09-20');
+    assert.deepEqual(result, { mtd: 1500, projection: 1500 });
   });
 
-  await test('3. Future-day clamp: day 12 excluded from MTD and spend count', () => {
-    const sepWithFuture = makeCacheRow({
+  await test('6. visibility gate hides when fewer than 3 spend days', () => {
+    const twoDays = makeCacheRow({
       year_month: '2026-09',
-      total: 12200,
-      daily_totals: {
-        ...sep7200.daily_totals,
-        '2026-09-12': 5000,
-      },
-    });
-    const result = aggregate([sepWithFuture, aug6000], '2026-09-08');
-    assert.deepEqual(result, {
-      mtd: 7200,
-      baseline: 6000,
-      deltaPct: 20,
-      projection: 27000,
-      source: 'mom',
-    });
-  });
-
-  await test('4. Stray month keys: foreign dates inside the row are ignored', () => {
-    const sepWithStrays = makeCacheRow({
-      year_month: '2026-09',
-      total: 8754,
-      daily_totals: {
-        ...sep7200.daily_totals,
-        '2026-08-05': 999,
-        '2026-10-01': 555,
-      },
-    });
-    const result = aggregate([sepWithStrays, aug6000], '2026-09-08');
-    assert.deepEqual(result, {
-      mtd: 7200,
-      baseline: 6000,
-      deltaPct: 20,
-      projection: 27000,
-      source: 'mom',
-    });
-  });
-
-  console.log('\n[tests] historical fallback\n');
-
-  await test('5. Fallback prorating (AD-1): May+Jun+Jul ÷ 3 × 8/30', () => {
-    const jul27000 = makeCacheRow({ year_month: '2026-07', total: 27000 });
-    const jun24000 = makeCacheRow({ year_month: '2026-06', total: 24000 });
-    const may21000 = makeCacheRow({ year_month: '2026-05', total: 21000 });
-    // Rows passed out of order: fallback sorts by year_month desc itself.
-    const result = aggregate([sep7200, jun24000, may21000, jul27000], '2026-09-08');
-    assert.deepEqual(result, {
-      mtd: 7200,
-      baseline: 6400,
-      deltaPct: 12.5,
-      projection: 27000,
-      source: 'fallback',
-    });
-  });
-
-  await test('6. Fallback, 1 available month: single-month mean prorated', () => {
-    const sep6000 = makeCacheRow({
-      year_month: '2026-09',
-      total: 6000,
-      daily_totals: {
-        '2026-09-01': 800,
-        '2026-09-02': 700,
-        '2026-09-03': 600,
-        '2026-09-04': 900,
-        '2026-09-05': 700,
-        '2026-09-06': 800,
-        '2026-09-07': 900,
-        '2026-09-08': 600,
-      },
-    });
-    const jul27000 = makeCacheRow({ year_month: '2026-07', total: 27000 });
-    const result = aggregate([sep6000, jul27000], '2026-09-08');
-    assert.equal(result.mtd, 6000);
-    assert.equal(result.baseline, 7200); // 27000 × 8/30
-    assert.equal(result.deltaPct, -16.7);
-    assert.equal(result.source, 'fallback');
-  });
-
-  await test('7. Fallback, none available → null; missing current row → null', () => {
-    assert.equal(aggregate([sep7200], '2026-09-08'), null);
-    // Gate 1: no current-month row at all (REQ-6) — never fabricate.
-    assert.equal(aggregate([aug6000], '2026-09-08'), null);
-  });
-
-  await test('8. MoM window empty → fallback path (REQ-2 scenario 2)', () => {
-    const augDay20Only = makeCacheRow({
-      year_month: '2026-08',
-      total: 18000,
-      daily_totals: { '2026-08-20': 18000 },
-    });
-    const jul27000 = makeCacheRow({ year_month: '2026-07', total: 27000 });
-    const result = aggregate([sep7200, augDay20Only, jul27000], '2026-09-08');
-    assert.equal(result.mtd, 7200);
-    // Aug window (days 1..8) is 0 → fallback over Aug+Jul: (18000+27000)/2 × 8/30
-    assert.equal(result.baseline, 6000);
-    assert.equal(result.deltaPct, 20);
-    assert.equal(result.source, 'fallback');
-  });
-
-  await test('8b. MoM window NEGATIVE → fallback path (> 0 branch)', () => {
-    // A negative window is not producible by real spend data (cache sums
-    // confirmed purchases), but the contract requires baseline > 0: the
-    // `momWindow > 0` check must drop to fallback instead of emitting a
-    // meaningless signed delta. A refactor back to `=== 0` would fail here.
-    const augNegativeWindow = makeCacheRow({
-      year_month: '2026-08',
-      total: 18000,
-      daily_totals: {
-        '2026-08-01': -1000,
-        '2026-08-02': -1000,
-        '2026-08-03': -1000,
-        '2026-08-04': -1000,
-        '2026-08-05': -1000,
-        '2026-08-06': -1000,
-        '2026-08-07': -1000,
-        '2026-08-08': -1000,
-        '2026-08-20': 26000, // outside days 1..8 window; keeps row.total positive
-      },
-    });
-    const jul27000 = makeCacheRow({ year_month: '2026-07', total: 27000 });
-    const result = aggregate([sep7200, augNegativeWindow, jul27000], '2026-09-08');
-    assert.equal(result.mtd, 7200);
-    // Negative Aug window ignored → fallback over Aug+Jul: (18000+27000)/2 × 8/30
-    assert.equal(result.baseline, 6000);
-    assert.equal(result.deltaPct, 20);
-    assert.equal(result.source, 'fallback');
-  });
-
-  console.log('\n[tests] visibility gates and calendar edges\n');
-
-  await test('9. Day 1-2 gate: < 3 spend days hides; 3rd day reveals', () => {
-    const sepTwoDays = makeCacheRow({
-      year_month: '2026-09',
-      total: 1900,
       daily_totals: { '2026-09-01': 1000, '2026-09-02': 900 },
     });
-    assert.equal(aggregate([sepTwoDays, aug6000], '2026-09-02'), null);
+    assert.equal(aggregate([twoDays], '2026-09-02'), null);
 
-    const sepThreeDays = makeCacheRow({
+    const threeDays = makeCacheRow({
       year_month: '2026-09',
-      total: 2700,
       daily_totals: { '2026-09-01': 1000, '2026-09-02': 900, '2026-09-03': 800 },
     });
-    const augThreeDays = makeCacheRow({
-      year_month: '2026-08',
-      total: 1500,
-      daily_totals: { '2026-08-01': 600, '2026-08-02': 500, '2026-08-03': 400 },
-    });
-    assert.deepEqual(aggregate([sepThreeDays, augThreeDays], '2026-09-03'), {
+    assert.deepEqual(aggregate([threeDays], '2026-09-03'), {
       mtd: 2700,
-      baseline: 1500,
-      deltaPct: 80,
-      projection: 27000,
-      source: 'mom',
+      projection: 2700 + 900 * (30 - 3), // window [1000,900,800] median 900
     });
   });
 
-  await test('10. Empty month: {} daily_totals hides (MTD 0 is valid)', () => {
-    const sepEmpty = makeCacheRow({ year_month: '2026-09', total: 0, daily_totals: {} });
-    assert.equal(aggregate([sepEmpty, aug6000], '2026-09-08'), null);
+  await test('7. visibility gate hides when current-month row is missing or daily_totals empty', () => {
+    assert.equal(aggregate([], '2026-09-08'), null);
+    const empty = makeCacheRow({ year_month: '2026-09', total: 0, daily_totals: {} });
+    assert.equal(aggregate([empty], '2026-09-08'), null);
   });
 
-  await test('11. Feb vs 31-day: current-month denominator, day-vs-day window', () => {
-    const feb5000 = makeCacheRow({
-      year_month: '2026-02',
-      total: 5000,
-      daily_totals: dailyRange('2026-02', 10, 500),
-    });
-    const jan4000 = makeCacheRow({
-      year_month: '2026-01',
-      total: 4000,
-      daily_totals: dailyRange('2026-01', 10, 400),
-    });
-    // Projection denominator is Feb's 28 days, NOT January's 31.
-    assert.deepEqual(aggregate([feb5000, jan4000], '2026-02-10'), {
-      mtd: 5000,
-      baseline: 4000,
-      deltaPct: 25,
-      projection: 14000, // 5000/10 × 28
-      source: 'mom',
-    });
-
-    // 31-day previous month: the window is capped at day 10 — the day-15
-    // entry in Jan 2027 must NOT leak into the baseline.
-    const feb2027 = makeCacheRow({
-      year_month: '2027-02',
-      total: 5000,
-      daily_totals: dailyRange('2027-02', 10, 500),
-    });
-    const jan2027 = makeCacheRow({
-      year_month: '2027-01',
-      total: 8000,
-      daily_totals: { ...dailyRange('2027-01', 10, 300), '2027-01-15': 5000 },
-    });
-    const rollover = aggregate([feb2027, jan2027], '2027-02-10');
-    assert.equal(rollover.mtd, 5000);
-    assert.equal(rollover.baseline, 3000); // days 1..10 only, day 15 excluded
-    assert.equal(rollover.source, 'mom');
-  });
-
-  await test('12. Year rollover: January vs previous December', () => {
-    const jan5500 = makeCacheRow({
-      year_month: '2026-01',
-      total: 5500,
-      daily_totals: dailyRange('2026-01', 5, 1100),
-    });
-    const dec5000 = makeCacheRow({
-      year_month: '2025-12',
-      total: 5000,
-      daily_totals: dailyRange('2025-12', 5, 1000),
-    });
-    // January has 31 days → projection denominator 31.
-    assert.deepEqual(aggregate([jan5500, dec5000], '2026-01-05'), {
-      mtd: 5500,
-      baseline: 5000,
-      deltaPct: 10,
-      projection: 34100, // 5500/5 × 31
-      source: 'mom',
-    });
-  });
-
-  console.log('\n[tests] rounding and zero baselines\n');
-
-  await test('13. Rounding + −0: near-zero delta normalizes to +0; 12.34 → 12.3', () => {
-    const sepNearFlat = makeCacheRow({
+  await test('8. no previous-month baseline rows required', () => {
+    const row = makeCacheRow({
       year_month: '2026-09',
-      total: 1000400,
-      daily_totals: dailyRange('2026-09', 8, 125050),
+      daily_totals: { '2026-09-01': 100, '2026-09-02': 100, '2026-09-03': 100 },
     });
-    const augFlat = makeCacheRow({
-      year_month: '2026-08',
-      total: 1000000,
-      daily_totals: dailyRange('2026-08', 8, 125000),
-    });
-    const flat = aggregate([sepNearFlat, augFlat], '2026-09-08');
-    // (1000400−1000000)/1000000×1000 = 0.4 → rounds to +0.
-    assert.equal(flat.deltaPct, 0);
-    assert.equal(1 / flat.deltaPct, Infinity); // +0, not -0 (AD-7)
+    const result = aggregate([row], '2026-09-03');
+    assert.deepEqual(result, { mtd: 300, projection: 300 + 100 * (30 - 3) });
+  });
 
-    // Below-baseline mirror: Math.round(-0.4) is −0 per spec → must normalize.
-    const sepBelowFlat = makeCacheRow({
+  await test('9. future-day entries and foreign-month keys are ignored for spend-day count/MTD/window', () => {
+    const row = makeCacheRow({
       year_month: '2026-09',
-      total: 999600,
-      daily_totals: dailyRange('2026-09', 8, 124950),
-    });
-    const below = aggregate([sepBelowFlat, augFlat], '2026-09-08');
-    assert.equal(below.deltaPct, 0);
-    assert.equal(Object.is(below.deltaPct, -0), false);
-    assert.equal(1 / below.deltaPct, Infinity);
-
-    const sep1234 = makeCacheRow({
-      year_month: '2026-09',
-      total: 112340,
       daily_totals: {
-        '2026-09-01': 10000,
-        '2026-09-02': 15000,
-        '2026-09-03': 12000,
-        '2026-09-04': 11000,
-        '2026-09-05': 19000,
-        '2026-09-06': 13100,
-        '2026-09-07': 16240,
-        '2026-09-08': 16000,
+        '2026-09-01': 100,
+        '2026-09-02': 100,
+        '2026-09-03': 100,
+        '2026-09-12': 9999, // future relative to reference
+        '2026-08-03': 5000, // foreign month
+        '2026-10-01': 5000, // foreign month
       },
     });
-    const aug100000 = makeCacheRow({
-      year_month: '2026-08',
-      total: 100000,
-      daily_totals: dailyRange('2026-08', 8, 12500),
-    });
-    assert.equal(aggregate([sep1234, aug100000], '2026-09-08').deltaPct, 12.3);
+    const result = aggregate([row], '2026-09-03');
+    assert.deepEqual(result, { mtd: 300, projection: 300 + 100 * (30 - 3) });
   });
 
-  await test('14. Zero-ish baseline: zero window/mean → null (no div-by-zero)', () => {
-    const zeroAug = makeCacheRow({ year_month: '2026-08', total: 0, daily_totals: {} });
-    const zeroJul = makeCacheRow({ year_month: '2026-07', total: 0 });
-    const zeroJun = makeCacheRow({ year_month: '2026-06', total: 0 });
-    // MoM window 0 → fallback; fallback mean 0 → baseline 0 → null.
-    assert.equal(aggregate([sep7200, zeroAug, zeroJul, zeroJun], '2026-09-08'), null);
-    // No Aug row at all; every preceding month totals 0 → mean 0 → null.
-    const zeroMay = makeCacheRow({ year_month: '2026-05', total: 0 });
-    assert.equal(aggregate([sep7200, zeroJul, zeroJun, zeroMay], '2026-09-08'), null);
+  await test('10. projection rounds nothing implicitly except median even-average; result is deterministic', () => {
+    // even window median can be fractional: [0,0,0,1] => 0, [0,0,1,2] => 0.5
+    const row = makeCacheRow({
+      year_month: '2026-09',
+      daily_totals: {
+        '2026-09-01': 2,
+        '2026-09-02': 1,
+        '2026-09-03': 0, // explicit zero still counts as day entry but not spend-day; missing is also 0
+      },
+    });
+    // spend days on/before ref are 01 and 02 only (value>0) => 2 spend days => hidden
+    assert.equal(aggregate([row], '2026-09-03'), null);
+
+    const row2 = makeCacheRow({
+      year_month: '2026-09',
+      daily_totals: {
+        '2026-09-01': 2,
+        '2026-09-02': 1,
+        '2026-09-04': 1,
+      },
+    });
+    // ref 04, window 01..04 values [2,1,0,1] sorted [0,1,1,2] median 1. MTD=4. daysRemaining=26.
+    const result = aggregate([row2], '2026-09-04');
+    assert.deepEqual(result, { mtd: 4, projection: 4 + 1 * 26 });
   });
 
   console.log(`\n[tests] ${passed} passed, ${failed} failed`);

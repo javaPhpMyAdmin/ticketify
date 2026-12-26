@@ -24,5 +24,7 @@
   "runRateFallbackLessAmount": "Gastaste menos {{amount}} do que a tua média (-{{pct}}%).",
   "runRateFallbackSameAmount": "Gastaste o mesmo do que a tua média.",
   "heroMostExpensiveDay": "O teu dia mais caro foi {{weekday}}, dia {{day}} ({{amount}} · {{multiple}}x a tua média)",
-  "budgetProgressA11y": "Gastaste {{spent}}."
+  "budgetProgressA11y": "Gastaste {{spent}}.",
+  "runRateProjection": "Se continuares como nos últimos 14 dias, fecharias o mês em ~{{projection}}",
+  "runRateA11yNoDelta": "Ritmo de gastos de {{monthLabel}}: {{mtd}} gastos este mês; se continuares como nos últimos 14 dias, fecharias o mês em ~{{projection}}"
 }
